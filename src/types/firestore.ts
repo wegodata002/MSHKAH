@@ -14,6 +14,7 @@ export interface FirestoreCategory {
   sortOrder: number;
   active: boolean;
   parentId?: string | null;
+  showOnOffers?: boolean;
 }
 
 export interface FirestoreProduct {

@@ -1,6 +1,7 @@
-import { isPublicMenuProduct } from "@/lib/menu/category-tree";
+import { buildCatalogSections, isPublicMenuProduct } from "@/lib/menu/category-tree";
 import { priceNow } from "@/lib/sales/sale-price";
-import type { Product } from "@/types";
+import type { Locale } from "@/lib/i18n/types";
+import type { Category, Product } from "@/types";
 
 /** One recommended product as the server sends it (sale prices come with the product itself). */
 export type OfferEntry = { productId: string };
@@ -40,4 +41,58 @@ export function splitOffers(
   const onSale = [...sale.filter((p) => p.available), ...sale.filter((p) => !p.available)];
   const saleIds = new Set(onSale.map((p) => p.id));
   return { onSale, recommended: orderOfferProducts(products, offers).filter((p) => !saleIds.has(p.id)) };
+}
+
+/**
+ * The categories marked "Show on the Offers page" (Admin → Categories), each with its products as
+ * the menu shows them: a root category → all its products (its own, then each subcategory); a
+ * subcategory → its products. In the menu's category order; hidden categories and products left out. Pure.
+ */
+export function offerCategorySections(
+  products: readonly Product[],
+  categories: readonly Category[],
+  locale: Locale
+): Array<{ category: Category; products: Product[] }> {
+  const menu = buildCatalogSections([...products], [...categories], { sortBy: "menu", active: true }, locale);
+  const out: Array<{ category: Category; products: Product[] }> = [];
+  for (const section of menu) {
+    if (section.category.showOnOffers) out.push({ category: section.category, products: section.groups.flatMap((g) => g.products) });
+    for (const group of section.groups) {
+      if (group.subcategory?.showOnOffers) out.push({ category: group.subcategory, products: group.products });
+    }
+  }
+  return out;
+}
+
+export type OffersPageSection =
+  | { key: "onSale"; products: Product[] }
+  | { key: "category"; category: Category; products: Product[] }
+  | { key: "recommended"; products: Product[] };
+
+/**
+ * The product parts of the Offers page, in order (bundles come before them, on their own):
+ * on sale now → each marked category → recommended. A product in several parts shows once, in the
+ * first one; empty parts are dropped. The products stay on the menu as well. Pure.
+ */
+export function offersPageSections(
+  products: readonly Product[],
+  categories: readonly Category[],
+  offers: readonly OfferEntry[],
+  now: number,
+  locale: Locale
+): OffersPageSection[] {
+  const { onSale, recommended } = splitOffers(products, offers, now);
+  const parts: OffersPageSection[] = [
+    { key: "onSale", products: onSale },
+    ...offerCategorySections(products, categories, locale).map((c) => ({ key: "category" as const, ...c })),
+    { key: "recommended", products: recommended },
+  ];
+  const seen = new Set<string>();
+  return parts
+    .map((part) => {
+      const fresh = part.products.filter((p) => !seen.has(p.id));
+      fresh.forEach((p) => seen.add(p.id));
+      return { ...part, products: fresh };
+    })
+    .filter((part) => part.products.length > 0);
 }

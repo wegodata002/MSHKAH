@@ -3,26 +3,31 @@
 import { useEffect, useMemo, useState } from "react";
 import { Gift } from "lucide-react";
 import { ProductGridSkeleton } from "@/components/ui/skeleton";
-import { useT } from "@/components/providers/locale-provider";
-import { useProducts } from "@/hooks/useProducts";
+import { useLocale, useT } from "@/components/providers/locale-provider";
+import { useCategories, useProducts } from "@/hooks/useProducts";
+import { getLocalizedName } from "@/lib/i18n/localized-content";
 import { topPopular, usePopularProducts } from "@/hooks/usePopularity";
 import { ProductCard } from "@/features/catalog/product-card";
 import { ProductDetailDrawer } from "@/features/catalog/product-detail-drawer";
 import { CatalogModifierPreviewProvider } from "@/features/catalog/catalog-modifier-preview-context";
 import { CATALOG_GRID_CLASS } from "@/features/catalog/catalog-grid";
-import { splitOffers, type OfferEntry } from "@/lib/catalog/offers";
+import { offersPageSections, type OfferEntry } from "@/lib/catalog/offers";
 import { useSaleClock } from "@/features/sales/sale-price-view";
 import type { Product } from "@/types";
 import { BundlesSection } from "@/features/bundles/bundles-section";
 import { useActiveBundles } from "@/features/bundles/use-bundles";
 
 /**
- * "Offers": products on sale now (Admin → Sales) first, then the ones chosen in the admin as
- * "Recommended (offers)", in the order set there. Neither → "No offers right now" and the popular ones.
+ * "Offers": bundles, then products on sale now (Admin → Sales), then each category marked "Show on
+ * the Offers page" (Admin → Categories, in its menu order), then the ones chosen in the admin as
+ * "Recommended (offers)", in the order set there. A product shows once (the first part it is in).
+ * None of these → "No offers right now" and the popular ones.
  */
 export function OffersScreen() {
   const t = useT();
+  const { locale } = useLocale();
   const { products: raw, loading } = useProducts({ active: true });
+  const { categories, loading: categoriesLoading } = useCategories();
   const products = usePopularProducts(raw);
   const [offers, setOffers] = useState<OfferEntry[] | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -39,18 +44,25 @@ export function OffersScreen() {
   }, []);
 
   const clock = useSaleClock();
-  const { onSale, recommended } = useMemo(() => splitOffers(products, offers ?? [], clock || Date.now()), [offers, products, clock]);
+  const parts = useMemo(
+    () => offersPageSections(products, categories, offers ?? [], clock || Date.now(), locale),
+    [products, categories, offers, clock, locale]
+  );
   const popular = useMemo(() => topPopular(products, 8), [products]);
   const { bundles, loaded: bundlesLoaded } = useActiveBundles();
-  const ready = !loading && offers !== null && bundlesLoaded;
-  // Bundles first, then products on sale, then the ones chosen in the admin.
-  const hasOffers = onSale.length > 0 || recommended.length > 0 || bundles.length > 0;
-  const sections: Array<{ key: "onSale" | "recommended" | "popular"; title: string | null; list: Product[] }> = hasOffers
-    ? [
-        { key: "onSale" as const, title: recommended.length > 0 || bundles.length > 0 ? t("offers.onSale") : null, list: onSale },
-        { key: "recommended" as const, title: onSale.length > 0 ? t("offers.recommended") : null, list: recommended },
-      ].filter((s) => s.list.length > 0)
-    : [{ key: "popular" as const, title: null, list: popular }];
+  const ready = !loading && !categoriesLoading && offers !== null && bundlesLoaded;
+  // Bundles first, then products on sale, then the marked categories, then the ones chosen in the admin.
+  const hasOffers = parts.length > 0 || bundles.length > 0;
+  const titled = parts.length > 1 || bundles.length > 0;
+  const sections: Array<{ key: string; kind: "onSale" | "category" | "recommended" | "popular"; title: string | null; list: Product[] }> = hasOffers
+    ? parts.map((part) =>
+        part.key === "category"
+          ? { key: `category-${part.category.id}`, kind: "category" as const, title: getLocalizedName(part.category, locale), list: part.products }
+          : part.key === "onSale"
+            ? { key: "onSale", kind: "onSale" as const, title: titled ? t("offers.onSale") : null, list: part.products }
+            : { key: "recommended", kind: "recommended" as const, title: parts.length > 1 ? t("offers.recommended") : null, list: part.products }
+      )
+    : [{ key: "popular", kind: "popular" as const, title: null, list: popular }];
 
   return (
     <CatalogModifierPreviewProvider>
@@ -73,9 +85,9 @@ export function OffersScreen() {
             <BundlesSection products={products} gridClassName={CATALOG_GRID_CLASS} />
             {sections.map((section) =>
               section.list.length > 0 ? (
-                <section key={section.key} className="mb-8" data-offers-section={section.key}>
+                <section key={section.key} className="mb-8" data-offers-section={section.kind}>
                   {section.title && <h2 className="mb-3 font-display text-lg font-bold text-dark-brown md:text-xl dark:text-warm-white">{section.title}</h2>}
-                  <div className={CATALOG_GRID_CLASS} data-offers-list={section.key === "popular" ? "popular" : "offers"}>
+                  <div className={CATALOG_GRID_CLASS} data-offers-list={section.kind === "popular" ? "popular" : "offers"}>
                     {section.list.map((product, index) => (
                       <div key={product.id} className="h-full min-w-0" data-offer-product={product.id}>
                         <ProductCard product={product} index={index} onClick={() => setSelectedProduct(product)} />

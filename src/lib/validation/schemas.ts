@@ -28,6 +28,7 @@ export const categorySchema = z.object({
   sortOrder: z.number().int().min(0),
   active: z.boolean().default(true),
   parentId: z.string().optional().nullable(),
+  showOnOffers: z.boolean().default(false),
 });
 
 export const productSchema = z.object({

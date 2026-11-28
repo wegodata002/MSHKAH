@@ -61,6 +61,7 @@ export function mapCategory(doc: FirestoreDoc<FirestoreCategory>): Category {
     sortOrder: doc.sortOrder,
     active: doc.active,
     parentId: doc.parentId ?? null,
+    showOnOffers: doc.showOnOffers === true,
   };
 }
 

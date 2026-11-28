@@ -71,6 +71,7 @@ export function CategorySearchSelect({
       sortOrder: all.length,
       active: true,
       parentId: null,
+      showOnOffers: false,
     });
     setSaving(false);
     if (!result.success) {

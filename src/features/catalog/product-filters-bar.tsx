@@ -38,6 +38,27 @@ export function countActiveFilters(filters: ProductFilters): number {
   );
 }
 
+/** The filters with every customer filter and the sort set back to the menu order. */
+export function clearedFilters(filters: ProductFilters): ProductFilters {
+  return {
+    ...filters,
+    isPopular: undefined,
+    isNew: undefined,
+    available: undefined,
+    minPrice: undefined,
+    maxPrice: undefined,
+    sortBy: "menu",
+  };
+}
+
+/**
+ * A filter, a sort or a search is on: the menu shows only the results, so the rows that don't
+ * follow the filter (best sellers, bundles) are hidden until it is cleared.
+ */
+export function isMenuRefined(filters: ProductFilters, searchQuery: string): boolean {
+  return !!searchQuery.trim() || countActiveFilters(filters) > 0;
+}
+
 /** Single "Filter & sort" toggle: compact icon (mobile row) or labelled button (desktop). */
 export function FilterSortButton({
   filters,
@@ -103,17 +124,7 @@ export function FilterSortPanel({ filters, onFiltersChange }: FiltersProps) {
     ? (filters.sortBy as CatalogSort)
     : "menu";
 
-  const clearAll = () => {
-    onFiltersChange({
-      ...filters,
-      isPopular: undefined,
-      isNew: undefined,
-      available: undefined,
-      minPrice: undefined,
-      maxPrice: undefined,
-      sortBy: "menu",
-    });
-  };
+  const clearAll = () => onFiltersChange(clearedFilters(filters));
 
   return (
     <div className="space-y-3 rounded-xl border border-beige-dark/20 bg-warm-white/60 p-3">
