@@ -9,7 +9,7 @@ import { AvailabilityPill } from "@/features/catalog/availability-pill";
 import { TableBanner, useTableBannerTable } from "@/features/dine-in/table-banner";
 import { CategoryNav } from "@/features/catalog/category-nav";
 import { CategoryProductSection } from "@/features/catalog/category-product-section";
-import { FilterSortButton, FilterSortPanel } from "@/features/catalog/product-filters-bar";
+import { FilterSortButton, FilterSortPanel, clearedFilters, isMenuRefined } from "@/features/catalog/product-filters-bar";
 import { ProductGrid } from "@/features/catalog/product-grid";
 import { ProductDetailDrawer } from "@/features/catalog/product-detail-drawer";
 import { CatalogModifierPreviewProvider } from "@/features/catalog/catalog-modifier-preview-context";
@@ -56,6 +56,13 @@ export function CatalogView() {
     () => buildCatalogSections(allProducts, categories, filters, locale, searchQuery, saleClock || Date.now()),
     [allProducts, categories, filters, locale, searchQuery, saleClock]
   );
+  // A filter, sort or search is on: show only the results (with their number), not the best sellers or bundles.
+  const refined = isMenuRefined(filters, searchQuery);
+  const resultCount = useMemo(() => sections.reduce((sum, s) => sum + s.count, 0), [sections]);
+  const clearRefinements = () => {
+    setFilters((f) => clearedFilters(f));
+    setSearchQuery("");
+  };
   const navCategories = useMemo(() => sections.map((s) => s.category), [sections]);
   // Nothing matched exactly, so these are close matches (a small typo forgiven): say so.
   const closeMatches = useMemo(
@@ -263,10 +270,29 @@ export function CatalogView() {
             )}
           </div>
 
-          {/* Home page: the best sellers (real sales; manual pins after them), under the categories and search. */}
-          {isHome && !searchQuery && popularRow.length > 0 && (
+          {/* Home page: the best sellers (real sales; manual pins after them), under the categories and search.
+              Hidden while a filter, sort or search is on: it doesn't follow them. */}
+          {isHome && !refined && popularRow.length > 0 && (
             <div className="-mx-4 md:-mx-6" data-popular-row>
               <ProductCarousel iconKey="popular" titleKey="catalog.popularTitle" subtitleKey="catalog.popularSubtitle" products={popularRow} onProductClick={setSelectedProduct} />
+            </div>
+          )}
+
+          {/* The number of results and "Clear" (filters, sort and search), which brings the rows back. */}
+          {refined && !(loading && sections.length === 0) && (
+            <div className="flex items-center justify-between gap-3 pt-4" data-menu-results>
+              <p className="text-start text-sm font-medium text-coffee" role="status" aria-live="polite">
+                {resultCount === 1 ? t("catalog.resultsOne") : t("catalog.resultsCount").replace("{count}", String(resultCount))}
+              </p>
+              <button
+                type="button"
+                onClick={clearRefinements}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-beige-dark/30 px-3 py-1 text-xs text-coffee/80 transition-colors hover:border-turquoise hover:text-turquoise"
+                data-menu-results-clear
+              >
+                <X className="h-3 w-3" strokeWidth={1.75} />
+                {t("filters.clear")}
+              </button>
             </div>
           )}
 
@@ -285,8 +311,8 @@ export function CatalogView() {
                   {t("catalog.searchClose").replace("{query}", searchQuery.trim())}
                 </p>
               )}
-              {/* Bundles (Admin → Sales → Bundles) at the top of the menu; not while searching. */}
-              {!searchQuery.trim() && <BundlesSection products={allProducts} className="mb-2 pt-6" gridClassName={CATALOG_GRID_CLASS} />}
+              {/* Bundles (Admin → Sales → Bundles) at the top of the menu; not while filtering, sorting or searching. */}
+              {!refined && <BundlesSection products={allProducts} className="mb-2 pt-6" gridClassName={CATALOG_GRID_CLASS} />}
               {sectionsContent}
             </>
           )}

@@ -93,6 +93,7 @@ export function CategoriesAdmin() {
       sortOrder: 0,
       active: true,
       parentId: "",
+      showOnOffers: false,
     },
   });
 
@@ -108,6 +109,7 @@ export function CategoriesAdmin() {
       sortOrder: categories.length + 1,
       active: true,
       parentId: "",
+      showOnOffers: false,
     });
     setError(null);
     setOpen(true);
@@ -125,6 +127,7 @@ export function CategoriesAdmin() {
       sortOrder: cat.sortOrder,
       active: cat.active,
       parentId: cat.parentId ?? "",
+      showOnOffers: cat.showOnOffers === true,
     });
     setError(null);
     setOpen(true);
@@ -220,6 +223,11 @@ export function CategoriesAdmin() {
           </p>
           {!cat.active && (
             <Badge variant="cancelled">{t("admin.categories.hiddenBadge")}</Badge>
+          )}
+          {cat.showOnOffers && (
+            <Badge variant="outline" className="border-turquoise/40 text-xs text-turquoise" data-category-offers-badge>
+              {t("admin.categories.onOffersBadge")}
+            </Badge>
           )}
           {parent && (
             <Badge variant="outline" className="text-xs">
@@ -554,6 +562,13 @@ export function CategoriesAdmin() {
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" {...form.register("active")} className="rounded" />
               {t("admin.categories.visibleInCatalog")}
+            </label>
+            <label className="flex items-start gap-2 text-sm" data-category-show-on-offers>
+              <input type="checkbox" {...form.register("showOnOffers")} className="mt-0.5 rounded" />
+              <span>
+                {t("admin.categories.showOnOffers")}
+                <span className="block text-xs text-coffee/55">{t("admin.categories.showOnOffersHint")}</span>
+              </span>
             </label>
             {error && <p className="text-sm text-red-600">{error}</p>}
           </AdminModalBody>

@@ -13,6 +13,8 @@ export interface Category {
   sortOrder: number;
   active: boolean;
   parentId?: string | null;
+  /** Admin → Categories: its products also get their own part on the Offers page (off by default). */
+  showOnOffers?: boolean;
 }
 
 export interface Product {
