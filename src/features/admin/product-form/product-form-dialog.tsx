@@ -54,6 +54,7 @@ import {
   type ProductFormTab,
 } from "./product-form-types";
 import type { Category, Product } from "@/types";
+import { FreeDeliveryFields } from "@/features/admin/free-delivery-fields";
 import type { ModifierGroup, ProductModifierGroup } from "@/types/modifiers";
 import {
   createSavePerfTimer,
@@ -177,6 +178,9 @@ export function ProductFormDialog({
         newProduct: product.isNew,
         active: product.active,
         sortOrder: product.sortOrder,
+        freeDelivery: product.freeDelivery === true,
+        freeDeliveryMin: product.freeDeliveryMin ?? 0,
+        showFullImage: product.showFullImage === true,
       });
       setGalleryUrls(
         product.image && isAllowedProductImageUrl(product.image) ? [product.image] : []
@@ -830,6 +834,15 @@ export function ProductFormDialog({
               onDelete={deleteImageByUrl}
             />
           )}
+          {tab === "images" && (
+            <label className="mt-3 flex items-start gap-3 rounded-xl border border-beige-dark/20 px-4 py-3 dark:border-white/10" data-product-full-image>
+              <input type="checkbox" {...form.register("showFullImage")} className="mt-0.5 rounded" />
+              <span className="text-sm">
+                {t("admin.productForm.showFullImage")}
+                <span className="block text-xs text-coffee/55">{t("admin.productForm.showFullImageHint")}</span>
+              </span>
+            </label>
+          )}
 
           <div className={tab === "modifiers" ? undefined : "hidden"}>
             <ProductModifiersPanel
@@ -870,6 +883,17 @@ export function ProductFormDialog({
                 <input type="checkbox" {...form.register("newProduct")} className="rounded" />
                 <span className="text-sm">{t("admin.products.newBadge")}</span>
               </label>
+              <div className="sm:col-span-2" data-product-free-delivery>
+                <FreeDeliveryFields
+                  enabled={form.watch("freeDelivery") === true}
+                  min={form.watch("freeDeliveryMin") ? String(form.watch("freeDeliveryMin")) : ""}
+                  onChange={(patch) => {
+                    if (patch.freeDelivery !== undefined) form.setValue("freeDelivery", patch.freeDelivery, { shouldDirty: true });
+                    if (patch.freeDeliveryMin !== undefined) form.setValue("freeDeliveryMin", Number(patch.freeDeliveryMin) || 0, { shouldDirty: true });
+                  }}
+                  hint={t("admin.products.freeDeliveryHint")}
+                />
+              </div>
             </div>
           )}
 

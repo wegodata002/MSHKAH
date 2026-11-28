@@ -9,7 +9,10 @@ import { getProductImage } from "@/lib/menu/placeholders";
 import type { Category, Product } from "@/types";
 import type { FulfillmentSettings } from "@/lib/fulfillment/settings";
 import type { OpeningHours } from "@/lib/settings/opening-hours";
-import type { AssistantConfig, AssistantContext, AssistantProduct } from "@/lib/assistant/types";
+import type { AssistantBundle, AssistantConfig, AssistantContext, AssistantProduct } from "@/lib/assistant/types";
+import { offersPageSections } from "@/lib/catalog/offers";
+import { bundleActive, bundleName, bundleSeparateRange, type Bundle } from "@/lib/bundles/bundle";
+import { money, priceNow } from "@/lib/sales/sale-price";
 
 /**
  * Builds the assistant context from already-loaded data. Pure (no Firebase): the server
@@ -42,6 +45,7 @@ function localizeProduct(
     price: p.price,
     ...(p.sales && p.sales.length > 0 ? { sales: p.sales } : {}),
     image: getProductImage(p.image, p.categoryId),
+    ...(p.showFullImage ? { showFullImage: true } : {}),
     categoryId: p.categoryId,
     categoryName,
     available: p.available,
@@ -64,6 +68,8 @@ export function buildAssistantContext(input: {
   now?: Date;
   /** Best sellers first (server ranking); manual "popular" pins follow. Omitted = manual pins only. */
   popularRanking?: string[];
+  /** The bundles (Admin → Sales → Bundles); only those on now and that can be put together are shown. */
+  bundles?: readonly Bundle[];
 }): AssistantContext {
   const { locale } = input;
   const products = input.products.filter((p) => p.active !== false);
@@ -75,6 +81,30 @@ export function buildAssistantContext(input: {
     set: popularIdSet(ranking, pinned),
     rank: new Map(mergePopular(ranking, pinned).map((id, i) => [id, i])),
   };
+
+  // "Offers": exactly the Offers page (same function), bundles first.
+  const now = input.now ?? new Date();
+  const sections = offersPageSections(products, categories, input.config.featuredProductIds.map((productId) => ({ productId })), now.getTime(), locale);
+  const offerBundles: AssistantBundle[] = (input.bundles ?? [])
+    .filter((b) => bundleActive(b, now))
+    .flatMap((b) => {
+      const range = bundleSeparateRange(
+        b,
+        products.map((p) => ({ id: p.id, categoryId: p.categoryId, priceNow: priceNow(p, now).price, orderable: p.available !== false && p.active !== false && !p.hidden }))
+      );
+      if (!range) return [];
+      return [
+        {
+          id: b.id,
+          name: bundleName(b, locale),
+          price: b.price,
+          saveAtLeast: Math.max(0, money(range.min - b.price)),
+          ...(b.imageUrl ? { imageUrl: b.imageUrl } : {}),
+          ...(b.showFullImage ? { showFullImage: true } : {}),
+          ...(b.freeDelivery ? { freeDeliveryMin: b.freeDeliveryMin } : {}),
+        },
+      ];
+    });
 
   return {
     locale,
@@ -95,6 +125,14 @@ export function buildAssistantContext(input: {
       mapsUrl: input.store.mapsUrl,
     },
     banners: input.banners,
+    offers: {
+      bundles: offerBundles,
+      sections: sections.map((s) => ({
+        kind: s.key,
+        ...(s.key === "category" ? { categoryName: getCategoryDisplayName(s.category, locale) } : {}),
+        productIds: s.products.map((p) => p.id),
+      })),
+    },
     fulfillment: { settings: input.store.fulfillment, openingHours: input.store.openingHours },
     ...(input.now ? { now: input.now } : {}),
   };

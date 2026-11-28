@@ -7,6 +7,7 @@ import { X, Send, Phone, MessageCircle, Trash2, ShoppingBag, MapPin, Maximize2, 
 import { useAssistant, useAssistantCart } from "@/features/assistant/assistant-context";
 import {
   AssistantAvatar,
+  AssistantBundleCard,
   AssistantCartPanel,
   AssistantProductCard,
   AssistantProductDetail,
@@ -269,6 +270,40 @@ export function AssistantDrawer() {
                           />
                         ))}
                       </div>
+                    )}
+                    {/* "Offers": exactly the Offers page (bundles → on sale → marked categories → recommended). */}
+                    {msg.offers && (
+                      <div className="space-y-3" data-assistant-offers>
+                        {msg.offers.bundles.length > 0 && (
+                          <div className="space-y-2" data-assistant-offers-part="bundles">
+                            <p className="text-xs font-bold text-dark-brown">🎁 {t("bundles.title")}</p>
+                            {msg.offers.bundles.map((b) => (
+                              <AssistantBundleCard key={b.id} bundle={b} onOpen={close} />
+                            ))}
+                          </div>
+                        )}
+                        {msg.offers.sections.map((section, i) => (
+                          <div key={`${section.kind}-${i}`} className="space-y-2" data-assistant-offers-part={section.kind}>
+                            <p className="text-xs font-bold text-dark-brown">{section.title}</p>
+                            {section.products.map((p) => (
+                              <AssistantProductCard key={p.id} product={p} onSelect={() => void viewProduct(p)} onAdd={() => addProductToCart(p.id)} />
+                            ))}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {msg.menuLink && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          close();
+                          router.push("/catalog");
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-turquoise px-3 py-2 text-xs font-semibold text-warm-white"
+                        data-assistant-menu-link
+                      >
+                        {t("assistant.toMenu")}
+                      </button>
                     )}
                     {msg.showContact && (
                       <div className="flex flex-wrap gap-2 pt-1">

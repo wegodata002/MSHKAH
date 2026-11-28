@@ -90,6 +90,7 @@ function MenuDisplayCard({
       <div className="relative aspect-[4/3] w-full bg-beige/40 dark:bg-white/5">
         <ProductImage
           image={product.image}
+          full={product.showFullImage}
           categoryId={product.categoryId}
           alt={localized.name}
           className="object-cover"

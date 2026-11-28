@@ -27,6 +27,7 @@ type Form = {
   name: Text3;
   description: Text3;
   imageUrl: string;
+  showFullImage: boolean;
   price: string;
   starts: string;
   ends: string;
@@ -59,6 +60,7 @@ function emptyForm(): Form {
     name: { he: "", ar: "", en: "" },
     description: { he: "", ar: "", en: "" },
     imageUrl: "",
+    showFullImage: false,
     price: "",
     starts: isoToIsraelLocal(start.toISOString()),
     ends: isoToIsraelLocal(end.toISOString()),
@@ -193,6 +195,7 @@ export function BundlesAdmin() {
         name: { ...b.name },
         description: { ...b.description },
         imageUrl: b.imageUrl ?? "",
+        showFullImage: b.showFullImage === true,
         price: String(b.price),
         starts: isoToIsraelLocal(b.startsAt),
         ends: isoToIsraelLocal(b.endsAt),
@@ -235,6 +238,7 @@ export function BundlesAdmin() {
       name: f.name,
       description: f.description,
       imageUrl: f.imageUrl,
+      showFullImage: f.showFullImage,
       price: Number(f.price),
       startsAt,
       endsAt,
@@ -397,6 +401,15 @@ export function BundlesAdmin() {
                 onDelete={deleteImageByUrl}
                 compact
               />
+              {editing.form.imageUrl && (
+                <label className="flex items-start gap-2 text-sm sm:col-span-2" data-bundle-full-image>
+                  <input type="checkbox" checked={editing.form.showFullImage} onChange={(e) => setForm({ showFullImage: e.target.checked })} className="mt-0.5 h-4 w-4 accent-[#007A80]" />
+                  <span>
+                    {t("admin.productForm.showFullImage")}
+                    <span className="block text-xs text-coffee/55">{t("admin.productForm.showFullImageHint")}</span>
+                  </span>
+                </label>
+              )}
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">

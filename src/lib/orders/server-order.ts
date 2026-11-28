@@ -147,6 +147,15 @@ export type CatalogProduct = {
   categoryId?: unknown;
   /** Admin → Sales: the sales this product is in (the one on at `now` sets the price). */
   sales?: unknown;
+  subcategoryId?: unknown;
+  /** Admin → Products: free delivery without a discount (from `freeDeliveryMin` ₪; see product-free-delivery). */
+  freeDelivery?: unknown;
+  freeDeliveryMin?: unknown;
+  /**
+   * Free delivery from the product's categories (the easiest minimum), or null. Set by the server
+   * loaders from the category documents, always overwritten: never read from the product document.
+   */
+  categoryFreeDeliveryMin?: number | null;
 };
 
 export type OrderBuildError =

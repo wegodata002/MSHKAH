@@ -4,7 +4,7 @@ import { SalePrice, useProductPrice } from "@/features/sales/sale-price-view";
 import { useState } from "react";
 import Image from "next/image";
 import { motion } from "framer-motion";
-import { Plus, Minus, Trash2, ShoppingBag, X, Star, Sparkles, ImageIcon } from "lucide-react";
+import { Plus, Minus, Trash2, ShoppingBag, X, Star, Sparkles, ImageIcon, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatPrice, cn } from "@/lib/utils";
 import { calculateLineTotal } from "@/lib/product-builder/engine";
@@ -12,9 +12,43 @@ import { useT } from "@/components/providers/locale-provider";
 import { useLocalizedProduct } from "@/hooks/useLocalizedContent";
 import { useAssistantCart } from "@/features/assistant/assistant-context";
 import { getProductImage } from "@/lib/menu/placeholders";
+import { PictureFill } from "@/components/catalog/picture-fill";
 import { EditLineButton, useCartLineEditor } from "@/features/cart/cart-line-editor";
-import type { AssistantProduct } from "@/lib/assistant/types";
+import type { AssistantBundle, AssistantProduct } from "@/lib/assistant/types";
+import Link from "next/link";
+import { OFFERS_HREF } from "@/lib/customer-nav";
+import { FreeDeliveryTag } from "@/features/sales/sale-price-view";
 import type { Product } from "@/types";
+
+/** A bundle in the chat ("Offers"): picture, name, price, "save at least", 🚚; opens the Offers page to choose. */
+export function AssistantBundleCard({ bundle, onOpen }: { bundle: AssistantBundle; onOpen?: () => void }) {
+  const t = useT();
+  return (
+    <Link
+      href={OFFERS_HREF}
+      onClick={onOpen}
+      className="flex gap-3 rounded-2xl border border-beige-dark/20 bg-warm-white/90 p-2.5 shadow-soft transition-colors hover:border-turquoise/40"
+      data-assistant-bundle={bundle.id}
+    >
+      <span className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-beige/50">
+        {bundle.imageUrl ? (
+          <PictureFill src={bundle.imageUrl} alt="" full={bundle.showFullImage} sizes="64px" />
+        ) : (
+          <span className="absolute inset-0 flex items-center justify-center text-coffee/30"><Package className="h-6 w-6" strokeWidth={1.5} /></span>
+        )}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-start">
+        <span className="truncate text-sm font-semibold text-dark-brown">{bundle.name}</span>
+        <span className="text-xs font-bold text-turquoise">{formatPrice(bundle.price)}</span>
+        {bundle.saveAtLeast > 0 && (
+          <span className="text-[11px] font-semibold text-[#9A2B1A]">{t("bundles.saveAtLeast").replace("{amount}", formatPrice(bundle.saveAtLeast))}</span>
+        )}
+        {bundle.freeDeliveryMin !== undefined && <FreeDeliveryTag min={bundle.freeDeliveryMin} className="w-fit px-1.5 text-[10px] md:text-[10px]" />}
+        <span className="mt-0.5 text-[11px] font-semibold text-coffee/70 underline underline-offset-2">{t("assistant.chooseBundle")}</span>
+      </span>
+    </Link>
+  );
+}
 
 export function AssistantAvatar({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
   const sizes = { sm: "h-8 w-8 text-xs", md: "h-11 w-11 text-sm", lg: "h-14 w-14 text-base" };
@@ -73,7 +107,7 @@ export function AssistantProductCard({
         aria-label={t("assistant.viewProduct")}
       >
         {imageSrc ? (
-          <Image src={imageSrc} alt={product.name} fill unoptimized={imageSrc.includes("firebasestorage")} className="object-cover" sizes="64px" />
+          <PictureFill src={imageSrc} alt={product.name} full={product.showFullImage} sizes="64px" />
         ) : (
           <div className="absolute inset-0 flex items-center justify-center"><ImageIcon className="h-5 w-5 text-coffee/20" strokeWidth={1.5} /></div>
         )}
@@ -146,7 +180,7 @@ export function AssistantProductDetail({
       </div>
       <div className="relative mt-2 aspect-[16/10] overflow-hidden rounded-xl bg-beige/30">
         {imageSrc ? (
-          <Image src={imageSrc} alt={product.name} fill unoptimized={imageSrc.includes("firebasestorage")} className="object-cover" sizes="360px" />
+          <PictureFill src={imageSrc} alt={product.name} full={product.showFullImage} sizes="360px" />
         ) : (
           <div className="absolute inset-0 flex items-center justify-center"><ImageIcon className="h-8 w-8 text-coffee/20" strokeWidth={1.5} /></div>
         )}
@@ -204,7 +238,7 @@ function CartLine({ item }: { item: import("@/types").CartItem }) {
     <div className="flex gap-3 rounded-xl border border-beige-dark/20 bg-warm-white/80 p-2.5">
       <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-beige/30">
         {imageSrc ? (
-          <Image src={imageSrc} alt={localized.name} fill unoptimized={imageSrc.includes("firebasestorage")} className="object-cover" sizes="48px" />
+          <PictureFill src={imageSrc} alt={localized.name} full={item.product.showFullImage} sizes="48px" />
         ) : (
           <div className="absolute inset-0 flex items-center justify-center"><ImageIcon className="h-4 w-4 text-coffee/20" strokeWidth={1.5} /></div>
         )}

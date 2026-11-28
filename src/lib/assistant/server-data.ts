@@ -15,6 +15,7 @@ import { normalizeFulfillmentSettings } from "@/lib/fulfillment/settings";
 import { ASSISTANT_DOC_ID, type AssistantContext } from "@/lib/assistant/types";
 import { buildAssistantContext } from "@/lib/assistant/build-context";
 import { getPopularity } from "@/lib/catalog/admin/popularity-store";
+import { listActiveBundles } from "@/lib/bundles/admin";
 
 export async function loadAssistantContext(locale: Locale): Promise<AssistantContext> {
   const db = getAdminDb();
@@ -64,10 +65,13 @@ export async function loadAssistantContext(locale: Locale): Promise<AssistantCon
   const popularRanking = await getPopularity(db)
     .then((p) => p.ranking)
     .catch(() => [] as string[]);
+  // "Offers" in the chat shows the bundles on now, as the Offers page does.
+  const bundles = await listActiveBundles(db).catch(() => []);
 
   return buildAssistantContext({
     locale,
     popularRanking,
+    bundles,
     products,
     categories,
     config,

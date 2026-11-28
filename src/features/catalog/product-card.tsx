@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { Heart, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { SaleBadge, SalePrice, useProductPrice } from "@/features/sales/sale-price-view";
+import { ProductFreeDeliveryTag, SaleBadge, SalePrice, useHasProductFreeDelivery, useProductPrice } from "@/features/sales/sale-price-view";
 import { useT, useLocale } from "@/components/providers/locale-provider";
 import { useLocalizedProduct } from "@/hooks/useLocalizedContent";
 import { useCart } from "@/features/cart/cart-context";
@@ -23,6 +23,7 @@ interface ProductCardProps {
 export function ProductCard({ product, index = 0, onClick }: ProductCardProps) {
   const t = useT();
   const onSale = useProductPrice(product).sale !== null;
+  const freeDelivery = useHasProductFreeDelivery(product);
   const { dir } = useLocale();
   const localized = useLocalizedProduct(product);
   const { addItem, openCart } = useCart();
@@ -66,6 +67,7 @@ export function ProductCard({ product, index = 0, onClick }: ProductCardProps) {
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-beige/35">
         <ProductImage
           image={product.image}
+          full={product.showFullImage}
           categoryId={product.categoryId}
           alt={localized.name}
           priority={index < 4}
@@ -83,9 +85,10 @@ export function ProductCard({ product, index = 0, onClick }: ProductCardProps) {
             strokeWidth={1.75}
           />
         </button>
-        {(product.isNew || product.isPopular || onSale) && (
+        {(product.isNew || product.isPopular || onSale || freeDelivery) && (
           <div className="absolute start-1.5 top-1.5 z-10 flex flex-wrap gap-1 md:start-2 md:top-2">
             <SaleBadge product={product} />
+            <ProductFreeDeliveryTag product={product} />
             {product.isNew && (
               <Badge variant="new" className="px-1.5 py-0 text-[10px]">
                 {t("catalog.newBadge")}

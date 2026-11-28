@@ -52,6 +52,7 @@ function CartLineItem({
           <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-beige/30">
             <ProductImage
               image={item.product.image}
+              full={item.product.showFullImage}
               categoryId={item.product.categoryId}
               alt={localized.name}
               thumbnail
@@ -140,6 +141,7 @@ export function CartPanel({ compact, onCheckout, className }: CartPanelProps) {
     discount,
     total,
     itemCount,
+    freeDeliveryFrom,
     applyCoupon,
     removeCoupon,
     couponCode,
@@ -274,6 +276,13 @@ export function CartPanel({ compact, onCheckout, className }: CartPanelProps) {
               <span>{formatPrice(subtotal)}</span>
             </div>
             <SaleSavingsRow />
+            {/* A sale, a bundle, or a product / category with free delivery: from its minimum (delivery orders). */}
+            {freeDeliveryFrom !== null && (
+              <div className="flex justify-between text-emerald-700" data-cart-free-delivery={subtotal >= freeDeliveryFrom ? "on" : "from"}>
+                <span>🚚 {subtotal >= freeDeliveryFrom || freeDeliveryFrom === 0 ? t("offers.freeDelivery") : t("offers.freeDeliveryFrom").replace("{min}", formatPrice(freeDeliveryFrom))}</span>
+                {subtotal >= freeDeliveryFrom && <span className="font-semibold">{t("offers.freeDeliveryShort")}</span>}
+              </div>
+            )}
             {discount > 0 && (
               <div className="flex justify-between text-turquoise">
                 <span className="inline-flex items-center gap-1">

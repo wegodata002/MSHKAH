@@ -15,6 +15,8 @@ export interface FirestoreCategory {
   active: boolean;
   parentId?: string | null;
   showOnOffers?: boolean;
+  freeDelivery?: boolean;
+  freeDeliveryMin?: number;
 }
 
 export interface FirestoreProduct {
@@ -48,6 +50,9 @@ export interface FirestoreProduct {
   sortOrder: number;
   hidden?: boolean;
   isTestProduct?: boolean;
+  freeDelivery?: boolean;
+  freeDeliveryMin?: number;
+  showFullImage?: boolean;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }

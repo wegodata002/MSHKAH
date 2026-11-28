@@ -87,6 +87,7 @@ export function parseBundleInput(raw: unknown): { ok: true; input: BundleInput }
       name,
       description: readText(r.description, 300),
       ...(imageUrl && /^https:\/\//.test(imageUrl) ? { imageUrl } : {}),
+      ...(r.showFullImage === true ? { showFullImage: true } : {}),
       price,
       startsAt: new Date(r.startsAt).toISOString(),
       endsAt: new Date(r.endsAt).toISOString(),

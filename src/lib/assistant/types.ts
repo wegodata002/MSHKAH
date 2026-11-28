@@ -188,6 +188,8 @@ export interface AssistantProduct {
   /** Admin → Sales: the product's sales (the card shows the sale price while one is on). */
   sales?: import("@/lib/sales/sale-price").ProductSale[];
   image: string;
+  /** Admin → "Show the whole picture" (no cropping). */
+  showFullImage?: boolean;
   categoryId: string;
   categoryName?: string;
   available: boolean;
@@ -196,6 +198,32 @@ export interface AssistantProduct {
   /** Place in "most popular" (0 = best seller; pinned products after the sellers); none = not popular. */
   popularRank?: number;
   searchText?: string;
+}
+
+/** A bundle on now, as a small card in the chat (it links to the Offers page to choose). */
+export interface AssistantBundle {
+  id: string;
+  name: string;
+  price: number;
+  /** "Save at least ₪X" (vs. its cheapest products bought separately now); 0 = not shown. */
+  saveAtLeast: number;
+  imageUrl?: string;
+  showFullImage?: boolean;
+  /** 🚚 Free delivery from ₪ (0 = any); none = no free delivery. */
+  freeDeliveryMin?: number;
+}
+
+/** One part of the Offers page in the chat: its title (in the page language) and its products. */
+export interface AssistantOfferSection {
+  kind: "onSale" | "category" | "recommended";
+  title: string;
+  products: AssistantProduct[];
+}
+
+/** Exactly what the Offers page shows: bundles → on sale now → marked categories → recommended. */
+export interface AssistantOffers {
+  bundles: AssistantBundle[];
+  sections: AssistantOfferSection[];
 }
 
 export interface AssistantCartItem {
@@ -226,6 +254,10 @@ export interface AssistantChatResponse {
   showContact?: boolean;
   showCart?: boolean;
   clientAction?: AssistantClientAction;
+  /** "Offers": the Offers page's parts (instead of `products`). */
+  offers?: AssistantOffers;
+  /** A "To the menu" button (e.g. no offers right now). */
+  menuLink?: boolean;
 }
 
 export interface AssistantContext {
@@ -249,6 +281,8 @@ export interface AssistantContext {
     mapsUrl: string;
   };
   banners: { title: string; subtitle: string }[];
+  /** The Offers page's parts, without their titles for on sale / recommended (set by the engine). */
+  offers?: { bundles: AssistantBundle[]; sections: Array<{ kind: AssistantOfferSection["kind"]; categoryName?: string; productIds: string[] }> };
   /** Order options and weekly hours for delivery / pickup / hours answers (defaults when missing). */
   fulfillment?: { settings: FulfillmentSettings; openingHours: OpeningHours };
   /** The time answers are computed for (defaults to now). */

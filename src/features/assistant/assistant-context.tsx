@@ -27,6 +27,8 @@ import type { Category, Product } from "@/types";
 import { useCart } from "@/features/cart/cart-context";
 import { useLocale, useT } from "@/components/providers/locale-provider";
 import { useAllProducts, useAllCategories } from "@/hooks/useProducts";
+import { useActiveBundles } from "@/features/bundles/use-bundles";
+import type { Bundle } from "@/lib/bundles/bundle";
 import type { Locale } from "@/lib/i18n/types";
 
 const STORAGE_KEY = "mishkat-assistant-chat";
@@ -36,6 +38,10 @@ export interface AssistantMessage {
   role: "user" | "assistant";
   content: string;
   products?: AssistantProduct[];
+  /** "Offers": the Offers page's parts (bundles, then each part with its title). */
+  offers?: import("@/lib/assistant/types").AssistantOffers;
+  /** A "To the menu" button (no offers right now). */
+  menuLink?: boolean;
   showContact?: boolean;
   showCart?: boolean;
   timestamp: number;
@@ -81,13 +87,15 @@ function clientContext(
   products: Product[],
   categories: Category[],
   config: AssistantConfig,
-  settings: AppSettings | null
+  settings: AppSettings | null,
+  bundles: readonly Bundle[] = []
 ) {
   return buildAssistantContext({
     locale,
     products,
     categories,
     config,
+    bundles,
     banners: [],
     store: {
       phone: settings?.phone ?? "",
@@ -119,6 +127,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { items, addItem, removeItem } = useCart();
   const { products } = useAllProducts();
+  const { bundles } = useActiveBundles();
   const { categories } = useAllCategories();
 
   const [isOpen, setIsOpen] = useState(false);
@@ -223,6 +232,8 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
           role: "assistant",
           content: response.message,
           products: response.products,
+          ...(response.offers ? { offers: response.offers } : {}),
+          ...(response.menuLink ? { menuLink: true } : {}),
           showContact: response.showContact,
           showCart: response.showCart,
           timestamp: Date.now(),
@@ -258,14 +269,14 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         const fallback = clientFallback(
           undefined,
           { message: trimmed, locale, cartProductIds, cartItems },
-          clientContext(locale, products, categories, config, settings)
+          clientContext(locale, products, categories, config, settings, bundles)
         );
         appendReply(fallback);
       } finally {
         setIsLoading(false);
       }
     },
-    [isLoading, fetchAssistant, locale, cartProductIds, cartItems, appendReply, products, categories, config, settings]
+    [isLoading, fetchAssistant, locale, cartProductIds, cartItems, appendReply, products, categories, config, settings, bundles]
   );
 
   const sendQuickAction = useCallback(
@@ -290,14 +301,14 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         const fallback = clientFallback(
           actionId,
           { message: "", locale, cartProductIds, cartItems, quickActionId: actionId },
-          clientContext(locale, products, categories, config, settings)
+          clientContext(locale, products, categories, config, settings, bundles)
         );
         appendReply(fallback);
       } finally {
         setIsLoading(false);
       }
     },
-    [fetchAssistant, locale, cartProductIds, cartItems, appendReply, products, categories, config, settings]
+    [fetchAssistant, locale, cartProductIds, cartItems, appendReply, products, categories, config, settings, bundles]
   );
 
   const viewProduct = useCallback(
@@ -354,7 +365,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
 
   const showCartInChat = useCallback(() => {
     setSelectedProduct(null);
-    const reply = cartReply(clientContext(locale, products, categories, config, settings), {
+    const reply = cartReply(clientContext(locale, products, categories, config, settings, bundles), {
       message: "",
       locale,
       cartProductIds,
@@ -364,7 +375,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       ...prev,
       { id: `a-${Date.now()}`, role: "assistant", content: reply.message, showCart: reply.showCart, timestamp: Date.now() },
     ]);
-  }, [locale, products, categories, config, settings, cartProductIds, cartItems]);
+  }, [locale, products, categories, config, settings, bundles, cartProductIds, cartItems]);
 
   const clearHistory = useCallback(() => {
     setMessages([]);

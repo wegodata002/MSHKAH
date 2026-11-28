@@ -72,6 +72,8 @@ export function CategorySearchSelect({
       active: true,
       parentId: null,
       showOnOffers: false,
+      freeDelivery: false,
+      freeDeliveryMin: 0,
     });
     setSaving(false);
     if (!result.success) {

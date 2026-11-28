@@ -3,6 +3,7 @@ import { COLLECTIONS } from "@/lib/firebase/collections";
 import { normalizeFulfillmentSettings, type FulfillmentSettings } from "@/lib/fulfillment/settings";
 import { DEFAULT_OPENING_HOURS, resolveOpeningHours, type OpeningHours } from "@/lib/settings/opening-hours";
 import type { CatalogProduct } from "@/lib/orders/server-order";
+import { attachCategoryFreeDelivery } from "@/lib/delivery/server-free-delivery";
 
 /** Server-side reads for order creation and card payments (Admin SDK). */
 
@@ -31,5 +32,7 @@ export async function loadCatalogProducts(
   snaps.forEach((snap, i) => {
     result.set(unique[i]!, snap.exists ? (snap.data() as CatalogProduct) : undefined);
   });
+  await attachCategoryFreeDelivery(db, result);
   return result;
 }
+

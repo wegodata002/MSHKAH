@@ -13,6 +13,7 @@ import {
 } from "@/lib/bundles/bundle";
 import type { ProductBuilderConfig, SelectedModifier } from "@/types/modifiers";
 import type { CatalogProduct } from "@/lib/orders/server-order";
+import { productFreeDeliveryMin } from "@/lib/delivery/product-free-delivery";
 
 /**
  * The products of an order priced on the server: ONE function for the order route (site, waiter,
@@ -186,6 +187,11 @@ export function priceOrderLines(
   let couponBase = 0;
   let savings = 0;
   const offers: FreeDeliveryOffer[] = [];
+  /** Free delivery set on the product or its category (no discount), from its minimum. */
+  const productOffer = (product: CatalogProduct) => {
+    const min = productFreeDeliveryMin(product, product.categoryFreeDeliveryMin);
+    if (min !== null) offers.push({ min });
+  };
 
   for (const line of input.items) {
     const p = priceProduct(line.productId, line.modifiers);
@@ -208,6 +214,7 @@ export function priceOrderLines(
       savings += (p.pricing.regular - p.pricing.price) * line.quantity;
       if (p.pricing.sale.freeDelivery) offers.push({ min: p.pricing.sale.freeDeliveryMin ?? 0 });
     }
+    productOffer(p.product);
     items.push(finish(item, line.notes, p.modifiers));
     subtotal += unit * line.quantity;
     couponBase += unit * line.quantity;
@@ -255,6 +262,8 @@ export function priceOrderLines(
     if (bundle.couponsAllowed) couponBase += bundleTotal;
     savings += (separately - bundlePrice) * b.quantity;
     if (bundle.freeDelivery) offers.push({ min: bundle.freeDeliveryMin });
+    // A product with free delivery (its own or its category's) counts inside a bundle too.
+    ok.forEach(({ p }) => productOffer(p.product));
   }
 
   if (badOptions.size > 0) return { ok: false, error: { code: "OPTIONS_UNAVAILABLE", productNames: [...badOptions] } };

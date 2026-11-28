@@ -122,4 +122,7 @@ export const DEFAULT_PRODUCT_VALUES: ProductInput = {
   active: true,
   sortOrder: 0,
   subcategoryId: null,
+  freeDelivery: false,
+  freeDeliveryMin: 0,
+  showFullImage: false,
 };

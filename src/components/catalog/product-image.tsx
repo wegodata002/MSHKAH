@@ -16,6 +16,11 @@ interface ProductImageProps {
   sizes?: string;
   priority?: boolean;
   className?: string;
+  /**
+   * Admin → "Show the whole picture": the whole picture inside the frame (no cropping, e.g. a
+   * poster), with a blurred copy of it filling the margins. Off = cropped to the frame, as before.
+   */
+  full?: boolean;
 }
 
 function isFirebaseUrl(url: string): boolean {
@@ -47,6 +52,7 @@ export function ProductImage({
   sizes,
   priority,
   className,
+  full,
 }: ProductImageProps) {
   const hasImage = hasRealProductImage(image);
   const [src, setSrc] = useState(hasImage ? normalizeImageUrl(image)! : "");
@@ -81,6 +87,19 @@ export function ProductImage({
   return (
     <>
       {!loaded && <Skeleton className={cn("absolute inset-0 rounded-none", className)} />}
+      {full && (
+        <Image
+          src={src}
+          alt=""
+          aria-hidden
+          fill
+          unoptimized={useUnoptimized}
+          loading={priority ? undefined : "lazy"}
+          sizes={resolvedSizes}
+          className={cn("scale-110 object-cover blur-xl transition-opacity duration-300", loaded ? "opacity-60" : "opacity-0")}
+          data-full-image-backdrop
+        />
+      )}
       <Image
         key={src}
         src={src}
@@ -95,8 +114,11 @@ export function ProductImage({
         className={cn(
           "object-cover object-center transition-opacity duration-300",
           loaded ? "opacity-100" : "opacity-0",
-          className
+          className,
+          // After the caller's classes, so the whole picture shows even where they crop.
+          full && "object-contain"
         )}
+        data-full-image={full ? "" : undefined}
       />
     </>
   );

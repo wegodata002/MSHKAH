@@ -26,6 +26,7 @@ import { isViewOnlyMenuSurface } from "@/lib/domains/host-routing";
 import { priceNow } from "@/lib/sales/sale-price";
 import { priceCartLine, saleChanges, type SaleChange } from "@/lib/sales/cart-pricing";
 import { useSaleClock } from "@/features/sales/sale-price-view";
+import { useProductFreeDelivery } from "@/features/delivery/use-product-free-delivery";
 import { subscribeToProducts } from "@/services/productService";
 import { useActiveBundles } from "@/features/bundles/use-bundles";
 import { cartFreeDeliveryFrom, priceCartBundle } from "@/lib/bundles/cart-bundle";
@@ -422,6 +423,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const lastCouponMinOrderRef = useRef(0);
   const saleClock = useSaleClock();
+  const freeDeliveryOf = useProductFreeDelivery();
   // While the cart has products: the live menu (same query as the menu, so the listener is shared),
   // for prices changed meanwhile (a sale ended in the admin, a new price).
   const [liveProducts, setLiveProducts] = useState<ReadonlyMap<string, Product>>(new Map());
@@ -636,7 +638,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
   // A coupon takes off the products, and the bundles that allow coupons (off by default).
   const couponBase =
     Math.round((productsTotal + bundleLines.reduce((sum, b) => sum + (b.bundle?.couponsAllowed ? calculateLineTotal(b.unitPrice ?? 0, b.quantity) : 0), 0)) * 100) / 100;
-  const freeDeliveryFrom = cartFreeDeliveryFrom(items, bundleLines.map((b) => ({ bundle: b.bundle, available: b.available === true && !!b.bundle })));
+  // Products with free delivery set on them or their category (alone or in a bundle), as the server.
+  const productFreeDeliveryMins = [
+    ...items.map((i) => freeDeliveryOf(i.product)),
+    ...bundleLines.filter((b) => b.available === true && !!b.bundle).flatMap((b) => b.picks.map((p) => freeDeliveryOf(p.product))),
+  ];
+  const freeDeliveryFrom = cartFreeDeliveryFrom(
+    items,
+    bundleLines.map((b) => ({ bundle: b.bundle, available: b.available === true && !!b.bundle })),
+    productFreeDeliveryMins
+  );
   const hasEndedBundle = bundleLines.some((b) => b.available === false);
   subtotalRef.current = subtotal;
   const couponMinOrder = state.couponMinOrder ?? 0;

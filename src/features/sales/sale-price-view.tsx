@@ -4,6 +4,8 @@ import { useSyncExternalStore } from "react";
 import { useT } from "@/components/providers/locale-provider";
 import { cn, formatPrice } from "@/lib/utils";
 import { priceNow, saleUntilText, type PriceNow, type ProductSale } from "@/lib/sales/sale-price";
+import { useProductFreeDelivery } from "@/features/delivery/use-product-free-delivery";
+import type { Product } from "@/types";
 
 /**
  * Sale prices on the storefront: the same look everywhere (menu card, product window, builder,
@@ -80,6 +82,29 @@ export function FreeDeliveryTag({ min, className }: { min?: number; className?: 
       🚚 {min ? t("offers.freeDeliveryFrom").replace("{min}", formatPrice(min)) : t("offers.freeDelivery")}
     </span>
   );
+}
+
+/**
+ * "🚚 Free delivery" set on the product or its category (Admin → Products / Categories, no discount).
+ * Nothing when it has none, or when its sale already shows an equal or easier free delivery.
+ */
+export function ProductFreeDeliveryTag({
+  product,
+  className,
+}: {
+  product: Pick<Product, "price" | "sales" | "freeDelivery" | "freeDeliveryMin" | "categoryId" | "subcategoryId">;
+  className?: string;
+}) {
+  const min = useProductFreeDelivery()(product);
+  const { sale } = useProductPrice(product);
+  if (min === null) return null;
+  if (sale?.freeDelivery && (sale.freeDeliveryMin ?? 0) <= min) return null;
+  return <FreeDeliveryTag min={min} className={className} />;
+}
+
+/** True when the product or its category gives free delivery (for showing the tags row). */
+export function useHasProductFreeDelivery(product: Pick<Product, "freeDelivery" | "freeDeliveryMin" | "categoryId" | "subcategoryId">): boolean {
+  return useProductFreeDelivery()(product) !== null;
 }
 
 type Size = "sm" | "md" | "lg";
