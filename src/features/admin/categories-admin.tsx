@@ -3,10 +3,13 @@
 import { useState, useMemo } from "react";
 import Image from "next/image";
 import { motion } from "framer-motion";
-import { Plus, Pencil, Trash2, Loader2, Eye } from "lucide-react";
+import { Plus, Pencil, Trash2, Loader2, Eye, ListOrdered } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useAllCategories, useProducts } from "@/hooks/useProducts";
+import { useAllCategories, useAllProducts, useProducts } from "@/hooks/useProducts";
+import { CategoryProductsPanel } from "@/features/admin/category-products-panel";
+import { ProductFormDialog } from "@/features/admin/product-form/product-form-dialog";
+import { categoryProductTotal } from "@/lib/menu/category-order";
 import { createCategory, updateCategory, deleteCategory, reorderCategories } from "@/services";
 import { categorySchema, type CategoryInput } from "@/lib/validation/schemas";
 import { Button } from "@/components/ui/button";
@@ -43,6 +46,10 @@ export function CategoriesAdmin() {
   const t = useT();
   const { categories, loading } = useAllCategories();
   const { products } = useProducts();
+  // All products (hidden and off ones too) for "the category's products".
+  const { products: allProducts } = useAllProducts();
+  const [productsOf, setProductsOf] = useState<Category | null>(null);
+  const [editingProduct, setEditingProduct] = useState<import("@/types").Product | null>(null);
   const [editing, setEditing] = useState<Category | null>(null);
   const [viewing, setViewing] = useState<Category | null>(null);
   const [open, setOpen] = useState(false);
@@ -219,9 +226,16 @@ export function CategoriesAdmin() {
               ↳ {parent.name_he}
             </Badge>
           )}
-          <Badge variant="outline">
-            {productCount(cat)} {t("admin.products")}
-          </Badge>
+          <button
+            type="button"
+            onClick={() => setProductsOf(cat)}
+            className="inline-flex items-center gap-1 rounded-full border border-turquoise/40 px-2 py-0.5 text-xs font-semibold text-turquoise hover:bg-turquoise/10"
+            title={t("admin.catProducts.open")}
+            data-category-open-products={cat.id}
+          >
+            <ListOrdered className="h-3 w-3" />
+            {categoryProductTotal(allProducts, categories, cat.id)} {t("admin.products")}
+          </button>
         </div>
         <p className="text-sm text-coffee/50" dir="rtl">
           {cat.name_he}
@@ -255,6 +269,14 @@ export function CategoriesAdmin() {
       </button>
 
       <div className="flex shrink-0 gap-1">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={() => setProductsOf(cat)}
+          title={t("admin.catProducts.open")}
+        >
+          <ListOrdered className="h-3.5 w-3.5" />
+        </Button>
         <Button
           variant="ghost"
           size="icon-sm"
@@ -421,6 +443,22 @@ export function CategoriesAdmin() {
           )}
         </AdminModalBody>
       </AdminModal>
+
+      <AdminModal open={!!productsOf} onOpenChange={(next) => !next && setProductsOf(null)} size="lg">
+        <AdminModalHeader onClose={() => setProductsOf(null)}>
+          <AdminModalTitle>{productsOf ? t("admin.catProducts.title").replace("{category}", productsOf.name_he || productsOf.name_en) : ""}</AdminModalTitle>
+        </AdminModalHeader>
+        <AdminModalBody>
+          {productsOf && <CategoryProductsPanel categoryId={productsOf.id} products={allProducts} categories={categories} onEdit={setEditingProduct} />}
+        </AdminModalBody>
+      </AdminModal>
+      <ProductFormDialog
+        open={!!editingProduct}
+        onOpenChange={(next) => !next && setEditingProduct(null)}
+        editing={editingProduct}
+        categories={categories}
+        productsCount={allProducts.length}
+      />
 
       <AdminModal open={open} onOpenChange={setOpen} size="md">
         <form onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">

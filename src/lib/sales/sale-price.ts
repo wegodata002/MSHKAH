@@ -92,6 +92,15 @@ export function priceNow(product: { price: unknown; sales?: unknown }, now: Date
   return price < regular ? { price, regular, sale } : { price: regular, regular, sale: null };
 }
 
+/**
+ * The price a customer pays now for the product's own price (the sale price while a sale is on),
+ * for sorting and filtering the menu by price. A bad price stays as it is.
+ */
+export function effectivePrice(product: { price: unknown; sales?: unknown }, now: Date | number = Date.now()): number {
+  const p = priceNow(product, now).price;
+  return Number.isFinite(p) ? p : Number(product.price) || 0;
+}
+
 /** When the price next changes by itself (a sale starting or ending), or null. For the browser's clock. */
 export function nextPriceChange(products: ReadonlyArray<{ sales?: unknown }>, now: Date | number): number | null {
   const t = typeof now === "number" ? now : now.getTime();

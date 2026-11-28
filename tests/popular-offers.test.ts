@@ -252,10 +252,10 @@ describe("offers page", () => {
     expect(read("src/app/api/catalog/offers/route.ts")).toContain("featuredProductIds");
   });
 
-  it("admin: ▲▼ order list, and every product can be chosen (no 100 limit)", () => {
+  it("admin: drag ⠿ to order (no ▲▼), and every product can be chosen (no 100 limit)", () => {
     const admin = read("src/features/admin/assistant-manager-admin.tsx");
-    expect(admin).toContain("moveOffer(current.featuredProductIds, id, -1)");
-    expect(admin).toContain("moveOffer(current.featuredProductIds, id, 1)");
+    expect(admin).toContain("featuredProductIds: items.map((item) => item.id)");
+    expect(admin).not.toContain("data-offer-up");
     expect(admin).not.toContain("products.slice(0, 100)");
   });
 

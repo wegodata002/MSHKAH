@@ -8,6 +8,7 @@ export {
   updateProduct,
   deleteProduct,
   reorderProducts,
+  saveProductSortOrders,
   readOneProductForTest,
 } from "./productService";
 

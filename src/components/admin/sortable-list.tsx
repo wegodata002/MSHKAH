@@ -25,14 +25,18 @@ interface SortableListProps<T extends { id: string }> {
   onReorder: (items: T[]) => void;
   renderItem: (item: T, dragHandle: React.ReactNode) => React.ReactNode;
   className?: string;
+  /** The handle's label for screen readers (in the page language). */
+  handleLabel?: string;
 }
 
 function SortableItem<T extends { id: string }>({
   item,
   renderItem,
+  handleLabel,
 }: {
   item: T;
   renderItem: (item: T, dragHandle: React.ReactNode) => React.ReactNode;
+  handleLabel?: string;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
@@ -46,10 +50,10 @@ function SortableItem<T extends { id: string }>({
   const dragHandle = (
     <button
       type="button"
-      className="cursor-grab touch-manipulation rounded-lg p-1.5 text-coffee/40 hover:bg-beige/50 active:cursor-grabbing"
+      className="cursor-grab touch-none rounded-lg p-1.5 text-coffee/40 hover:bg-beige/50 active:cursor-grabbing"
       {...attributes}
       {...listeners}
-      aria-label="Drag to reorder"
+      aria-label={handleLabel ?? "Drag to reorder"}
     >
       <GripVertical className="h-4 w-4" />
     </button>
@@ -71,6 +75,7 @@ export function SortableList<T extends { id: string }>({
   onReorder,
   renderItem,
   className,
+  handleLabel,
 }: SortableListProps<T>) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -90,7 +95,7 @@ export function SortableList<T extends { id: string }>({
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
       <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
         <div className={className}>{items.map((item) => (
-          <SortableItem key={item.id} item={item} renderItem={renderItem} />
+          <SortableItem key={item.id} item={item} renderItem={renderItem} handleLabel={handleLabel} />
         ))}</div>
       </SortableContext>
     </DndContext>
