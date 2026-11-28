@@ -194,7 +194,7 @@ export function SalesAdmin() {
   return (
     <div className="space-y-5" data-sales-admin>
       <AdminPageHeader
-        title={t("admin.sales.title")}
+        title={t("admin.offersHub.tab.sales")}
         actions={
           <Button type="button" onClick={openCreate} data-sale-add>
             <Plus className="h-4 w-4" />

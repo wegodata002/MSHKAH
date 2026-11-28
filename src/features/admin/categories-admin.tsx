@@ -38,6 +38,7 @@ import {
 } from "@/lib/menu/category-tree";
 import type { Category } from "@/types";
 import { FreeDeliveryFields } from "@/features/admin/free-delivery-fields";
+import { useIsSystemAdmin } from "@/features/admin/use-is-system-admin";
 
 const ICONS = ["coffee", "cup-soda", "cake", "salad", "sandwich", "ice-cream", "milk", "star"];
 
@@ -45,6 +46,7 @@ type StatusFilter = "all" | "active" | "hidden";
 
 export function CategoriesAdmin() {
   const t = useT();
+  const isSystemAdmin = useIsSystemAdmin();
   const { categories, loading } = useAllCategories();
   const { products } = useProducts();
   // All products (hidden and off ones too) for "the category's products".
@@ -591,6 +593,7 @@ export function CategoriesAdmin() {
                   if (patch.freeDeliveryMin !== undefined) form.setValue("freeDeliveryMin", Number(patch.freeDeliveryMin) || 0, { shouldDirty: true });
                 }}
                 hint={t("admin.categories.freeDeliveryHint")}
+                locked={!isSystemAdmin}
               />
             </div>
             {error && <p className="text-sm text-red-600">{error}</p>}

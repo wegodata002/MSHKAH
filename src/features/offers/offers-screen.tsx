@@ -4,18 +4,16 @@ import { useEffect, useMemo, useState } from "react";
 import { Gift } from "lucide-react";
 import { ProductGridSkeleton } from "@/components/ui/skeleton";
 import { useLocale, useT } from "@/components/providers/locale-provider";
-import { useCategories, useProducts } from "@/hooks/useProducts";
 import { getLocalizedName } from "@/lib/i18n/localized-content";
-import { topPopular, usePopularProducts } from "@/hooks/usePopularity";
+import { topPopular } from "@/hooks/usePopularity";
 import { ProductCard } from "@/features/catalog/product-card";
 import { ProductDetailDrawer } from "@/features/catalog/product-detail-drawer";
 import { CatalogModifierPreviewProvider } from "@/features/catalog/catalog-modifier-preview-context";
 import { CATALOG_GRID_CLASS } from "@/features/catalog/catalog-grid";
-import { offersPageSections, type OfferEntry } from "@/lib/catalog/offers";
-import { useSaleClock } from "@/features/sales/sale-price-view";
+import type { OfferEntry } from "@/lib/catalog/offers";
+import { useOffersPage } from "@/features/offers/use-offers-page";
 import type { Product } from "@/types";
 import { BundlesSection } from "@/features/bundles/bundles-section";
-import { useActiveBundles } from "@/features/bundles/use-bundles";
 
 /**
  * "Offers": bundles, then products on sale now (Admin → Sales), then each category marked "Show on
@@ -26,9 +24,6 @@ import { useActiveBundles } from "@/features/bundles/use-bundles";
 export function OffersScreen() {
   const t = useT();
   const { locale } = useLocale();
-  const { products: raw, loading } = useProducts({ active: true });
-  const { categories, loading: categoriesLoading } = useCategories();
-  const products = usePopularProducts(raw);
   const [offers, setOffers] = useState<OfferEntry[] | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
@@ -43,14 +38,9 @@ export function OffersScreen() {
     };
   }, []);
 
-  const clock = useSaleClock();
-  const parts = useMemo(
-    () => offersPageSections(products, categories, offers ?? [], clock || Date.now(), locale),
-    [products, categories, offers, clock, locale]
-  );
+  // The same content as the admin's "What's on the site" tab (one hook, one function).
+  const { ready, products, parts, activeBundles: bundles } = useOffersPage(offers);
   const popular = useMemo(() => topPopular(products, 8), [products]);
-  const { bundles, loaded: bundlesLoaded } = useActiveBundles();
-  const ready = !loading && !categoriesLoading && offers !== null && bundlesLoaded;
   // Bundles first, then products on sale, then the marked categories, then the ones chosen in the admin.
   const hasOffers = parts.length > 0 || bundles.length > 0;
   const titled = parts.length > 1 || bundles.length > 0;

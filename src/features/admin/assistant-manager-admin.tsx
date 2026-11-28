@@ -33,6 +33,8 @@ import type {
 } from "@/lib/assistant/types";
 import { DEFAULT_ASSISTANT_CONFIG } from "@/lib/assistant/types";
 import { cn } from "@/lib/utils";
+import Link from "next/link";
+import { useAdminPath } from "@/hooks/useAdminPath";
 
 function reorderActions(actions: AssistantQuickAction[]): AssistantQuickAction[] {
   return actions.map((action, index) => ({ ...action, sortOrder: index }));
@@ -101,6 +103,7 @@ function Card({
 export function AssistantManagerAdmin() {
   const t = useT();
   const { products } = useAllProducts();
+  const adminHref = useAdminPath();
   const { categories } = useAllCategories();
   const [config, setConfig] = useState<AssistantConfig | null>(null);
   const [saving, setSaving] = useState(false);
@@ -136,7 +139,10 @@ export function AssistantManagerAdmin() {
     setSaving(true);
     setSaveError(null);
     try {
-      const result = await updateAssistantConfig(config);
+      // Everything but the recommended products (managed in Admin → Offers; never overwritten from here).
+      const { featuredProductIds: _managedOnOffers, ...rest } = config;
+      void _managedOnOffers;
+      const result = await updateAssistantConfig(rest);
       if (!result.success) {
         setSaveError(result.error);
         setToasts((current) => [...current, createToast(result.error, "error")]);
@@ -414,64 +420,15 @@ export function AssistantManagerAdmin() {
             </div>
           </Card>
 
-          <Card title={t("admin.assistant.featuredProducts")} description={t("admin.assistant.featuredProductsHint")}>
-            {/* The "Offers" page shows them in this order. */}
-            {config.featuredProductIds.length > 0 && (
-              <div className="mb-3" data-offer-order>
-                <p className="mb-1.5 text-sm font-semibold">{t("admin.assistant.offersOrder")}</p>
-                {/* Drag ⠿ to change the order (saved with "Save", as before); ✕ removes. */}
-                <p className="mb-1.5 text-xs text-coffee/55">{t("admin.assistant.offersDragHint")}</p>
-                <SortableList
-                  className="space-y-1.5"
-                  items={config.featuredProductIds.map((id) => ({ id }))}
-                  handleLabel={t("admin.catProducts.dragLabel")}
-                  onReorder={(items) => updateConfig((current) => ({ ...current, featuredProductIds: items.map((item) => item.id) }))}
-                  renderItem={({ id }, dragHandle) => {
-                    const index = config.featuredProductIds.indexOf(id);
-                    const product = products.find((p) => p.id === id);
-                    return (
-                      <div className="flex items-center gap-2 rounded-xl border border-beige-dark/15 bg-warm-white px-2 py-2 dark:bg-white/5" data-offer-item={id}>
-                        <span className="w-5 text-center text-xs font-bold text-coffee/45">{index + 1}</span>
-                        {dragHandle}
-                        <span className="min-w-0 flex-1 truncate text-sm">{product ? product.name_he || product.name_en : t("admin.assistant.offerMissing")}</span>
-                        <button
-                          type="button"
-                          onClick={() => updateConfig((current) => ({ ...current, featuredProductIds: current.featuredProductIds.filter((x) => x !== id) }))}
-                          aria-label={t("admin.assistant.remove")}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg text-red-600 hover:bg-red-50"
-                          data-offer-remove
-                        >
-                          <X className="h-4 w-4" />
-                        </button>
-                      </div>
-                    );
-                  }}
-                />
-              </div>
-            )}
-            <details>
-              <summary className="cursor-pointer text-sm font-semibold">{t("admin.assistant.chooseFeaturedProducts")}</summary>
-              <div className="mt-3 max-h-72 overflow-y-auto rounded-xl border border-beige-dark/15 p-2">
-                {products.map((product) => (
-                  <label key={product.id} className="flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-beige/30">
-                    <input
-                      type="checkbox"
-                      checked={config.featuredProductIds.includes(product.id)}
-                      onChange={(event) =>
-                        updateConfig((current) => ({
-                          ...current,
-                          featuredProductIds: event.target.checked
-                            ? [...current.featuredProductIds, product.id]
-                            : current.featuredProductIds.filter((id) => id !== product.id),
-                        }))
-                      }
-                    />
-                    <span className="text-sm">{product.name_he || product.name_en}</span>
-                    <span className="ms-auto text-xs text-coffee/50">₪{product.price}</span>
-                  </label>
-                ))}
-              </div>
-            </details>
+          {/* "Recommended (offers)" moved to Admin → Offers → Recommended (one place for the Offers page). */}
+          <Card title={t("admin.assistant.featuredProducts")} description={t("admin.offersHub.recommendedMoved")}>
+            <Link
+              href={`${adminHref("sales")}?tab=recommended`}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-turquoise/40 px-3 py-2 text-sm font-semibold text-turquoise hover:bg-turquoise/10"
+              data-offers-hub-link
+            >
+              {t("admin.offersHub.manageOnOffers")} →
+            </Link>
           </Card>
 
           <div className="flex items-center justify-between rounded-2xl bg-beige/25 p-4">

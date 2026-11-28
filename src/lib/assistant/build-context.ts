@@ -10,9 +10,9 @@ import type { Category, Product } from "@/types";
 import type { FulfillmentSettings } from "@/lib/fulfillment/settings";
 import type { OpeningHours } from "@/lib/settings/opening-hours";
 import type { AssistantBundle, AssistantConfig, AssistantContext, AssistantProduct } from "@/lib/assistant/types";
-import { offersPageSections } from "@/lib/catalog/offers";
-import { bundleActive, bundleName, bundleSeparateRange, type Bundle } from "@/lib/bundles/bundle";
-import { money, priceNow } from "@/lib/sales/sale-price";
+import { offersPageBundles, offersPageSections } from "@/lib/catalog/offers";
+import { bundleName, type Bundle } from "@/lib/bundles/bundle";
+import { money } from "@/lib/sales/sale-price";
 
 /**
  * Builds the assistant context from already-loaded data. Pure (no Firebase): the server
@@ -85,26 +85,15 @@ export function buildAssistantContext(input: {
   // "Offers": exactly the Offers page (same function), bundles first.
   const now = input.now ?? new Date();
   const sections = offersPageSections(products, categories, input.config.featuredProductIds.map((productId) => ({ productId })), now.getTime(), locale);
-  const offerBundles: AssistantBundle[] = (input.bundles ?? [])
-    .filter((b) => bundleActive(b, now))
-    .flatMap((b) => {
-      const range = bundleSeparateRange(
-        b,
-        products.map((p) => ({ id: p.id, categoryId: p.categoryId, priceNow: priceNow(p, now).price, orderable: p.available !== false && p.active !== false && !p.hidden }))
-      );
-      if (!range) return [];
-      return [
-        {
-          id: b.id,
-          name: bundleName(b, locale),
-          price: b.price,
-          saveAtLeast: Math.max(0, money(range.min - b.price)),
-          ...(b.imageUrl ? { imageUrl: b.imageUrl } : {}),
-          ...(b.showFullImage ? { showFullImage: true } : {}),
-          ...(b.freeDelivery ? { freeDeliveryMin: b.freeDeliveryMin } : {}),
-        },
-      ];
-    });
+  const offerBundles: AssistantBundle[] = offersPageBundles(input.bundles ?? [], products, now.getTime()).map(({ bundle: b, range }) => ({
+    id: b.id,
+    name: bundleName(b, locale),
+    price: b.price,
+    saveAtLeast: Math.max(0, money(range.min - b.price)),
+    ...(b.imageUrl ? { imageUrl: b.imageUrl } : {}),
+    ...(b.showFullImage ? { showFullImage: true } : {}),
+    ...(b.freeDelivery ? { freeDeliveryMin: b.freeDeliveryMin } : {}),
+  }));
 
   return {
     locale,
