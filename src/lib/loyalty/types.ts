@@ -22,8 +22,6 @@ export interface LoyaltySettings {
   earnEnabled: boolean;
   /** Members can spend points on new orders when `true`. */
   redemptionEnabled: boolean;
-  /** One-time join fee, in minor currency units (agorot/ils cents). */
-  joinFeeMinor: number;
   /**
    * Spend (minor units, agorot) that earns one point: 10000 = "every ₪100 = 1 point".
    * Set by the manager. Replaces the old "points per ₪100" (earnPointsPer100), which is no longer read.
@@ -39,12 +37,19 @@ export interface LoyaltySettings {
    *  be awarded, never fabricated. */
   roundingMode: LoyaltyRoundingMode;
   /**
-   * New members get a personal 10% code for their first purchase (30 days).
+   * New members get a personal code for their first purchase (the welcome gift below).
    * Off = no new codes; codes already given stay valid.
    */
   welcomeCouponEnabled: boolean;
-  /** Digital coffee card: 5 cups (added by staff) → the 6th cup is free. */
+  /** The welcome gift (new members only; codes already sent keep their terms): % or ₪, days valid, optional minimum (₪). */
+  welcomeGiftType: "percent" | "fixed";
+  welcomeGiftValue: number;
+  welcomeGiftDays: number;
+  welcomeGiftMinOrder: number;
+  /** Digital coffee card: N cups (added by staff) → the next cup is free. */
   coffeeCardEnabled: boolean;
+  /** Cups for a free cup (2–20, default 5). Cups already collected are kept. */
+  coffeeCupsForGift: number;
   /** Hebrew/Arabic/English terms shown on the join card. */
   termsHe?: string;
   termsAr?: string;
@@ -60,7 +65,6 @@ export const DEFAULT_LOYALTY_SETTINGS: LoyaltySettings = {
   enrollmentEnabled: false,
   earnEnabled: false,
   redemptionEnabled: false,
-  joinFeeMinor: 2000, // 20 ILS
   spendPerPointMinor: 10000, // ₪100 = 1 point
   pointValueMinor: 0,
   redemptionMinPoints: 0,
@@ -68,7 +72,12 @@ export const DEFAULT_LOYALTY_SETTINGS: LoyaltySettings = {
   roundingMode: "down",
   pointValueApproved: false,
   welcomeCouponEnabled: true,
+  welcomeGiftType: "percent",
+  welcomeGiftValue: 10,
+  welcomeGiftDays: 30,
+  welcomeGiftMinOrder: 0,
   coffeeCardEnabled: true,
+  coffeeCupsForGift: 5,
   termsHe: "",
   termsAr: "",
   termsEn: "",
@@ -213,18 +222,21 @@ export interface LoyaltyMeResponse {
   } | null;
   /** The member's coupons (welcome code, later manager coupons). */
   coupons?: LoyaltyCouponView[];
+  /** Coupons for club members on now (Admin → Coupons, audience "club members only"), not used up by this member. */
+  memberCoupons?: import("@/lib/coupons/admin/store").MemberCouponView[];
   // Mirrors the public bits of settings so the member card can render ratio etc.
   settings: {
     enrollmentEnabled: boolean;
     earnEnabled: boolean;
     redemptionEnabled: boolean;
-    joinFeeMinor: number;
     spendPerPointMinor: number;
     pointValueMinor: number;
     redemptionMinPoints: number;
     redemptionMaxPoints: number;
     pointValueApproved: boolean;
     coffeeCardEnabled?: boolean;
+    /** Cups for a free cup (Club settings). */
+    coffeeCupsForGift?: number;
     termsHe?: string;
     termsAr?: string;
     termsEn?: string;

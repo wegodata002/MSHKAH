@@ -102,11 +102,19 @@ export function CouponsAdmin() {
 
   const errorText = (code?: string) => t(code && ERROR_KEYS.has(code) ? `admin.coupons.error.${code}` : "admin.coupons.error.generic");
 
-  const openCreate = () => {
+  const openCreate = useCallback((audience: CouponInput["audience"] = "all") => {
     setFormError(null);
     setLang("he");
-    setEditing({ mode: "create", form: emptyForm() });
-  };
+    setEditing({ mode: "create", form: { ...emptyForm(), audience } });
+  }, []);
+  // From Club settings → "New coupon for members": ?new=members opens a new coupon for club members.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("new") !== "members") return;
+    openCreate("members");
+    url.searchParams.delete("new");
+    window.history.replaceState(null, "", url.toString());
+  }, [openCreate]);
   const openEdit = (item: Item) => {
     setFormError(null);
     setLang("he");
@@ -183,7 +191,7 @@ export function CouponsAdmin() {
       <AdminPageHeader
         title={t("admin.coupons.title")}
         actions={
-          <Button type="button" onClick={openCreate} data-coupon-add>
+          <Button type="button" onClick={() => openCreate()} data-coupon-add>
             <Plus className="h-4 w-4" />
             {t("admin.coupons.add")}
           </Button>

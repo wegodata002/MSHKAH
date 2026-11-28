@@ -4,8 +4,6 @@ import { COLLECTIONS } from "@/lib/firebase/collections";
 import type { LoyaltyLedgerEntry, LoyaltyMember } from "@/lib/loyalty/types";
 import {
   CouponUnavailableError,
-  WELCOME_COUPON_DAYS,
-  WELCOME_COUPON_PERCENT,
   addDaysIso,
   couponState,
   couponView,
@@ -18,6 +16,7 @@ import {
   type LoyaltyCouponView,
 } from "@/lib/loyalty/coupons";
 import { loyaltyLog } from "@/lib/loyalty/admin/log";
+import { couponTerms, DEFAULT_WELCOME_GIFT, readWelcomeGift, type GiftTerms } from "@/lib/loyalty/gift";
 
 /**
  * Server side of personal club coupons. Every query uses a single equality filter, so none of
@@ -78,6 +77,8 @@ export async function ensureWelcomeCoupon(
   memberId: string,
   input: { now: Date; requireNoPurchase: boolean }
 ): Promise<LoyaltyCoupon | null> {
+  // The welcome gift as set now (Club settings); the code keeps these terms from then on.
+  const gift = (await readLoyaltySettingsForGift(db)) ?? DEFAULT_WELCOME_GIFT;
   const memberRef = db.collection(COLLECTIONS.loyaltyMembers).doc(memberId);
   const hasPurchase = input.requireNoPurchase
     ? (await memberCompletedOrderIds(db, memberId)).size > 0
@@ -104,10 +105,13 @@ export async function ensureWelcomeCoupon(
       code,
       memberId,
       kind: "welcome",
-      percent: WELCOME_COUPON_PERCENT,
+      percent: gift.type === "percent" ? gift.value : 0,
+      type: gift.type,
+      value: gift.value,
+      ...(gift.minOrder > 0 ? { minOrder: gift.minOrder } : {}),
       status: "active",
       firstPurchaseOnly: true,
-      expiresAt: addDaysIso(input.now, WELCOME_COUPON_DAYS),
+      expiresAt: addDaysIso(input.now, gift.days),
       createdAt: nowIso,
       createdBy: "system",
     };
@@ -144,7 +148,7 @@ export async function memberCouponViews(db: Firestore, memberId: string, now: Da
 }
 
 export type CouponCheckResult =
-  | { ok: true; coupon: LoyaltyCoupon; percent: number; heldBy: string | null }
+  | { ok: true; coupon: LoyaltyCoupon; percent: number; terms: GiftTerms; heldBy: string | null }
   | { ok: false; reason: "invalid" | "used" | "expired" };
 
 /**
@@ -169,7 +173,7 @@ export async function checkCouponForMember(
   if (heldBy) completed.delete(heldBy);
   const state = couponState({ ...coupon, status: "active", orderId: null }, { now: input.now, completedOrderIds: completed });
   if (state !== "active") return { ok: false, reason: "expired" };
-  return { ok: true, coupon, percent: coupon.percent, heldBy };
+  return { ok: true, coupon, percent: coupon.percent, terms: couponTerms(coupon), heldBy };
 }
 
 /**
@@ -252,12 +256,26 @@ export async function restoreCouponForCancelledOrder(
 }
 
 /**
- * Discount rate for the card charge: the personal code counts only if it is recorded as used by
+ * The personal code's terms for the card charge: the code counts only if it is recorded as used by
  * this very order (the browser could still write an order with any code until the rules are locked).
+ * null = nothing to take off.
  */
-export async function personalCouponRateForOrder(db: Firestore, orderId: string, code: unknown): Promise<number> {
+export async function personalCouponTermsForOrder(db: Firestore, orderId: string, code: unknown): Promise<GiftTerms | null> {
   const coupon = await readCoupon(db, String(code ?? ""));
-  if (!coupon || coupon.status !== "redeemed" || coupon.orderId !== orderId) return 0;
-  const percent = Number(coupon.percent);
-  return Number.isFinite(percent) && percent > 0 && percent < 100 ? percent / 100 : 0;
+  if (!coupon || coupon.status !== "redeemed" || coupon.orderId !== orderId) return null;
+  const terms = couponTerms(coupon);
+  if (terms.type === "percent" && !(terms.value > 0 && terms.value < 100)) return null;
+  return terms.value > 0 ? terms : null;
+}
+
+/** Old name, percent codes only (0 for a ₪ code): kept for callers that only show a rate. */
+export async function personalCouponRateForOrder(db: Firestore, orderId: string, code: unknown): Promise<number> {
+  const terms = await personalCouponTermsForOrder(db, orderId, code);
+  return terms && terms.type === "percent" ? terms.value / 100 : 0;
+}
+
+/** The welcome gift from the club settings (null when they can't be read: the default is used). */
+async function readLoyaltySettingsForGift(db: Firestore) {
+  const snap = await db.collection(COLLECTIONS.loyaltySettings).doc("app").get().catch(() => null);
+  return snap ? readWelcomeGift(snap.exists ? (snap.data() as Record<string, unknown>) : undefined) : null;
 }

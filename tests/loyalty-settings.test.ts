@@ -15,17 +15,25 @@ describe("parseLoyaltySettings", () => {
     expect(parsed).toEqual(DEFAULT_LOYALTY_SETTINGS);
   });
 
-  it("coerces missing fields to their defaults", () => {
+  it("coerces missing fields to their defaults; an old join fee in the database is never read", () => {
     const parsed = parseLoyaltySettings({ joinFeeMinor: 2500 });
-    expect(parsed.joinFeeMinor).toBe(2500);
+    expect("joinFeeMinor" in parsed).toBe(false);
     expect(parsed.spendPerPointMinor).toBe(10000);
     expect(parsed.enrollmentEnabled).toBe(DEFAULT_LOYALTY_SETTINGS.enrollmentEnabled);
+    // Welcome gift and coffee card: as before (10%, 30 days, no minimum; 5 cups).
+    expect(parsed).toMatchObject({ welcomeGiftType: "percent", welcomeGiftValue: 10, welcomeGiftDays: 30, welcomeGiftMinOrder: 0, coffeeCupsForGift: 5 });
   });
 
   it("rejects negative numbers and NaN by falling back to the default", () => {
-    const parsed = parseLoyaltySettings({ joinFeeMinor: -500, spendPerPointMinor: Number.NaN });
-    expect(parsed.joinFeeMinor).toBe(DEFAULT_LOYALTY_SETTINGS.joinFeeMinor);
+    const parsed = parseLoyaltySettings({ spendPerPointMinor: Number.NaN, welcomeGiftValue: 80, welcomeGiftDays: 0, coffeeCupsForGift: 50 });
     expect(parsed.spendPerPointMinor).toBe(10000);
+    expect(parsed).toMatchObject({ welcomeGiftValue: 10, welcomeGiftDays: 30, coffeeCupsForGift: 5 });
+    expect(parseLoyaltySettings({ welcomeGiftType: "fixed", welcomeGiftValue: 15, welcomeGiftMinOrder: 60, coffeeCupsForGift: 8 })).toMatchObject({
+      welcomeGiftType: "fixed",
+      welcomeGiftValue: 15,
+      welcomeGiftMinOrder: 60,
+      coffeeCupsForGift: 8,
+    });
   });
 
   it("locks redemption OFF until point value is set AND approved", () => {

@@ -19,7 +19,7 @@ import { loadFulfillmentContext } from "@/lib/orders/server-context";
 import { loadModifierConfigs } from "@/lib/orders/admin-modifier-config";
 import { deliveryFeeForZone } from "@/lib/fulfillment/availability";
 import { isPersonalCouponCode } from "@/lib/loyalty/coupons";
-import { personalCouponRateForOrder } from "@/lib/loyalty/admin/coupons";
+import { personalCouponTermsForOrder } from "@/lib/loyalty/admin/coupons";
 import { readOrderCouponRecord, readStoreCoupon } from "@/lib/coupons/admin/store";
 import { heldPointsDiscount, releaseOrderPoints } from "@/lib/loyalty/admin/redemption";
 import { couponStatus, normalizeStoreCode } from "@/lib/coupons/store-coupons";
@@ -95,14 +95,20 @@ async function trustedChargeAmount(
   // a bundle in the order gives free delivery (from its minimum), exactly as the order route.
   const deliveryFee = deliveryFeeAfterOffers(await trustedDeliveryFee(order), catalogSum, priced.value.freeDeliveryFrom).fee;
   // A personal club code counts only if it is recorded as used by this very order.
-  const personalRate = isPersonalCouponCode(order.couponCode)
-    ? await personalCouponRateForOrder(db, orderId, order.couponCode)
-    : undefined;
+  // % → a rate; ₪ → the amount (never more than what a coupon may take off), as the order route priced it.
+  const personalTerms = isPersonalCouponCode(order.couponCode) ? await personalCouponTermsForOrder(db, orderId, order.couponCode) : undefined;
+  // Not a personal code: undefined. A personal code not recorded on this order: 0. A % code: its rate.
+  // A ₪ code: no rate (its amount is passed as a fixed discount below).
+  let personalRate: number | undefined;
+  if (personalTerms === null) personalRate = 0;
+  else if (personalTerms?.type === "percent") personalRate = personalTerms.value / 100;
   // A store coupon: the discount the server priced and saved with this order (never order.discount,
   // which the browser could write). An order priced before that record existed: the coupon as it works
   // now (its record first — a disabled or deleted MISHKAT10 gives nothing). No coupon: nothing.
   let store: { discount: number } | { rate: number } | undefined;
-  if (personalRate === undefined) {
+  if (personalTerms && personalTerms.type === "fixed") {
+    store = { discount: personalTerms.value };
+  } else if (personalRate === undefined) {
     const code = normalizeStoreCode(order.couponCode);
     const record = code ? await readOrderCouponRecord(db, orderId) : null;
     if (record && record.code === code) store = { discount: Number(record.discount) || 0 };

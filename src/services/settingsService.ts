@@ -28,6 +28,8 @@ export interface AppSettings {
   storeName: string;
   logoUrl: string;
   storeImageUrl: string;
+  /** The picture on the admin login page; empty = the store image (then the built-in picture). */
+  adminLoginImageUrl: string;
   showProductThumbnails: boolean;
   phone: string;
   address: string;
@@ -55,6 +57,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   storeName: BRAND.name,
   logoUrl: BRAND.logo,
   storeImageUrl: BRAND.store,
+  adminLoginImageUrl: "",
   showProductThumbnails: true,
   phone: "",
   address: "",
@@ -79,6 +82,7 @@ function mapSettings(data: FirestoreSettings | undefined): AppSettings {
     storeName: data.storeName ?? DEFAULT_SETTINGS.storeName,
     logoUrl: data.logoUrl ?? DEFAULT_SETTINGS.logoUrl,
     storeImageUrl: data.storeImageUrl ?? DEFAULT_SETTINGS.storeImageUrl,
+    adminLoginImageUrl: typeof data.adminLoginImageUrl === "string" ? data.adminLoginImageUrl : "",
     showProductThumbnails: data.showProductThumbnails ?? DEFAULT_SETTINGS.showProductThumbnails,
     phone: data.phone ?? "",
     address: data.address ?? "",

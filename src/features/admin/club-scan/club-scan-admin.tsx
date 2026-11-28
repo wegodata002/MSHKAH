@@ -1,5 +1,6 @@
 "use client";
 
+import { giftLabel } from "@/lib/loyalty/gift";
 import { useState } from "react";
 import { Camera, Coffee, Gift, Loader2, Minus, Plus, RotateCcw, Search, Ticket } from "lucide-react";
 import { AdminPageHeader } from "@/features/admin/components/admin-page-header";
@@ -11,7 +12,7 @@ import { clientAdminFetch } from "@/lib/auth/client-admin-fetch";
 import { COFFEE_MAX_ADD, type ScanSummary } from "@/lib/loyalty/coffee";
 import { CoffeeStamps } from "@/features/club/club-coffee-card";
 import { QrCamera } from "@/features/admin/club-scan/qr-camera";
-import { cn } from "@/lib/utils";
+import { cn, formatPrice } from "@/lib/utils";
 
 const DATE_LOCALES = { he: "he-IL", ar: "ar-u-nu-latn", en: "en-GB" } as const;
 
@@ -174,7 +175,7 @@ export function ClubScanAdmin() {
                 <Coffee className="h-5 w-5 text-turquoise" /> {t("club3.coffee.title")}
               </h2>
               <div className="mt-3 flex flex-wrap items-center gap-4">
-                <CoffeeStamps cups={summary.coffee.cups} size="lg" />
+                <CoffeeStamps cups={summary.coffee.cups} size="lg" cupsForGift={summary.coffee.size} />
                 <span className="text-sm font-semibold text-coffee/70" data-scan-cups={summary.coffee.cups}>
                   {t("club3.scan.cups").replace("{n}", String(summary.coffee.cups))}
                 </span>
@@ -253,7 +254,8 @@ export function ClubScanAdmin() {
                   <div>
                     <p className="flex items-center gap-2 font-bold text-dark-brown">
                       <Ticket className="h-5 w-5 text-turquoise" />
-                      {t("club3.scan.couponAvailable").replace("{percent}", String(coupon.percent))}
+                      {t("club3.scan.couponAvailable").replace("{gift}", giftLabel(coupon.terms ?? { type: "percent", value: coupon.percent }, formatPrice))}
+                      {coupon.terms?.minOrder ? <span className="text-sm font-semibold text-coffee/70">· {t("club2.coupon.minOrder").replace("{min}", formatPrice(coupon.terms.minOrder))}</span> : null}
                     </p>
                     <p className="mt-0.5 text-sm text-coffee/65">
                       <span className="font-mono" dir="ltr">

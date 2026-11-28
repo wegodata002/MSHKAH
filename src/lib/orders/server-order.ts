@@ -18,6 +18,7 @@ import type { OpeningHours } from "@/lib/settings/opening-hours";
 import type { ProductBuilderConfig, SelectedModifier } from "@/types/modifiers";
 import { catalogProductName, isProductOrderable, priceOrderLines, type LinePricingError, type PricedOrderLine } from "@/lib/orders/price-lines";
 import { deliveryFeeAfterOffers, type Bundle } from "@/lib/bundles/bundle";
+import { personalCouponDiscount, type GiftTerms } from "@/lib/loyalty/gift";
 
 export { catalogProductName, isProductOrderable };
 
@@ -248,6 +249,12 @@ export function buildServerOrder(
     /** Rate (0–1) of a personal club code the server already checked; codes from the fixed table otherwise. */
     personalCouponRate?: number;
     /**
+     * A personal club code the server already checked, with its terms (% or ₪, minimum). Wins over
+     * `personalCouponRate`. Same rules as store coupons: minimum on all the products, the discount on
+     * what a coupon may take off, never the whole of it.
+     */
+    personalCoupon?: GiftTerms;
+    /**
      * A store coupon the order route already checked (Admin → Coupons): its terms. null = no store
      * coupon on this order. Left out (other callers, older tests): the fixed MISHKAT10 table, as before.
      */
@@ -275,12 +282,17 @@ export function buildServerOrder(
   const { items, subtotal, couponBase, isTest } = lines.value;
 
   const couponCode = normalizeCouponCode(request.couponCode);
-  const hasCoupon = ctx.personalCouponRate !== undefined || (ctx.storeCoupon !== undefined ? ctx.storeCoupon !== null : couponRate(couponCode) > 0);
+  const hasCoupon = ctx.personalCoupon !== undefined || ctx.personalCouponRate !== undefined || (ctx.storeCoupon !== undefined ? ctx.storeCoupon !== null : couponRate(couponCode) > 0);
   // A coupon only on what it may take off: bundles without "coupons allowed" are left out.
   if (hasCoupon && couponBase <= 0 && subtotal > 0) return { ok: false, error: { code: "COUPON_INVALID", reason: "bundles_only" } };
   let discount: number;
   let rate: number;
-  if (ctx.personalCouponRate !== undefined) {
+  if (ctx.personalCoupon !== undefined) {
+    const priced = personalCouponDiscount(ctx.personalCoupon, { subtotal, base: couponBase });
+    if (!priced.ok) return { ok: false, error: { code: "COUPON_INVALID", reason: priced.reason, ...(priced.minOrder ? { minOrder: priced.minOrder } : {}) } };
+    discount = priced.discount;
+    rate = 1; // a coupon applies: keep its code on the order
+  } else if (ctx.personalCouponRate !== undefined) {
     rate = ctx.personalCouponRate;
     discount = money(couponBase * rate);
   } else if (ctx.storeCoupon !== undefined) {

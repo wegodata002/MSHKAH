@@ -288,9 +288,9 @@ function ClubMemberContent() {
           </div>
         </ClubCard>
 
-        {settings?.coffeeCardEnabled ? <ClubCoffeeCard cups={member.coffeeCups ?? 0} glowFrom={glowFrom} /> : null}
+        {settings?.coffeeCardEnabled ? <ClubCoffeeCard cups={member.coffeeCups ?? 0} glowFrom={glowFrom} cupsForGift={settings?.coffeeCupsForGift} /> : null}
 
-        {me!.coupons && me!.coupons.length > 0 ? <ClubCoupons coupons={me!.coupons} /> : null}
+        {(me!.coupons?.length ?? 0) + (me!.memberCoupons?.length ?? 0) > 0 ? <ClubCoupons coupons={me!.coupons ?? []} memberCoupons={me!.memberCoupons ?? []} /> : null}
 
         <ClubCard compact>
           <h2 className="font-display text-base font-bold text-dark-brown">{t("club.me.historyTitle")}</h2>

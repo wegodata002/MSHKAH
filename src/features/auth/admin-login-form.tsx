@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { StoreImage } from "@/components/brand/store-image";
 import { useT } from "@/components/providers/locale-provider";
+import { useSettings } from "@/hooks/useSettings";
 
 export function AdminLoginForm() {
   const t = useT();
@@ -21,6 +22,9 @@ export function AdminLoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const adminPath = useAdminPath();
+  // The picture: Settings → "Admin login picture", else the store image, else the built-in one.
+  const { settings } = useSettings();
+  const loginImage = settings?.adminLoginImageUrl?.trim() || settings?.storeImageUrl?.trim() || undefined;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(true);
@@ -70,7 +74,7 @@ export function AdminLoginForm() {
   return (
     <div className="flex min-h-screen">
       <div className="relative hidden w-1/2 lg:block">
-        <StoreImage priority imageClassName="object-cover" />
+        <StoreImage priority imageClassName="object-cover" src={loginImage} />
         <div className="absolute inset-0 bg-gradient-to-br from-dark-brown/80 via-dark-brown/50 to-turquoise/30" />
         <div className="absolute inset-0 flex flex-col justify-end p-12">
           <motion.h1
@@ -95,7 +99,7 @@ export function AdminLoginForm() {
           {/* Phones / tablets: the store photo, smaller, above the form (the desktop shows it as the side panel).
               Height follows the screen (112–200px) so the form stays on screen. */}
           <div className="relative mb-5 h-[clamp(7rem,20vh,12.5rem)] overflow-hidden rounded-2xl shadow-soft lg:hidden">
-            <StoreImage priority imageClassName="object-cover" sizes="(max-width: 1024px) 100vw, 1px" />
+            <StoreImage priority imageClassName="object-cover" sizes="(max-width: 1024px) 100vw, 1px" src={loginImage} />
           </div>
           <div className="mb-6 flex flex-col items-center sm:mb-8 lg:items-start">
             {/* Short phone screens: the store photo above already carries the brand; hiding the

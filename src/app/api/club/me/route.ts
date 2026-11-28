@@ -7,6 +7,7 @@ import { readLoyaltySettings, readMemberHistory } from "@/lib/loyalty/admin/memb
 import { ensureWelcomeCoupon, memberCouponViews } from "@/lib/loyalty/admin/coupons";
 import { signMemberCard } from "@/lib/loyalty/card-link";
 import { clubHintCookie, CLUB_HINT_COOKIE } from "@/lib/loyalty/club-hint";
+import { countCustomerUses, listMemberCoupons } from "@/lib/coupons/admin/store";
 import type {
   LoyaltyMeResponse,
   LoyaltyMember,
@@ -25,13 +26,13 @@ export async function GET(_request: NextRequest) {
     enrollmentEnabled: settings.enrollmentEnabled,
     earnEnabled: settings.earnEnabled,
     redemptionEnabled: settings.redemptionEnabled,
-    joinFeeMinor: settings.joinFeeMinor,
     spendPerPointMinor: settings.spendPerPointMinor,
     pointValueMinor: settings.pointValueMinor,
     redemptionMinPoints: settings.redemptionMinPoints,
     redemptionMaxPoints: settings.redemptionMaxPoints,
     pointValueApproved: settings.pointValueApproved,
     coffeeCardEnabled: settings.coffeeCardEnabled,
+    coffeeCupsForGift: settings.coffeeCupsForGift,
     termsHe: settings.termsHe,
     termsAr: settings.termsAr,
     termsEn: settings.termsEn,
@@ -77,9 +78,18 @@ export async function GET(_request: NextRequest) {
     );
   }
 
-  const [history, coupons] = await Promise.all([
+  const [history, coupons, memberCoupons] = await Promise.all([
     readMemberHistory(db, member.id, 30),
     isMember ? memberCouponViews(db, member.id, now).catch(() => []) : Promise.resolve([]),
+    // "My benefits": the coupons for club members on now, without the once-only ones this member already used.
+    member.status === "active"
+      ? listMemberCoupons(db, now)
+          .then(async (list) => {
+            const used = await Promise.all(list.map((c) => (c.limit === "once" ? countCustomerUses(db, c.code, { memberId: member.id }) : Promise.resolve(0))));
+            return list.filter((_, i) => used[i] === 0);
+          })
+          .catch(() => [])
+      : Promise.resolve([]),
   ]);
   const response: LoyaltyMeResponse = {
     member: {
@@ -105,6 +115,7 @@ export async function GET(_request: NextRequest) {
       createdAt: entry.createdAt,
     })),
     coupons,
+    memberCoupons,
   };
   return Response.json(response);
 }

@@ -281,6 +281,8 @@ export interface FirestoreSettings {
   storeName: string;
   logoUrl: string;
   storeImageUrl: string;
+  /** Admin login page picture (Settings → Branding); empty = the store image. */
+  adminLoginImageUrl?: string;
   phone: string;
   address: string;
   /** Legacy free text, kept in sync with openingHours for older readers. */

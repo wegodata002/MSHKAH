@@ -106,7 +106,7 @@ export function SettingsAdmin() {
    * Images are uploaded (and the previous file deleted) right away, so the new URL is stored
    * immediately too; otherwise leaving or discarding would point at a deleted file.
    */
-  const saveImageField = (field: "logoUrl" | "storeImageUrl", url: string) => {
+  const saveImageField = (field: "logoUrl" | "storeImageUrl" | "adminLoginImageUrl", url: string) => {
     setSettings((current) => (current ? { ...current, [field]: url } : current));
     setBaseline((current) => (current ? { ...current, [field]: url } : current));
     void updateSettings({ [field]: url }).then((result) => {
@@ -202,6 +202,18 @@ export function SettingsAdmin() {
               fit="contain"
               className="w-full max-w-[22rem] rounded-xl border border-beige-dark/15 p-3 dark:border-white/10"
             />
+            <div className="w-full max-w-[22rem] space-y-1" data-admin-login-image>
+              <ImageUpload
+                label={t("admin.settings.adminLoginImage")}
+                value={settings.adminLoginImageUrl}
+                onChange={(url) => saveImageField("adminLoginImageUrl", url)}
+                onUpload={(file, onProgress) => uploadSettingsImage(file, "admin-login", onProgress)}
+                onDelete={deleteImageByUrl}
+                fit="contain"
+                className="w-full rounded-xl border border-beige-dark/15 p-3 dark:border-white/10"
+              />
+              <p className="px-1 text-xs text-coffee/60">{t("admin.settings.adminLoginImageHint")}</p>
+            </div>
             <label className="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-beige-dark/15 px-3 py-2 dark:border-white/10">
               <input
                 type="checkbox"
