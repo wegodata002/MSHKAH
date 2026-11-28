@@ -2,6 +2,7 @@ import type { Firestore } from "firebase-admin/firestore";
 import { COLLECTIONS } from "@/lib/firebase/collections";
 import {
   BUILTIN_COUPONS,
+  couponStatus,
   isCountedCouponUse,
   isSameCustomer,
   resolveStoreCoupon,
@@ -59,6 +60,27 @@ export async function listStoreCoupons(db: Firestore): Promise<CouponListItem[]>
   return coupons
     .map((c, i) => ({ ...c, uses: uses[i]! }))
     .sort((a, b) => a.code.localeCompare(b.code));
+}
+
+/** A coupon for club members (Admin → Coupons, audience "club members only") that is on now. */
+export type MemberCouponView = Pick<StoreCoupon, "code" | "name" | "type" | "value" | "minOrder" | "expiresOn" | "limit">;
+
+/**
+ * The coupons for club members that are on now (active, not past their date): for "My benefits" on
+ * the member card and the "Discounts for club members" card in the club settings. The order route
+ * checks the coupon again (club member logged in, once per customer).
+ */
+export async function listMemberCoupons(db: Firestore, now = new Date()): Promise<MemberCouponView[]> {
+  const snap = await db.collection(COLLECTIONS.storeCoupons).get();
+  const list: MemberCouponView[] = [];
+  for (const d of snap.docs) {
+    const doc = d.data() as StoreCouponDoc;
+    if (doc.deleted) continue;
+    const coupon = couponFields({ ...doc, code: d.id });
+    if (coupon.audience !== "members" || couponStatus(coupon, now) !== "active") continue;
+    list.push({ code: coupon.code, name: coupon.name, type: coupon.type, value: coupon.value, minOrder: coupon.minOrder, expiresOn: coupon.expiresOn, limit: coupon.limit });
+  }
+  return list.sort((a, b) => (a.expiresOn ?? "9999").localeCompare(b.expiresOn ?? "9999") || a.code.localeCompare(b.code));
 }
 
 export type CouponWriteResult = { ok: true; coupon: StoreCoupon } | { ok: false; code: "EXISTS" | "NOT_FOUND" };

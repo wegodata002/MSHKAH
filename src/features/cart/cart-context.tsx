@@ -161,7 +161,16 @@ function personalDisplayRate(value: unknown): number {
   return Number.isFinite(n) && n > 0 && n <= 0.5 ? n : 0;
 }
 
-type PersonalCouponAnswer = { ok: true; code: string; percent: number } | { ok: false; reason?: CouponCheck };
+type PersonalCouponAnswer =
+  | { ok: true; code: string; percent: number; terms?: { type: "percent" | "fixed"; value: number; minOrder: number } }
+  | { ok: false; reason?: CouponCheck };
+
+/** A personal club code's terms for the cart: % → a rate, ₪ → an amount, and its minimum (the server decides). */
+function personalTermsOf(answer: Extract<PersonalCouponAnswer, { ok: true }>): CouponTerms {
+  const t = answer.terms;
+  if (t?.type === "fixed") return { discount: 0, fixed: t.value, minOrder: t.minOrder };
+  return { discount: (t?.value ?? answer.percent) / 100, fixed: 0, minOrder: t?.minOrder ?? 0 };
+}
 
 async function checkPersonalCoupon(code: string): Promise<PersonalCouponAnswer | null> {
   try {
@@ -348,8 +357,22 @@ export function cartReducer(state: CartState, action: CartAction): CartState {
       const items = Array.isArray(action.state.items) ? action.state.items : state.items;
       const bundles = Array.isArray(action.state.bundles) ? action.state.bundles.filter((b) => b && typeof b.bundleId === "string" && Array.isArray(b.picks)) : bundlesOf(state);
       if (isPersonalCouponCode(code)) {
+        // % codes keep their saved rate, ₪ codes their saved amount (capped), until the server answers again.
         const rate = personalDisplayRate(action.state.couponDiscount);
-        return resetCouponIfEmpty({ ...state, items, bundles, ...NO_COUPON, couponCode: rate > 0 ? code : "", couponDiscount: rate, isOpen: state.isOpen });
+        const saved = savedTerms(action.state);
+        const fixed = rate > 0 ? 0 : Math.min(200, saved.fixed ?? 0);
+        const keep = rate > 0 || fixed > 0;
+        return resetCouponIfEmpty({
+          ...state,
+          items,
+          bundles,
+          ...NO_COUPON,
+          couponCode: keep ? code : "",
+          couponDiscount: rate,
+          couponFixed: fixed,
+          couponMinOrder: keep ? saved.minOrder ?? 0 : 0,
+          isOpen: state.isOpen,
+        });
       }
       const terms = savedTerms(action.state);
       const rate = terms.discount || (terms.fixed ? 0 : couponRate(code));
@@ -565,7 +588,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (isPersonalCouponCode(code)) {
       void checkPersonalCoupon(code).then((answer) => {
         if (!answer) return;
-        if (answer.ok) dispatch({ type: "SET_COUPON", code, discount: answer.percent / 100 });
+        if (answer.ok) dispatch({ type: "SET_COUPON", code, ...personalTermsOf(answer) });
         else dispatch({ type: "REMOVE_COUPON" });
       });
       return;
@@ -585,7 +608,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         if (!answer) return "invalid";
         if (!answer.ok) return answer.reason && answer.reason !== "ok" ? answer.reason : "invalid";
         recheckedCode.current = normalized;
-        dispatch({ type: "SET_COUPON", code: normalized, discount: answer.percent / 100 });
+        dispatch({ type: "SET_COUPON", code: normalized, ...personalTermsOf(answer) });
         return "ok";
       }
       if (!normalized) return "invalid";

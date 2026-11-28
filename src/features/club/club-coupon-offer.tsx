@@ -1,5 +1,6 @@
 "use client";
 
+import { giftLabel } from "@/lib/loyalty/gift";
 import { useEffect, useState } from "react";
 import { Gift } from "lucide-react";
 import { useT } from "@/components/providers/locale-provider";
@@ -7,7 +8,7 @@ import { useCart } from "@/features/cart/cart-context";
 import { hasClubHint } from "@/lib/loyalty/club-hint";
 import { couponMessageKey } from "@/lib/orders/coupons";
 import type { LoyaltyCouponView } from "@/lib/loyalty/coupons";
-import { cn } from "@/lib/utils";
+import { cn, formatPrice } from "@/lib/utils";
 
 /**
  * In the cart / checkout: a logged-in club member who has a code they can use now sees
@@ -53,7 +54,7 @@ export function ClubCouponOffer({ className }: { className?: string }) {
       <div className="flex items-center gap-2 rounded-xl border border-dashed border-turquoise/50 bg-turquoise/5 px-3 py-2 text-xs">
         <Gift className="h-4 w-4 shrink-0 text-turquoise" strokeWidth={1.75} />
         <span className="min-w-0 flex-1 font-semibold text-dark-brown">
-          {t("cart.clubOffer").replace("{percent}", String(offer.percent))}
+          {t("cart.clubOffer").replace("{gift}", giftLabel(offer.terms ?? { type: "percent", value: offer.percent }, formatPrice))}
         </span>
         <button
           type="button"

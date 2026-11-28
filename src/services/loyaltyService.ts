@@ -74,7 +74,6 @@ export async function registerCashEnrollment(input: {
   email: string;
   displayName?: string;
   phone?: string;
-  paidAmountIls: number;
   consentTerms: boolean;
   consentMarketing: boolean;
 }): Promise<ServiceResult<{ member: LoyaltyMember }>> {

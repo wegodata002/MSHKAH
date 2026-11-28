@@ -8,6 +8,8 @@
  * extra work. Only the server reads or writes this collection.
  */
 
+import { couponTerms, type GiftTerms, type GiftType } from "@/lib/loyalty/gift";
+
 export type LoyaltyCouponKind = "welcome" | "manual";
 export type LoyaltyCouponStatus = "active" | "redeemed" | "void";
 export type LoyaltyCouponChannel = "web" | "pos";
@@ -18,8 +20,12 @@ export interface LoyaltyCoupon {
   code: string;
   memberId: string;
   kind: LoyaltyCouponKind;
-  /** Whole percent, e.g. 10. */
+  /** Whole percent, e.g. 10 (0 for a ₪ code). Codes before ₪ gifts existed have only this. */
   percent: number;
+  /** The code's terms as given (welcome gift settings at that time): % or ₪, and an optional minimum. */
+  type?: GiftType;
+  value?: number;
+  minOrder?: number;
   status: LoyaltyCouponStatus;
   /** Only valid while the member has no completed (paid, not cancelled) order other than this one. */
   firstPurchaseOnly: boolean;
@@ -44,13 +50,13 @@ export interface LoyaltyCouponView {
   code: string;
   kind: LoyaltyCouponKind;
   percent: number;
+  /** % or ₪ and the minimum (see gift.ts). */
+  terms: GiftTerms;
   firstPurchaseOnly: boolean;
   expiresAt: string;
   state: CouponState;
 }
 
-export const WELCOME_COUPON_PERCENT = 10;
-export const WELCOME_COUPON_DAYS = 30;
 /** A code given back after a cancelled order stays valid at least this long. */
 export const RESTORE_MIN_DAYS = 3;
 /** An unpaid card order frees its code after this long (the customer left the payment page). */
@@ -144,6 +150,7 @@ export function couponView(coupon: LoyaltyCoupon, state: CouponState): LoyaltyCo
     code: coupon.code,
     kind: coupon.kind,
     percent: coupon.percent,
+    terms: couponTerms(coupon),
     firstPurchaseOnly: coupon.firstPurchaseOnly,
     expiresAt: coupon.expiresAt,
     state,

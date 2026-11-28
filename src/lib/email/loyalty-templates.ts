@@ -1,4 +1,10 @@
 import { emailShell, escapeHtml } from "@/lib/email/templates";
+import { giftLabel, type GiftTerms } from "@/lib/loyalty/gift";
+
+/** "₪15" / "₪7.50" in the emails (no locale formatting library needed). */
+export function emailIls(n: number): string {
+  return `₪${Number.isInteger(n) ? String(n) : n.toFixed(2)}`;
+}
 
 /**
  * Loyalty-club email templates, in the language the customer used on the site
@@ -35,7 +41,8 @@ const CODE_TEXT = {
     preheader: "קוד חד־פעמי להצטרפות למועדון",
     intro: (m: number) =>
       `הזן את הקוד הבא בדף ההצטרפות כדי לאמת את כתובת המייל שלך. הקוד תקף ל־${m} דקות ולשימוש חד־פעמי בלבד.`,
-    welcomeLine: (p: number) => `אחרי האימות תקבלו קוד הנחה ${p}% לקנייה הראשונה.`,
+    welcomeLine: (g: string) => `אחרי האימות תקבלו קוד הנחה ${g} לקנייה הראשונה.`,
+    welcomeMin: (m: string) => `בהזמנה מעל ${m}.`,
     ignore: "אם לא ביקשת את הקוד — אפשר להתעלם מההודעה. אימות המייל מוכיח גישה לתיבה בלבד ואינו משמש כאימות זהות מלא.",
     textValid: (m: number) => `תקף ל־${m} דקות, לשימוש חד־פעמי בלבד.`,
     textIgnore: "אם לא ביקשת, אפשר להתעלם מההודעה.",
@@ -45,7 +52,8 @@ const CODE_TEXT = {
     preheader: "رمز لمرة واحدة للانضمام إلى النادي",
     intro: (m: number) =>
       `أدخلوا الرمز التالي في صفحة النادي لتأكيد بريدكم الإلكتروني. الرمز صالح لمدة ${m} دقائق ولاستخدام واحد فقط.`,
-    welcomeLine: (p: number) => `بعد التحقق ستحصلون على كود خصم ${p}% لأول عملية شراء.`,
+    welcomeLine: (g: string) => `بعد التحقق ستحصلون على كود خصم ${g} لأول عملية شراء.`,
+    welcomeMin: (m: string) => `لطلب فوق ${m}.`,
     ignore: "إذا لم تطلبوا هذا الرمز، يمكنكم تجاهل هذه الرسالة.",
     textValid: (m: number) => `صالح لمدة ${m} دقائق، لاستخدام واحد فقط.`,
     textIgnore: "إذا لم تطلبوا الرمز، يمكنكم تجاهل الرسالة.",
@@ -55,7 +63,8 @@ const CODE_TEXT = {
     preheader: "A one-time code for the club",
     intro: (m: number) =>
       `Enter this code on the club page to verify your email. It is valid for ${m} minutes and can be used once.`,
-    welcomeLine: (p: number) => `After verifying, you'll get a ${p}% discount code for your first purchase.`,
+    welcomeLine: (g: string) => `After verifying, you'll get a ${g} discount code for your first purchase.`,
+    welcomeMin: (m: string) => `On an order over ${m}.`,
     ignore: "If you didn't ask for this code, you can ignore this email.",
     textValid: (m: number) => `Valid for ${m} minutes, one-time use.`,
     textIgnore: "If you didn't ask for it, you can ignore this email.",
@@ -66,13 +75,13 @@ export function renderClubVerificationCodeEmail(input: {
   code: string;
   minutesValid: number;
   locale?: ClubEmailLocale;
-  /** Shown only to someone joining (not to a member logging in), when the welcome code is on. */
-  welcomeCouponPercent?: number;
+  /** Shown only to someone joining (not to a member logging in), when the welcome code is on: the gift as set now. */
+  welcomeGift?: GiftTerms;
 }): { subject: string; html: string; text: string } {
   const locale = clubEmailLocale(input.locale);
   const c = CODE_TEXT[locale];
   const safeCode = escapeHtml(input.code);
-  const welcome = input.welcomeCouponPercent ? c.welcomeLine(input.welcomeCouponPercent) : "";
+  const welcome = input.welcomeGift ? welcomeGiftLine(input.welcomeGift, locale) : "";
   const bodyHtml = `
 <h1 style="margin:0 0 12px;font-size:22px;">${c.subject}</h1>
 <p style="margin:0 0 16px;font-size:14px;line-height:1.6;">${c.intro(input.minutesValid)}</p>
@@ -87,6 +96,18 @@ ${welcome ? `<p style="margin:0 0 14px;font-size:14px;line-height:1.6;font-weigh
   };
 }
 
+/** "After verifying, you'll get a 10% discount code… (On an order over ₪50.)" — the email and the admin preview. */
+export function welcomeGiftLine(gift: GiftTerms, locale: ClubEmailLocale): string {
+  const c = CODE_TEXT[clubEmailLocale(locale)];
+  const line = c.welcomeLine(giftLabel(gift, emailIls));
+  return gift.minOrder > 0 ? `${line} ${c.welcomeMin(emailIls(gift.minOrder))}` : line;
+}
+
+/** "Your gift: 10% off" (welcome email). */
+export function welcomeGiftTitle(gift: Pick<GiftTerms, "type" | "value">, locale: ClubEmailLocale): string {
+  return WELCOME_TEXT[clubEmailLocale(locale)].giftTitle(giftLabel(gift, emailIls));
+}
+
 const WELCOME_TEXT = {
   he: {
     subject: "ברוך הבא למועדון משקאת",
@@ -94,8 +115,8 @@ const WELCOME_TEXT = {
     title: (greeting: string) => `ברוך הבא למועדון משקאת${greeting}`,
     active: (ratio: string) => `החברות שלך פעילה. בכל רכישה תצבור <strong>נקודה על כל ₪${ratio}</strong>.`,
     memberNo: "מספר חבר",
-    feePaid: "דמי הצטרפות ששולמו",
-    giftTitle: (p: number) => `המתנה שלך: ${p}% הנחה`,
+    giftTitle: (g: string) => `המתנה שלך: ${g} הנחה`,
+    minOrder: (m: string) => `בהזמנה מעל ${m}`,
     firstPurchase: "לקנייה הראשונה",
     validUntil: (d: string) => `בתוקף עד ${d}`,
     howTitle: "איך משתמשים:",
@@ -115,8 +136,8 @@ const WELCOME_TEXT = {
     title: (greeting: string) => `أهلًا بكم في نادي مشكاة${greeting}`,
     active: (ratio: string) => `عضويتكم فعّالة. مع كل عملية شراء تجمعون <strong>نقطة على كل ₪${ratio}</strong>.`,
     memberNo: "رقم العضوية",
-    feePaid: "رسوم الانضمام المدفوعة",
-    giftTitle: (p: number) => `هديتكم: خصم ${p}%`,
+    giftTitle: (g: string) => `هديتكم: خصم ${g}`,
+    minOrder: (m: string) => `لطلب فوق ${m}`,
     firstPurchase: "لأول عملية شراء",
     validUntil: (d: string) => `صالح حتى ${d}`,
     howTitle: "طريقة الاستخدام:",
@@ -136,8 +157,8 @@ const WELCOME_TEXT = {
     title: (greeting: string) => `Welcome to the Mishkat Club${greeting}`,
     active: (ratio: string) => `Your membership is active. You earn <strong>1 point for every ₪${ratio}</strong> you spend.`,
     memberNo: "Member number",
-    feePaid: "Join fee paid",
-    giftTitle: (p: number) => `Your gift: ${p}% off`,
+    giftTitle: (g: string) => `Your gift: ${g} off`,
+    minOrder: (m: string) => `On an order over ${m}`,
     firstPurchase: "your first purchase",
     validUntil: (d: string) => `Valid until ${d}`,
     howTitle: "How to use it:",
@@ -158,13 +179,11 @@ export function renderClubWelcomeEmail(input: {
   displayName?: string;
   /** Spend (₪) that earns one point. */
   spendPerPointIls: number;
-  /** Paid join fee (older paid sign-ups); 0 for the free sign-up → not shown. */
-  joinFeeIls: number;
   accountUrl: string;
   showMarketingConsent: boolean;
   locale?: ClubEmailLocale;
   /** The member's welcome code, when one was given. */
-  coupon?: { code: string; percent: number; expiresAt: string };
+  coupon?: { code: string; terms: GiftTerms; expiresAt: string };
 }): { subject: string; html: string; text: string } {
   const locale = clubEmailLocale(input.locale);
   const w = WELCOME_TEXT[locale];
@@ -177,8 +196,8 @@ export function renderClubWelcomeEmail(input: {
   const couponHtml = coupon
     ? `
 <div style="margin:20px 0;padding:18px;border:2px dashed #007A80;border-radius:14px;background:#E6F6F7;text-align:center;" data-coupon>
-  <div style="font-size:18px;font-weight:700;color:#3D2B24;">🎁 ${w.giftTitle(coupon.percent)}</div>
-  <div style="margin-top:2px;font-size:14px;color:#3D2B24;">${w.firstPurchase}</div>
+  <div style="font-size:18px;font-weight:700;color:#3D2B24;">🎁 ${welcomeGiftTitle(coupon.terms, locale)}</div>
+  <div style="margin-top:2px;font-size:14px;color:#3D2B24;">${w.firstPurchase}${coupon.terms.minOrder > 0 ? ` · ${w.minOrder(emailIls(coupon.terms.minOrder))}` : ""}</div>
   <div dir="ltr" style="margin:12px auto 8px;display:inline-block;padding:10px 18px;background:#FFFFFF;border-radius:10px;font-family:Menlo,Consolas,monospace;font-size:24px;font-weight:700;letter-spacing:3px;color:#3D2B24;">${escapeHtml(coupon.code)}</div>
   <div style="font-size:13px;color:#6B5A52;">${w.validUntil(`<span dir="ltr">${escapeHtml(until)}</span>`)}</div>
 </div>
@@ -195,9 +214,7 @@ export function renderClubWelcomeEmail(input: {
   ${w.active(ratio)}
 </p>
 <p style="margin:0 0 10px;font-size:14px;line-height:1.6;">
-  ${w.memberNo}: <strong dir="ltr">${safeNumber}</strong>${
-    input.joinFeeIls > 0 ? `<br/>\n  ${w.feePaid}: <strong>${input.joinFeeIls.toFixed(2)} ₪</strong>` : ""
-  }
+  ${w.memberNo}: <strong dir="ltr">${safeNumber}</strong>
 </p>${couponHtml}
 <div style="margin:22px 0;text-align:center;">
   <a href="${safeUrl}" style="display:inline-block;padding:12px 20px;background:#007A80;color:#FFFFFF;border-radius:10px;text-decoration:none;font-weight:700;">${w.cta}</a>
@@ -213,9 +230,8 @@ export function renderClubWelcomeEmail(input: {
       `${w.textWelcome}\n` +
       `${w.memberNo}: ${input.memberNumber}\n` +
       `${w.textEarn(ratio)}\n` +
-      (input.joinFeeIls > 0 ? `${w.feePaid}: ${input.joinFeeIls.toFixed(2)} ₪\n` : "") +
       (coupon
-        ? `${w.giftTitle(coupon.percent)} — ${w.firstPurchase}: ${coupon.code}\n${w.validUntil(until)}\n` +
+        ? `${welcomeGiftTitle(coupon.terms, locale)} — ${w.firstPurchase}${coupon.terms.minOrder > 0 ? ` (${w.minOrder(emailIls(coupon.terms.minOrder))})` : ""}: ${coupon.code}\n${w.validUntil(until)}\n` +
           `${w.howTitle}\n- ${w.howSite}\n- ${w.howCounter}\n${w.oneTime}\n`
         : "") +
       `${w.textCard}: ${input.accountUrl}`,

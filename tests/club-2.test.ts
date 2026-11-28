@@ -420,7 +420,7 @@ describe("the code on a site order", () => {
     expect((await post(checkCouponRoute, { code: "MK-AAAA-BBBB" })).body).toEqual({ ok: false, reason: "login_required" });
     expect((await post(checkCouponRoute, { code: "MK-AAAA-BBBB" }, other)).body).toEqual({ ok: false, reason: "invalid" });
     const owner = `mkh_club=${signClubSession({ emailHash: hashEmail("m1@example.com") }).value}`;
-    expect((await post(checkCouponRoute, { code: "mk-aaaa-bbbb" }, owner)).body).toEqual({ ok: true, code: "MK-AAAA-BBBB", percent: 10 });
+    expect((await post(checkCouponRoute, { code: "mk-aaaa-bbbb" }, owner)).body).toEqual({ ok: true, code: "MK-AAAA-BBBB", percent: 10, terms: { type: "percent", value: 10, minOrder: 0 } });
     const list = await listCoupons({ cookies: { get: () => ({ value: owner.split("=")[1] }) } } as never);
     expect(((await list.json()) as { coupons: unknown[] }).coupons).toHaveLength(1);
   });

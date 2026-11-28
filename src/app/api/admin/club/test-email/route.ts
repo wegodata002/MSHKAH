@@ -29,7 +29,6 @@ export async function POST(request: NextRequest) {
     memberNumber: "M-0000-TEST",
     displayName: "בדיקה",
     spendPerPointIls: fromMinor(settings.spendPerPointMinor),
-    joinFeeIls: 0,
     accountUrl: `${getPublicSiteUrl()}/club/me`,
     showMarketingConsent: true,
   });

@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { sendMishkahEmail } from "@/lib/email/send";
 import { clubEmailLocale, renderClubVerificationCodeEmail } from "@/lib/email/loyalty-templates";
-import { WELCOME_COUPON_PERCENT } from "@/lib/loyalty/coupons";
+import { readWelcomeGift } from "@/lib/loyalty/gift";
 import { isJoinedMember } from "@/lib/loyalty/state";
 import {
   CODE_TTL_MINUTES,
@@ -81,13 +81,13 @@ export async function POST(request: NextRequest) {
 
   const code = generateCode();
   await createEnrollmentToken(db, { email, codePlain: code });
-  // Someone joining is told a 10% code follows; a member logging in is not.
+  // Someone joining is told which gift follows (Club settings → Welcome gift); a member logging in is not.
   const joining = !existing || existing.status === "email_verified" || existing.status === "awaiting_payment";
   const content = renderClubVerificationCodeEmail({
     code,
     minutesValid: CODE_TTL_MINUTES,
     locale,
-    welcomeCouponPercent: joining && settings.welcomeCouponEnabled ? WELCOME_COUPON_PERCENT : undefined,
+    welcomeGift: joining && settings.welcomeCouponEnabled ? readWelcomeGift(settings) : undefined,
   });
   // Fire the email in the background; a Brevo hiccup must never block the
   // response and never leak into a different HTTP status code (which would

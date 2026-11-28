@@ -21,12 +21,15 @@ import {
 } from "@/lib/loyalty/types";
 import { pausedCapabilities } from "@/lib/loyalty/settings";
 import { fromMinor, toMinor } from "@/lib/loyalty/points-math";
+import { CoffeeCupsCard, MemberDiscountsCard, WelcomeGiftCard } from "@/features/admin/club-gift-settings";
+import { welcomeGiftError } from "@/lib/loyalty/gift";
+import { COFFEE_CUPS_LIMITS } from "@/lib/loyalty/coffee";
 
 /**
  * Admin club panel. Three cards:
  *   1. Capability toggles (enrollment / earn / redemption) with a clear
  *      summary of what is currently paused.
- *   2. Numeric configuration (join fee, earn ratio, point value, min/max,
+ *   2. Numeric configuration (spend per point, point value, min/max,
  *      rounding mode) + the explicit "approve point value" switch.
  *   3. Terms textarea per locale.
  *   4. "Send test email" footer.
@@ -92,6 +95,11 @@ function ClubSettingsPanel({ tabs }: { tabs: ReactNode }) {
   }, [settings, draft]);
 
   const paused = draft ? pausedCapabilities(draft) : [];
+  // Welcome gift and coffee card: out of range = can't save (the server refuses it too).
+  const invalid =
+    !!draft &&
+    (welcomeGiftError({ type: draft.welcomeGiftType, value: draft.welcomeGiftValue, days: draft.welcomeGiftDays, minOrder: draft.welcomeGiftMinOrder }) !== null ||
+      !(Number.isInteger(draft.coffeeCupsForGift) && draft.coffeeCupsForGift >= COFFEE_CUPS_LIMITS.min && draft.coffeeCupsForGift <= COFFEE_CUPS_LIMITS.max));
 
   if (!draft) {
     return (
@@ -133,7 +141,7 @@ function ClubSettingsPanel({ tabs }: { tabs: ReactNode }) {
         title={t("admin.club.title")}
         subtitle={t("admin.club.subtitle")}
         actions={
-          <Button onClick={save} disabled={saving || !dirty} className="h-10 rounded-xl">
+          <Button onClick={save} disabled={saving || !dirty || invalid} className="h-10 rounded-xl">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
             {saved ? t("admin.action.saved") : t("admin.club.save")}
           </Button>
@@ -185,13 +193,13 @@ function ClubSettingsPanel({ tabs }: { tabs: ReactNode }) {
           />
           <ToggleRow
             label={t("admin.club.capabilities.welcomeCoupon")}
-            description={t("admin.club.capabilities.welcomeCouponHint")}
+            description={t("admin.club.capabilities.welcomeCouponHint").replace("{days}", String(draft.welcomeGiftDays))}
             checked={draft.welcomeCouponEnabled}
             onChange={(value) => patch({ welcomeCouponEnabled: value })}
           />
           <ToggleRow
             label={t("admin.club.capabilities.coffeeCard")}
-            description={t("admin.club.capabilities.coffeeCardHint")}
+            description={t("admin.club.capabilities.coffeeCardHint").replace("{cups}", String(draft.coffeeCupsForGift)).replace("{gift}", String(draft.coffeeCupsForGift + 1))}
             checked={draft.coffeeCardEnabled}
             onChange={(value) => patch({ coffeeCardEnabled: value })}
           />
@@ -200,6 +208,12 @@ function ClubSettingsPanel({ tabs }: { tabs: ReactNode }) {
           <p className="mt-3 text-xs text-amber-900">{t("admin.club.capabilities.redemptionBlocked")}</p>
         ) : null}
       </AdminCard>
+
+      <WelcomeGiftCard draft={draft} patch={patch} />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <CoffeeCupsCard draft={draft} patch={patch} />
+        <MemberDiscountsCard />
+      </div>
 
       <AdminCard title={t("admin.club.values.title")}>
         <div className="grid gap-4 md:grid-cols-2">

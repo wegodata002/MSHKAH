@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
         member: { id: member.id, status: (member.status ?? "suspended") as LoyaltyMember["status"] },
         now: new Date(),
       });
-      return result.ok ? { ok: true, percent: result.percent, heldBy: result.heldBy } : result;
+      return result.ok ? { ok: true, percent: result.percent, terms: result.terms, heldBy: result.heldBy } : result;
     },
     saveOrderWithCoupon: async (draft, coupon) => {
       const now = Timestamp.now();

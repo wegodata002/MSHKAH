@@ -1,11 +1,21 @@
 /**
  * Digital coffee card (pure; safe in the browser too).
  *
- * Staff add cups at the counter (never the customer). Every 5 cups earn a free cup; redeeming it
- * takes 5 cups off, so extra cups carry over (4 + 3 = 7 → free cup → 2 left).
+ * Staff add cups at the counter (never the customer). Every N cups earn a free cup (Club settings,
+ * 2–20, default 5); redeeming it takes N cups off, so extra cups carry over (4 + 3 = 7 → free cup →
+ * 2 left). Changing N keeps the cups already collected: the new number counts from now (enough
+ * cups already → the free cup is ready).
  */
 
+/** The default number of cups for a free cup. */
 export const COFFEE_CUPS_FOR_GIFT = 5;
+export const COFFEE_CUPS_LIMITS = { min: 2, max: 20 } as const;
+
+/** The cups-for-a-free-cup setting, checked (anything else → 5). */
+export function readCoffeeCupsForGift(value: unknown): number {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= COFFEE_CUPS_LIMITS.min && n <= COFFEE_CUPS_LIMITS.max ? n : COFFEE_CUPS_FOR_GIFT;
+}
 /** Most cups added in one go. */
 export const COFFEE_MAX_ADD = 5;
 /** Adding cups to the same member again within this time asks the staff member first. */
@@ -20,7 +30,7 @@ export interface CoffeeLedgerEntry {
   id: string;
   memberId: string;
   kind: CoffeeLedgerKind;
-  /** Change in cups: +n for added cups, −5 for a free cup, 0 for the 10% code. */
+  /** Change in cups: +n for added cups, −N for a free cup (N at that time), 0 for a code used at the counter. */
   cups: number;
   cupsAfter: number;
   /** The code marked used at the counter (kind "coupon"). */
@@ -38,12 +48,13 @@ export function normalizeCups(value: unknown): number {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
 }
 
-/** Cups shown on the card (0–5) and whether a free cup is waiting. */
-export function coffeeCardView(cups: unknown): { filled: number; giftReady: boolean; toGift: number } {
+/** Cups shown on the card (0–N) and whether a free cup is waiting. `cupsForGift` = the setting (N). */
+export function coffeeCardView(cups: unknown, cupsForGift: number = COFFEE_CUPS_FOR_GIFT): { filled: number; giftReady: boolean; toGift: number; size: number } {
+  const size = readCoffeeCupsForGift(cupsForGift);
   const total = normalizeCups(cups);
-  const giftReady = total >= COFFEE_CUPS_FOR_GIFT;
-  const filled = giftReady ? COFFEE_CUPS_FOR_GIFT : total;
-  return { filled, giftReady, toGift: giftReady ? 0 : COFFEE_CUPS_FOR_GIFT - total };
+  const giftReady = total >= size;
+  const filled = giftReady ? size : total;
+  return { filled, giftReady, toGift: giftReady ? 0 : size - total, size };
 }
 
 /** "d***@gmail.com": enough for the staff member to confirm the person, not the full address. */
@@ -72,8 +83,8 @@ export function canUndoCoffeeEntry(
 /** What the staff scan screen shows for one member. */
 export interface ScanSummary {
   member: { id: string; name: string; memberNumber: string; maskedEmail: string; status: string };
-  coffee: { enabled: boolean; cups: number; filled: number; giftReady: boolean; toGift: number };
-  /** Codes the member can use now (e.g. the 10% welcome code), for "used at the counter". */
-  coupons: Array<{ code: string; percent: number; expiresAt: string; firstPurchaseOnly: boolean }>;
+  coffee: { enabled: boolean; cups: number; filled: number; giftReady: boolean; toGift: number; size: number };
+  /** Codes the member can use now (e.g. the welcome code), for "used at the counter": % or ₪ and the minimum. */
+  coupons: Array<{ code: string; percent: number; terms: import("@/lib/loyalty/gift").GiftTerms; expiresAt: string; firstPurchaseOnly: boolean }>;
   history: Array<CoffeeLedgerEntry & { canUndo: boolean }>;
 }

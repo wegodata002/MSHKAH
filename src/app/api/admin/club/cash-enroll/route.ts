@@ -7,7 +7,6 @@ import {
   readMemberByEmail,
   upsertVerifiedMember,
 } from "@/lib/loyalty/admin/members";
-import { toMinor } from "@/lib/loyalty/points-math";
 import { loyaltyLog } from "@/lib/loyalty/admin/log";
 
 export const runtime = "nodejs";
@@ -15,8 +14,8 @@ export const runtime = "nodejs";
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
- * Admin-only: register a cash enrollment. Captures amount, actor, and
- * timestamp — all three are written to the ledger activation record.
+ * Admin-only: sign up a member at the counter. Joining is free (no amount is asked or charged);
+ * who did it and when are written to the activation record.
  *
  * Idempotent: a second call for the same email just returns the active
  * member (via `activateMember`'s short-circuit).
@@ -28,7 +27,6 @@ export async function POST(request: NextRequest) {
     email?: string;
     displayName?: string;
     phone?: string;
-    paidAmountIls?: number;
     consentTerms?: boolean;
     consentMarketing?: boolean;
   } | null;
@@ -44,10 +42,6 @@ export async function POST(request: NextRequest) {
   if (!settings.enrollmentEnabled) {
     return Response.json({ error: "ENROLLMENT_DISABLED", code: "ENROLLMENT_DISABLED" }, { status: 409 });
   }
-  const paidMinor = toMinor(body.paidAmountIls ?? 0);
-  if (paidMinor < settings.joinFeeMinor) {
-    return Response.json({ error: "INSUFFICIENT_PAYMENT", code: "INSUFFICIENT_PAYMENT" }, { status: 400 });
-  }
   const existing = await readMemberByEmail(db, email);
   const base = existing ?? (await upsertVerifiedMember(db, {
     email,
@@ -57,7 +51,6 @@ export async function POST(request: NextRequest) {
   const member = await activateMember(db, {
     memberId: base.id,
     source: "cash",
-    paidAmountMinor: paidMinor,
     actor: auth.email,
     consentTerms: Boolean(body.consentTerms),
     consentMarketing: Boolean(body.consentMarketing),

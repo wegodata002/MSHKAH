@@ -282,49 +282,22 @@ export async function upsertVerifiedMember(
   return claimed;
 }
 
-export async function markAwaitingPayment(
-  db: Firestore,
-  memberId: string,
-  paymentId: string
-): Promise<void> {
-  const ref = db.collection(COLLECTIONS.loyaltyMembers).doc(memberId);
-  await db.runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
-    if (!snap.exists) throw new Error("member_not_found");
-    const member = snap.data() as LoyaltyMember;
-    const next = nextStatusFor(member.status, "start_payment");
-    if (!next) return; // already past this stage; no-op (idempotent)
-    tx.set(
-      ref,
-      {
-        status: next satisfies LoyaltyMemberStatus,
-        joinFeePaymentId: paymentId,
-        updatedAt: new Date().toISOString(),
-      },
-      { merge: true }
-    );
-  });
-}
-
 /**
- * Activate a membership after we've verified the payment server-side. The
- * `paymentId` is used both as the audit anchor and as the idempotency key for
- * the welcome ledger entry.
+ * Activate a membership. Joining is free (on the site and at the counter): nothing is charged, and
+ * the join-fee fields stay 0 (older members may still carry a fee paid before).
  */
 export async function activateMember(
   db: Firestore,
   input: {
     memberId: string;
-    source: "card" | "cash" | "free";
-    paymentId?: string;
-    paidAmountMinor: number;
+    source: "cash" | "free";
     actor?: string;
     consentTerms: boolean;
     consentMarketing: boolean;
   }
 ): Promise<LoyaltyMember> {
   const memberRef = db.collection(COLLECTIONS.loyaltyMembers).doc(input.memberId);
-  const idempotencyKey = `activation:${input.memberId}:${input.paymentId ?? input.source}`;
+  const idempotencyKey = `activation:${input.memberId}:${input.source}`;
   const welcomeRef = db
     .collection(COLLECTIONS.loyaltyPointsLedger)
     .doc(`welcome:${input.memberId}`);
@@ -334,17 +307,15 @@ export async function activateMember(
     if (!snap.exists) throw new Error("member_not_found");
     const member = snap.data() as LoyaltyMember;
     if (member.status === "active") return member;
-    const action = input.source === "card" ? "activate_card" : input.source === "free" ? "activate_free" : "activate_cash";
+    const action = input.source === "free" ? "activate_free" : "activate_cash";
     const next = nextStatusFor(member.status, action);
     if (!next) throw new Error("invalid_transition");
     // A free sign-up has no payment id; such fields are left out, not written as `undefined`.
     const nextMember: LoyaltyMember = withoutUndefined({
       ...member,
       status: next,
-      joinFeePaidMinor: input.paidAmountMinor,
+      joinFeePaidMinor: 0,
       joinFeeSource: input.source,
-      joinFeePaymentId: input.paymentId ?? member.joinFeePaymentId,
-      joinFeePaidAt: now,
       activatedAt: now,
       consentTerms: input.consentTerms,
       consentMarketing: input.consentMarketing,

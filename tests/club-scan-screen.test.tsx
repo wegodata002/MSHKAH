@@ -79,7 +79,7 @@ describe("scan screen", () => {
     expect(screen.getByText(/d\*\*\*@gmail\.com/)).toBeInTheDocument();
     expect(screen.getByText(he("club3.scan.cups").replace("{n}", "2"))).toBeInTheDocument();
     expect(document.querySelectorAll('[data-coffee-cup="full"]')).toHaveLength(2);
-    expect(screen.getByText(he("club3.scan.couponAvailable").replace("{percent}", "10"))).toBeInTheDocument();
+    expect(screen.getByText(he("club3.scan.couponAvailable").replace("{gift}", "10%"))).toBeInTheDocument();
     expect(screen.getByText(he("club3.scan.h.cups").replace("{n}", "2"))).toBeInTheDocument();
     expect(screen.getByText(/נועה \(עובד\)/)).toBeInTheDocument();
     // No free-cup button before 5 cups.

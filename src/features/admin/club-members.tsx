@@ -1,5 +1,6 @@
 "use client";
 
+import { giftLabel } from "@/lib/loyalty/gift";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ChevronLeft, Coffee, Loader2, Search, Sparkles, X } from "lucide-react";
@@ -531,7 +532,7 @@ function MemberDetail({
                   <span className="min-w-0">
                     <span className="font-mono font-semibold" dir="ltr">{c.code}</span>
                     <span className="block text-xs text-coffee/60">
-                      {c.percent}% · {t("admin.clubMembers.until").replace("{date}", dateText(c.expiresAt))}
+                      {giftLabel(c.terms ?? { type: "percent", value: c.percent }, formatPrice)}{c.terms?.minOrder ? ` (${t("club2.coupon.minOrder").replace("{min}", formatPrice(c.terms.minOrder))})` : ""} · {t("admin.clubMembers.until").replace("{date}", dateText(c.expiresAt))}
                     </span>
                   </span>
                   <span className={cn("shrink-0 text-xs font-semibold", WELCOME_STYLE[c.state])}>{t(`admin.clubMembers.welcome.${c.state}`)}</span>

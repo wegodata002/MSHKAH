@@ -1,5 +1,6 @@
 "use client";
 
+import { COFFEE_CUPS_FOR_GIFT } from "@/lib/loyalty/coffee";
 import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
@@ -70,6 +71,7 @@ export default function ClubJoinPage() {
   const effectiveMode: Mode = enrollmentClosed ? "login" : mode;
   const canSend = Boolean(email.trim()) && (effectiveMode === "login" || Boolean(name.trim()));
   const ratio = formatIlsShort(settings?.spendPerPointMinor ?? 10000);
+  const coffeeCups = settings?.coffeeCupsForGift ?? COFFEE_CUPS_FOR_GIFT;
   const terms = settings?.[`terms${locale === "en" ? "En" : locale === "ar" ? "Ar" : "He"}` as const] ?? "";
 
   async function requestCode() {
@@ -113,10 +115,10 @@ export default function ClubJoinPage() {
           <p className="mt-2 text-sm opacity-85 md:text-base">{t("club2.join.subtitle")}</p>
           <div className="mt-5 grid gap-2.5 sm:grid-cols-3">
             <ClubPerk title={t("club2.perk.free.title")} body={t("club2.perk.free.body")} />
-            <ClubPerk title={`${ratio} = ⭐`} body={t("club2.perk.points.body")} />
-            {/* "6 = 🎁" only while the coffee card is on; the digital-card perk otherwise. */}
+            <ClubPerk title={`${ratio} = ⭐`} body={t("club2.perk.points.body").replace("{ils}", ratio)} />
+            {/* "N+1 = 🎁" (Club settings: cups for a free cup) only while the coffee card is on; the digital-card perk otherwise. */}
             {settings?.coffeeCardEnabled ? (
-              <ClubPerk title="6 = 🎁" body={t("club3.perk.coffee.body")} />
+              <ClubPerk title={`${coffeeCups + 1} = 🎁`} body={t("club3.perk.coffee.body").replace("{cups}", String(coffeeCups))} />
             ) : (
               <ClubPerk title={t("club2.perk.card.title")} body={t("club2.perk.card.body")} />
             )}

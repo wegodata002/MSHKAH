@@ -13,24 +13,27 @@ const SIZES = {
 } as const;
 
 /**
- * 5 cups + the free 6th. Staff add the cups at the counter; the customer only sees them.
+ * N cups (Club settings, default 5) + the free one. Staff add the cups at the counter; the customer only sees them.
  * `glowFrom`: cups from this index on were just added (they glow for a moment).
  */
 export function CoffeeStamps({
   cups,
   size = "md",
   glowFrom,
+  cupsForGift = COFFEE_CUPS_FOR_GIFT,
 }: {
   cups: number;
+  /** Cups for a free cup (Club settings). */
+  cupsForGift?: number;
   size?: keyof typeof SIZES;
   glowFrom?: number | null;
 }) {
-  const view = coffeeCardView(cups);
+  const view = coffeeCardView(cups, cupsForGift);
   const { box, icon } = SIZES[size];
   const glowing = (i: number) => glowFrom !== null && glowFrom !== undefined && i >= glowFrom && i < view.filled;
   return (
     <div className="flex flex-wrap items-center gap-1.5" data-coffee-stamps={view.filled}>
-      {Array.from({ length: COFFEE_CUPS_FOR_GIFT }, (_, i) => (
+      {Array.from({ length: view.size }, (_, i) => (
         <span
           key={i}
           className={cn(
@@ -62,9 +65,9 @@ export function CoffeeStamps({
 }
 
 /** The member page's coffee card (compact). */
-export function ClubCoffeeCard({ cups, glowFrom }: { cups: number; glowFrom?: number | null }) {
+export function ClubCoffeeCard({ cups, glowFrom, cupsForGift = COFFEE_CUPS_FOR_GIFT }: { cups: number; glowFrom?: number | null; cupsForGift?: number }) {
   const t = useT();
-  const view = coffeeCardView(cups);
+  const view = coffeeCardView(cups, cupsForGift);
   return (
     <ClubCard compact>
       <h2 className="flex items-center gap-1.5 font-display text-base font-bold text-dark-brown">
@@ -72,7 +75,7 @@ export function ClubCoffeeCard({ cups, glowFrom }: { cups: number; glowFrom?: nu
         {t("club3.coffee.title")}
       </h2>
       <div className="mt-3">
-        <CoffeeStamps cups={cups} size="sm" glowFrom={glowFrom} />
+        <CoffeeStamps cups={cups} size="sm" glowFrom={glowFrom} cupsForGift={cupsForGift} />
       </div>
       <p className={cn("mt-2 text-sm font-semibold", view.giftReady ? "text-[#9A7320]" : "text-coffee/75")} data-coffee-status>
         {view.giftReady
@@ -81,7 +84,7 @@ export function ClubCoffeeCard({ cups, glowFrom }: { cups: number; glowFrom?: nu
             ? t("club3.coffee.toGiftOne")
             : t("club3.coffee.toGift").replace("{n}", String(view.toGift))}
       </p>
-      <p className="mt-0.5 text-xs text-coffee/55">{t("club3.coffee.hint")}</p>
+      <p className="mt-0.5 text-xs text-coffee/55">{t("club3.coffee.rule").replace("{cups}", String(view.size)).replace("{gift}", String(view.size + 1))} {t("club3.coffee.hint")}</p>
     </ClubCard>
   );
 }

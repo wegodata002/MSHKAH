@@ -169,7 +169,7 @@ describe("coffee card at the counter", () => {
     expect(await coffee.redeemCoffeeGift(fake.db as never, { memberId: "m1", requestId: rid(), actor: NOA, now: at(120) })).toEqual({ ok: false, reason: "not_enough" });
     expect((await coffee.addCoffeeCups(fake.db as never, { memberId: "m1", count: 3, requestId: rid(), actor: NOA, now: at(120) })).ok).toBe(true);
     expect(cups("m1")).toBe(7);
-    expect(coffeeCardView(7)).toEqual({ filled: 5, giftReady: true, toGift: 0 });
+    expect(coffeeCardView(7)).toEqual({ filled: 5, giftReady: true, toGift: 0, size: 5 });
     expect(await coffee.redeemCoffeeGift(fake.db as never, { memberId: "m1", requestId: rid(), actor: NOA, now: at(130) })).toEqual({ ok: true });
     expect(cups("m1")).toBe(2);
     expect(fake.get("loyaltyMembers", "m1")!.coffeeRewardsRedeemed).toBe(1);
@@ -319,8 +319,9 @@ describe("wiring", () => {
   });
 
   it("the join page shows '6 = 🎁' only while the coffee card is on", () => {
-    expect(read("src/app/club/page.tsx")).toMatch(/settings\?\.coffeeCardEnabled \? \(\s*<ClubPerk title="6 = 🎁"/);
-    expect(read("src/app/club/me/page.tsx")).toMatch(/settings\?\.coffeeCardEnabled \? <ClubCoffeeCard cups=\{member\.coffeeCups \?\? 0\} glowFrom=\{glowFrom\} \/> : null/);
+    // "N+1 = 🎁" from the setting (cups for a free cup), not a fixed 6.
+    expect(read("src/app/club/page.tsx")).toMatch(/settings\?\.coffeeCardEnabled \? \(\s*<ClubPerk title=\{`\$\{coffeeCups \+ 1\} = 🎁`\}/);
+    expect(read("src/app/club/me/page.tsx")).toMatch(/settings\?\.coffeeCardEnabled \? <ClubCoffeeCard cups=\{member\.coffeeCups \?\? 0\} glowFrom=\{glowFrom\} cupsForGift=\{settings\?\.coffeeCupsForGift\} \/> : null/);
   });
 
   it("the coffee card switch is on by default", async () => {

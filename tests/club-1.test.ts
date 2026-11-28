@@ -26,7 +26,8 @@ describe("free sign-up", () => {
   it("the verify route activates for free, needs a name only to join, and sends the welcome email", () => {
     const route = read("src/app/api/club/enroll/verify/route.ts");
     expect(route).toMatch(/source: "free"/);
-    expect(route).toMatch(/paidAmountMinor: 0/);
+    // Joining is free: no amount is passed or charged anywhere.
+    expect(route).not.toMatch(/paidAmountMinor/);
     expect(route).toMatch(/if \(!existing && !displayName\)/);
     expect(route).toMatch(/void sendClubWelcomeEmail\(db, member\.id\)/);
   });
@@ -97,15 +98,15 @@ describe("welcome email", () => {
     expect(mail.text).toContain("צבירה: נקודה על כל ₪100");
   });
 
-  it("an older paid sign-up still shows the paid fee", () => {
+  it("joining is free: no welcome email shows a join fee", () => {
     const mail = renderClubWelcomeEmail({
       memberNumber: "M-1",
       spendPerPointIls: 100,
-      joinFeeIls: 20,
       accountUrl: "https://example.com/club/me",
       showMarketingConsent: false,
     });
-    expect(mail.html).toContain("דמי הצטרפות ששולמו: <strong>20.00 ₪</strong>");
+    expect(mail.html).not.toContain("דמי הצטרפות");
+    expect(mail.text).not.toContain("דמי הצטרפות");
   });
 });
 

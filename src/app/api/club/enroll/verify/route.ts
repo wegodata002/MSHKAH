@@ -105,12 +105,11 @@ async function verifyAndOpenSession(
     member = await activateMember(db, {
       memberId: member.id,
       source: "free",
-      paidAmountMinor: 0,
       actor: "self",
       consentTerms: true,
       consentMarketing: false,
     });
-    // The personal 10% code for the first purchase, before the welcome email that spells it out.
+    // The personal code for the first purchase (Club settings → Welcome gift), before the welcome email that spells it out.
     // A failure here never blocks joining (the member page gives the code later).
     if (settings.welcomeCouponEnabled) {
       await ensureWelcomeCoupon(db, member.id, { now: new Date(), requireNoPurchase: false }).catch((error) =>

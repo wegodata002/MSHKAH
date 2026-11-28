@@ -13,6 +13,7 @@ import {
 import { CouponUnavailableError, isPersonalCouponCode } from "@/lib/loyalty/coupons";
 import { checkStoreCoupon, normalizeStoreCode, type StoreCoupon } from "@/lib/coupons/store-coupons";
 import type { ProductBuilderConfig } from "@/types/modifiers";
+import type { GiftTerms } from "@/lib/loyalty/gift";
 import type { Bundle } from "@/lib/bundles/bundle";
 import { requestProductIds } from "@/lib/orders/price-lines";
 import { applyPointsToOrder, checkRedemption, PointsUnavailableError, type PointsRefusal, type RedemptionSettings } from "@/lib/loyalty/redemption";
@@ -57,7 +58,7 @@ export type CreateOrderDeps = {
     code: string,
     member: { id: string; status?: string }
   ) => Promise<
-    { ok: true; percent: number; heldBy: string | null } | { ok: false; reason: "invalid" | "used" | "expired" }
+    { ok: true; percent: number; terms?: GiftTerms; heldBy: string | null } | { ok: false; reason: "invalid" | "used" | "expired" }
   >;
   /** Saves the order and marks the personal code used by it, in one transaction. */
   saveOrderWithCoupon?: (
@@ -148,13 +149,13 @@ export async function handleCreateOrder(
 
     // A personal club code works only for its owner, logged in to the club on this device.
     const personalCode = isPersonalCouponCode(request.couponCode) ? request.couponCode!.trim().toUpperCase() : null;
-    let personal: { percent: number; heldBy: string | null } | null = null;
+    let personal: { percent: number; terms: GiftTerms; heldBy: string | null } | null = null;
     if (personalCode) {
       if (!member) return couponRefused("login_required");
       if (!deps.checkClubCoupon || !deps.saveOrderWithCoupon) return couponRefused("invalid");
       const check = await deps.checkClubCoupon(personalCode, member);
       if (!check.ok) return couponRefused(check.reason);
-      personal = { percent: check.percent, heldBy: check.heldBy };
+      personal = { percent: check.percent, terms: check.terms ?? { type: "percent", value: check.percent, minOrder: 0 }, heldBy: check.heldBy };
     }
 
     // A store coupon (one coupon per order: the request has a single code). Checked here on the server
@@ -182,7 +183,7 @@ export async function handleCreateOrder(
       openingHours: context.openingHours,
       now,
       orderNumber: generateOrderNumber(now),
-      personalCouponRate: personal ? personal.percent / 100 : undefined,
+      personalCoupon: personal ? personal.terms : undefined,
       storeCoupon,
     });
     if (!built.ok) return { status: 409, body: { ok: false, ...built.error } };

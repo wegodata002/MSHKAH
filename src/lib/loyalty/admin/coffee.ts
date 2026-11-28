@@ -100,10 +100,10 @@ export async function scanSummary(
       maskedEmail: maskEmail(member.email),
       status: member.status,
     },
-    coffee: { enabled: settings.coffeeCardEnabled, cups, ...coffeeCardView(cups) },
+    coffee: { enabled: settings.coffeeCardEnabled, cups, ...coffeeCardView(cups, settings.coffeeCupsForGift) },
     coupons: coupons
       .filter((c) => c.state === "active")
-      .map((c) => ({ code: c.code, percent: c.percent, expiresAt: c.expiresAt, firstPurchaseOnly: c.firstPurchaseOnly })),
+      .map((c) => ({ code: c.code, percent: c.percent, terms: c.terms, expiresAt: c.expiresAt, firstPurchaseOnly: c.firstPurchaseOnly })),
     history: entries.slice(0, 20).map((e) => ({ ...e, canUndo: canUndoCoffeeEntry(e, viewer, now, e === latest) })),
   };
 }
@@ -165,10 +165,12 @@ export async function redeemCoffeeGift(
     const member = snap.data() as LoyaltyMember;
     if (member.status !== "active") return { ok: false, reason: "inactive" };
     const cups = normalizeCups(member.coffeeCups);
-    if (cups < COFFEE_CUPS_FOR_GIFT) return { ok: false, reason: "not_enough" };
-    const cupsAfter = cups - COFFEE_CUPS_FOR_GIFT;
+    // The number set now (Club settings); cups beyond it carry over.
+    const size = settings.coffeeCupsForGift;
+    if (cups < size) return { ok: false, reason: "not_enough" };
+    const cupsAfter = cups - size;
     const nowIso = input.now.toISOString();
-    tx.set(entryRef, { ...entryBase(input), kind: "gift", cups: -COFFEE_CUPS_FOR_GIFT, cupsAfter } satisfies CoffeeLedgerEntry);
+    tx.set(entryRef, { ...entryBase(input), kind: "gift", cups: -size, cupsAfter } satisfies CoffeeLedgerEntry);
     tx.set(
       memberRef,
       { coffeeCups: cupsAfter, coffeeRewardsRedeemed: normalizeCups(member.coffeeRewardsRedeemed) + 1, updatedAt: nowIso },
@@ -248,7 +250,8 @@ export async function undoCoffeeEntry(
       tx.set(
         memberRef,
         {
-          coffeeCups: cups + COFFEE_CUPS_FOR_GIFT,
+          // Give back what this free cup took off (the number at that time, even if the setting changed since).
+          coffeeCups: cups + (Math.abs(Number(entry.cups)) || COFFEE_CUPS_FOR_GIFT),
           coffeeRewardsRedeemed: Math.max(0, normalizeCups(member.coffeeRewardsRedeemed) - 1),
           updatedAt: nowIso,
         },

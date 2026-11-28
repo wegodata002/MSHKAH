@@ -1,3 +1,5 @@
+import { readWelcomeGift } from "@/lib/loyalty/gift";
+import { readCoffeeCupsForGift } from "@/lib/loyalty/coffee";
 import {
   DEFAULT_LOYALTY_SETTINGS,
   type LoyaltyRoundingMode,
@@ -49,11 +51,11 @@ export function parseLoyaltySettings(
   // (per spec: "אל תפעיל מימוש הנחות עד שהוגדר ואושר שווי הנקודות").
   const redemptionEnabled =
     redemptionEnabledRaw && pointValueMinor > 0 && pointValueApproved;
+  const gift = readWelcomeGift(d);
   return {
     enrollmentEnabled: toBool(d.enrollmentEnabled, DEFAULT_LOYALTY_SETTINGS.enrollmentEnabled),
     earnEnabled: toBool(d.earnEnabled, DEFAULT_LOYALTY_SETTINGS.earnEnabled),
     redemptionEnabled,
-    joinFeeMinor: toNonNegativeInt(d.joinFeeMinor, DEFAULT_LOYALTY_SETTINGS.joinFeeMinor),
     spendPerPointMinor: clampSpendPerPoint(d.spendPerPointMinor),
     pointValueMinor,
     redemptionMinPoints: toNonNegativeInt(d.redemptionMinPoints, DEFAULT_LOYALTY_SETTINGS.redemptionMinPoints),
@@ -61,7 +63,12 @@ export function parseLoyaltySettings(
     roundingMode: toRoundingMode(d.roundingMode, DEFAULT_LOYALTY_SETTINGS.roundingMode),
     pointValueApproved,
     welcomeCouponEnabled: toBool(d.welcomeCouponEnabled, DEFAULT_LOYALTY_SETTINGS.welcomeCouponEnabled),
+    welcomeGiftType: gift.type,
+    welcomeGiftValue: gift.value,
+    welcomeGiftDays: gift.days,
+    welcomeGiftMinOrder: gift.minOrder,
     coffeeCardEnabled: toBool(d.coffeeCardEnabled, DEFAULT_LOYALTY_SETTINGS.coffeeCardEnabled),
+    coffeeCupsForGift: readCoffeeCupsForGift(d.coffeeCupsForGift),
     termsHe: typeof d.termsHe === "string" ? d.termsHe : "",
     termsAr: typeof d.termsAr === "string" ? d.termsAr : "",
     termsEn: typeof d.termsEn === "string" ? d.termsEn : "",

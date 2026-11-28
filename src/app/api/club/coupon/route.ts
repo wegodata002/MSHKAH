@@ -41,7 +41,7 @@ export async function POST(request: NextRequest) {
     if (!bucket.ok) return Response.json({ ok: false, reason: "invalid" }, { status: 429 });
     const result = await checkCouponForMember(db, { code, member, now: new Date() });
     return result.ok
-      ? Response.json({ ok: true, code: result.coupon.code, percent: result.percent })
+      ? Response.json({ ok: true, code: result.coupon.code, percent: result.percent, terms: result.terms })
       : Response.json({ ok: false, reason: result.reason });
   } catch (error) {
     console.error("[loyalty] coupon check failed", { message: error instanceof Error ? error.message : String(error) });
