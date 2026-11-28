@@ -65,8 +65,9 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
       { segment: "club", labelKey: "admin.club.title", icon: Sparkles, adminOnly: true },
       // Store coupons such as MISHKAT10 (Admin only: they change prices).
       { segment: "coupons", labelKey: "admin.coupons.title", icon: TicketPercent, adminOnly: true },
-      // Sales: products at a sale price for set dates (Admin only: they change prices).
-      { segment: "sales", labelKey: "admin.sales.title", icon: BadgePercent, adminOnly: true },
+      // Offers: everything the Offers page shows. Open to all staff; discounts, bundles and free
+      // delivery are changed by a system admin only (locked for the others).
+      { segment: "sales", labelKey: "admin.sales.title", icon: BadgePercent },
       // Counter: every staff member (Admin / Manager / Employee).
       { segment: "club-scan", labelKey: "club3.scan.title", icon: ScanLine },
       // Couriers and waiters with a personal code (Admin only).

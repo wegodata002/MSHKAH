@@ -253,11 +253,14 @@ describe("offers page", () => {
     expect(read("src/app/api/catalog/offers/route.ts")).toContain("featuredProductIds");
   });
 
-  it("admin: drag ⠿ to order (no ▲▼), and every product can be chosen (no 100 limit)", () => {
+  it("admin: drag ⠿ to order (no ▲▼) in Admin → Offers → Recommended; the assistant page links there", () => {
+    const hub = read("src/features/admin/offers-hub/recommended-offers.tsx");
+    expect(hub).toContain("onReorder={(items) => update(items.map((item) => item.id))}");
+    expect(hub).toContain("updateAssistantConfig({ featuredProductIds: ids })");
+    expect(hub).not.toContain("data-offer-up");
     const admin = read("src/features/admin/assistant-manager-admin.tsx");
-    expect(admin).toContain("featuredProductIds: items.map((item) => item.id)");
-    expect(admin).not.toContain("data-offer-up");
-    expect(admin).not.toContain("products.slice(0, 100)");
+    expect(admin).toContain("data-offers-hub-link");
+    expect(admin).not.toContain("featuredProductIds: items.map");
   });
 
   it("texts in three languages", () => {

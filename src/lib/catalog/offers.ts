@@ -2,6 +2,7 @@ import { buildCatalogSections, isPublicMenuProduct } from "@/lib/menu/category-t
 import { priceNow } from "@/lib/sales/sale-price";
 import type { Locale } from "@/lib/i18n/types";
 import type { Category, Product } from "@/types";
+import { bundleActive, bundleSeparateRange, type Bundle } from "@/lib/bundles/bundle";
 
 /** One recommended product as the server sends it (sale prices come with the product itself). */
 export type OfferEntry = { productId: string };
@@ -95,4 +96,21 @@ export function offersPageSections(
       return { ...part, products: fresh };
     })
     .filter((part) => part.products.length > 0);
+}
+
+/**
+ * The bundles the Offers page shows: on now, and every part has a product to order now (the card's
+ * "₪30 instead of ₪38" range). Same rule for the page, the admin preview and the assistant. Pure.
+ */
+export function offersPageBundles(
+  bundles: readonly Bundle[],
+  products: readonly Product[],
+  now: number
+): Array<{ bundle: Bundle; range: { min: number; max: number } }> {
+  const catalog = products.map((p) => ({ id: p.id, categoryId: p.categoryId, priceNow: priceNow(p, now).price, orderable: p.available !== false && p.active !== false && !p.hidden }));
+  return bundles.flatMap((bundle) => {
+    if (!bundleActive(bundle, now)) return [];
+    const range = bundleSeparateRange(bundle, catalog);
+    return range ? [{ bundle, range }] : [];
+  });
 }

@@ -55,6 +55,7 @@ import {
 } from "./product-form-types";
 import type { Category, Product } from "@/types";
 import { FreeDeliveryFields } from "@/features/admin/free-delivery-fields";
+import { useIsSystemAdmin } from "@/features/admin/use-is-system-admin";
 import type { ModifierGroup, ProductModifierGroup } from "@/types/modifiers";
 import {
   createSavePerfTimer,
@@ -86,6 +87,7 @@ export function ProductFormDialog({
   onDuplicate,
 }: ProductFormDialogProps) {
   const t = useT();
+  const isSystemAdmin = useIsSystemAdmin();
   const { dir } = useLocale();
   const [tab, setTab] = useState<ProductFormTab>("details");
   const [saving, setSaving] = useState(false);
@@ -892,6 +894,7 @@ export function ProductFormDialog({
                     if (patch.freeDeliveryMin !== undefined) form.setValue("freeDeliveryMin", Number(patch.freeDeliveryMin) || 0, { shouldDirty: true });
                   }}
                   hint={t("admin.products.freeDeliveryHint")}
+                  locked={!isSystemAdmin}
                 />
               </div>
             </div>
