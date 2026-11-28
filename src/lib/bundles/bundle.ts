@@ -30,6 +30,8 @@ export type Bundle = {
   name: BundleText;
   description: BundleText;
   imageUrl?: string;
+  /** Show the whole picture (no cropping), with a blurred copy in the margins. Off by default. */
+  showFullImage?: boolean;
   /** Total price (₪) of the products' own prices. */
   price: number;
   /** ISO (UTC); on while startsAt ≤ now < endsAt. */
@@ -111,6 +113,7 @@ export function readBundle(id: string, data: unknown): Bundle | null {
     name,
     description: readText(d.description, 300),
     ...(imageUrl ? { imageUrl } : {}),
+    ...(d.showFullImage === true ? { showFullImage: true } : {}),
     price,
     startsAt: d.startsAt,
     endsAt: d.endsAt,

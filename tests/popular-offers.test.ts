@@ -216,7 +216,8 @@ describe("assistant", () => {
   });
 
   it("'offers' in the order set in the admin", () => {
-    expect(ids(processQuickAction("offers", ctx([], ["d", "b", "c"]), { message: "", locale: "he" }))).toEqual(["d", "b", "c"]);
+    const r = processQuickAction("offers", ctx([], ["d", "b", "c"]), { message: "", locale: "he" });
+    expect((r.offers?.sections ?? []).flatMap((s) => s.products.map((p) => p.id))).toEqual(["d", "b", "c"]);
   });
 
   it("the server loads the ranking for the assistant (never failing the chat)", () => {

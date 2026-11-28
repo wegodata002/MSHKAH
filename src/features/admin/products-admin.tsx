@@ -220,6 +220,9 @@ export function ProductsAdmin() {
       newProduct: true,
       active: true,
       sortOrder: products.length + 1,
+      freeDelivery: product.freeDelivery === true,
+      freeDeliveryMin: product.freeDeliveryMin ?? 0,
+      showFullImage: product.showFullImage === true,
     };
     await createProduct(data);
   };

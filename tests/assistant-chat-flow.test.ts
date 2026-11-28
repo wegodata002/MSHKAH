@@ -118,30 +118,33 @@ describe('"My order" (طلبي)', () => {
 });
 
 describe("offers and popular: products or a clear message, never the button label", () => {
-  it("offers: products marked in the admin", () => {
+  it("offers: products marked in the admin, as the Offers page's 'Recommended' part", () => {
     const c = ctx("he", [product("a"), product("b")], { ...LIVE_CONFIG, featuredProductIds: ["b"] });
     const r = processQuickAction("offers", c, req("he", { quickActionId: "offers" }));
     expect(r.message).toBe("הנה המבצעים שלנו:");
-    expect(r.products.map((p) => p.id)).toEqual(["b"]);
+    expect(r.products).toEqual([]);
+    expect(r.offers?.sections.map((s) => [s.kind, s.title, s.products.map((p) => p.id)])).toEqual([["recommended", "מומלצים", ["b"]]]);
   });
 
-  it("offers: nothing marked → popular / new products", () => {
-    const c = ctx("ar", [product("a", { isPopular: true }), product("b")], LIVE_CONFIG);
+  it("offers: nothing marked → no popular products in their place (they aren't offers)", () => {
+    const c = ctx("ar", [product("a", { isPopular: true }), product("b", { isNew: true })], LIVE_CONFIG);
     const r = processQuickAction("offers", c, req("ar", { quickActionId: "offers" }));
-    expect(r.message).toBe("إليك عروضنا:");
-    expect(r.products.map((p) => p.id)).toEqual(["a"]);
+    expect(r.message).toBe("لا توجد عروض حاليًا. كل المنتجات بانتظاركم في القائمة.");
+    expect(r.products).toEqual([]);
+    expect(r.offers).toBeUndefined();
+    expect(r.menuLink).toBe(true);
   });
 
-  it('offers: nothing at all → "no offers right now" + popular products, in 3 languages', () => {
+  it('offers: nothing at all → "no offers right now" + a link to the menu, in 3 languages', () => {
     const products = [product("a"), product("b")];
-    expect(processQuickAction("offers", ctx("he", products, LIVE_CONFIG), req("he", { quickActionId: "offers" })).message).toBe(
-      "אין מבצעים כרגע. הנה המוצרים הפופולריים שלנו:"
-    );
+    const he = processQuickAction("offers", ctx("he", products, LIVE_CONFIG), req("he", { quickActionId: "offers" }));
+    expect(he.message).toBe("אין מבצעים כרגע. כל המוצרים מחכים לכם בתפריט.");
+    expect(he.menuLink).toBe(true);
     const ar = processQuickAction("offers", ctx("ar", products, LIVE_CONFIG), req("ar", { quickActionId: "offers" }));
-    expect(ar.message).toBe("لا توجد عروض حاليًا. إليك منتجاتنا الأكثر شعبية:");
-    expect(ar.products.length).toBe(2);
+    expect(ar.message).toBe("لا توجد عروض حاليًا. كل المنتجات بانتظاركم في القائمة.");
+    expect(ar.products.length).toBe(0);
     expect(processQuickAction("offers", ctx("en", products, LIVE_CONFIG), req("en", { quickActionId: "offers" })).message).toBe(
-      "No offers right now. Here are our most popular items:"
+      "No offers right now. Everything is waiting for you on the menu."
     );
   });
 

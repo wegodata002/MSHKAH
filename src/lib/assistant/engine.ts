@@ -16,6 +16,8 @@ import type {
   AssistantChatRequest,
   AssistantChatResponse,
   AssistantContext,
+  AssistantOffers,
+  AssistantOfferSection,
   AssistantProduct,
   AssistantQuickAction,
 } from "@/lib/assistant/types";
@@ -28,6 +30,9 @@ const MSG: Record<
     notUnderstood: (phone: string) => string;
     popularIntro: string;
     offersIntro: string;
+    /** Offers page part titles (same words as the page). */
+    offersOnSale: string;
+    offersRecommended: string;
     categoryIntro: (name: string) => string;
     categoriesIntro: string;
     searchIntro: (query: string) => string;
@@ -52,13 +57,15 @@ const MSG: Record<
       }`,
     popularIntro: "הנה המוצרים הכי פופולריים:",
     offersIntro: "הנה המבצעים שלנו:",
+    offersOnSale: "במבצע עכשיו",
+    offersRecommended: "מומלצים",
     categoryIntro: (name) => `הנה ${name}:`,
     categoriesIntro: "הנה המשקאות שלנו:",
     searchIntro: (q) => `תוצאות עבור "${q}":`,
     priceIntro: (max) => `מוצרים עד ₪${max}:`,
     cartEmpty: "העגלה ריקה. בחרו מוצרים מהתפריט.",
     cartCount: (count) => (count === 1 ? "בעגלה פריט אחד:" : `בעגלה ${count} פריטים:`),
-    noOffers: "אין מבצעים כרגע. הנה המוצרים הפופולריים שלנו:",
+    noOffers: "אין מבצעים כרגע. כל המוצרים מחכים לכם בתפריט.",
     checkoutHint: "לחצו 'לתשלום' להשלמת ההזמנה.",
     contactIntro: "ניתן ליצור קשר:",
     address: (a) => (a ? `כתובת:\n${a}` : "פרטי כתובת בקופה."),
@@ -75,13 +82,15 @@ const MSG: Record<
       }`,
     popularIntro: "إليك المنتجات الأكثر شعبية:",
     offersIntro: "إليك عروضنا:",
+    offersOnSale: "في العرض الآن",
+    offersRecommended: "موصى به",
     categoryIntro: (name) => `إليك ${name}:`,
     categoriesIntro: "إليك مشروباتنا:",
     searchIntro: (q) => `نتائج "${q}":`,
     priceIntro: (max) => `منتجات حتى ₪${max}:`,
     cartEmpty: "السلة فارغة. اختر من القائمة.",
     cartCount: (count) => (count === 1 ? "في السلة منتج واحد:" : `في السلة ${count} منتجات:`),
-    noOffers: "لا توجد عروض حاليًا. إليك منتجاتنا الأكثر شعبية:",
+    noOffers: "لا توجد عروض حاليًا. كل المنتجات بانتظاركم في القائمة.",
     checkoutHint: "اضغط 'الدفع' لإتمام الطلب.",
     contactIntro: "للتواصل:",
     address: (a) => (a ? `العنوان:\n${a}` : "تفاصيل العنوان عند الكاشير."),
@@ -98,13 +107,15 @@ const MSG: Record<
       }`,
     popularIntro: "Our most popular items:",
     offersIntro: "Current offers:",
+    offersOnSale: "On sale now",
+    offersRecommended: "Recommended",
     categoryIntro: (name) => `${name}:`,
     categoriesIntro: "Our beverages:",
     searchIntro: (q) => `Results for "${q}":`,
     priceIntro: (max) => `Items up to ₪${max}:`,
     cartEmpty: "Your cart is empty. Browse the menu to add items.",
     cartCount: (count) => (count === 1 ? "1 item in your cart:" : `${count} items in your cart:`),
-    noOffers: "No offers right now. Here are our most popular items:",
+    noOffers: "No offers right now. Everything is waiting for you on the menu.",
     checkoutHint: "Tap checkout to complete your order.",
     contactIntro: "Contact us:",
     address: (a) => (a ? `Address:\n${a}` : "Address at the counter."),
@@ -263,6 +274,20 @@ function suggestions(ctx: AssistantContext): string[] {
   return ctx.config.suggestedQuestions.map((q) => q[ctx.locale]).slice(0, 6);
 }
 
+/** The Offers page's parts for the chat (see buildAssistantContext), with their titles. */
+export function offersReply(ctx: AssistantContext): AssistantOffers {
+  const t = m(ctx);
+  const byId = new Map(ctx.products.map((p) => [p.id, p]));
+  const sections: AssistantOfferSection[] = (ctx.offers?.sections ?? [])
+    .map((s) => ({
+      kind: s.kind,
+      title: s.kind === "onSale" ? t.offersOnSale : s.kind === "recommended" ? t.offersRecommended : (s.categoryName ?? ""),
+      products: s.productIds.map((id) => byId.get(id)).filter((p): p is AssistantProduct => !!p),
+    }))
+    .filter((s) => s.products.length > 0);
+  return { bundles: ctx.offers?.bundles ?? [], sections };
+}
+
 function respond(
   ctx: AssistantContext,
   message: string,
@@ -276,6 +301,8 @@ function respond(
     showContact: extra.showContact,
     showCart: extra.showCart,
     clientAction: extra.clientAction,
+    ...(extra.offers ? { offers: extra.offers } : {}),
+    ...(extra.menuLink ? { menuLink: true } : {}),
   };
 }
 
@@ -375,18 +402,11 @@ function runQuickAction(action: AssistantQuickAction, ctx: AssistantContext, req
       return respond(ctx, t.popularIntro, items.length ? items : top(available(ctx), 8));
     }
     case "offers": {
-      const items = ctx.config.featuredProductIds.length
-        ? // In the order set in the admin (▲▼).
-          available(ctx)
-            .filter((p) => ctx.config.featuredProductIds.includes(p.id))
-            .sort((a, b) => ctx.config.featuredProductIds.indexOf(a.id) - ctx.config.featuredProductIds.indexOf(b.id))
-        : top(available(ctx).filter((p) => p.isPopular || p.isNew), 8);
-      const intro =
-        ctx.banners.length > 0
-          ? `${t.offersIntro}\n${ctx.banners.map((b) => `• ${b.title}`).join("\n")}`
-          : t.offersIntro;
-      if (items.length === 0) return respond(ctx, t.noOffers, top(available(ctx), 8));
-      return respond(ctx, intro, items);
+      // Exactly the Offers page: bundles → on sale now → marked categories → recommended (each
+      // product once), in the page language. No banners and no popular products in their place.
+      const offers = offersReply(ctx);
+      if (offers.bundles.length === 0 && offers.sections.length === 0) return respond(ctx, t.noOffers, [], { menuLink: true });
+      return respond(ctx, t.offersIntro, [], { offers });
     }
     case "cart":
       return cartReply(ctx, req);

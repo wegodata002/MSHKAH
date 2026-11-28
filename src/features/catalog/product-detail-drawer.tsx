@@ -23,6 +23,7 @@ import { useProducts } from "@/hooks/useProducts";
 import { useProductBuilderConfig } from "@/hooks/useModifiers";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { getProductImage } from "@/lib/menu/placeholders";
+import { PictureFill } from "@/components/catalog/picture-fill";
 import {
   calculateLineTotal,
   productHasBuilder,
@@ -30,7 +31,7 @@ import {
 } from "@/lib/product-builder/engine";
 import { AddonsWizard } from "@/features/catalog/addons-wizard";
 import { ProductCard } from "./product-card";
-import { SalePrice, useProductPrice } from "@/features/sales/sale-price-view";
+import { ProductFreeDeliveryTag, SalePrice, useProductPrice } from "@/features/sales/sale-price-view";
 import type { CartItem, Product } from "@/types";
 import type { SelectedModifier } from "@/types/modifiers";
 
@@ -220,15 +221,11 @@ function ProductDetailContent({
           onClick={() => setZoomed(!zoomed)}
         >
           {imageSrc ? (
-            <Image
+            <PictureFill
               src={imageSrc}
               alt={localized.name}
-              fill
-              unoptimized={imageSrc.includes("firebasestorage")}
-              className={cn(
-                "object-cover object-center transition-transform",
-                zoomed && "scale-105"
-              )}
+              full={(liveProduct ?? product).showFullImage}
+              className={cn("transition-transform", zoomed && "scale-105")}
               sizes={isSplit ? "(min-width: 1024px) 380px, 100vw" : "100vw"}
               priority
             />
@@ -249,6 +246,7 @@ function ProductDetailContent({
               </h2>
               <div className="flex flex-wrap items-end gap-x-3 gap-y-1" data-detail-price>
                 <SalePrice product={liveProduct ?? product} size="lg" until className="text-2xl font-bold text-turquoise" />
+                <ProductFreeDeliveryTag product={liveProduct ?? product} />
                 {pricing.sale && (
                   <span className="text-sm font-semibold text-[#9A2B1A] dark:text-[#FF8A73]" data-sale-save>
                     {t("sale.save").replace("{amount}", formatPrice(Math.round((pricing.regular - pricing.price) * 100) / 100))}

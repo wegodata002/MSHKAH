@@ -45,14 +45,17 @@ export function priceCartBundle(
 
 /**
  * The cart's free delivery, as the server works it out: from a product on a sale with free delivery,
- * or a bundle with free delivery (the easier minimum counts; the minimum is on all the products).
+ * a bundle with free delivery, or a product with free delivery set on it or its category (in a
+ * bundle too; `productMins`, null = none). The easier minimum counts; the minimum is on all the products.
  */
 export function cartFreeDeliveryFrom(
   saleLines: ReadonlyArray<{ sale?: { freeDelivery?: true; freeDeliveryMin?: number } | null }>,
-  bundles: ReadonlyArray<{ bundle?: Pick<Bundle, "freeDelivery" | "freeDeliveryMin">; available: boolean }>
+  bundles: ReadonlyArray<{ bundle?: Pick<Bundle, "freeDelivery" | "freeDeliveryMin">; available: boolean }>,
+  productMins: ReadonlyArray<number | null> = []
 ): number | null {
   const offers: FreeDeliveryOffer[] = [];
   for (const l of saleLines) if (l.sale?.freeDelivery) offers.push({ min: l.sale.freeDeliveryMin ?? 0 });
   for (const b of bundles) if (b.available && b.bundle?.freeDelivery) offers.push({ min: b.bundle.freeDeliveryMin });
+  for (const min of productMins) if (min !== null) offers.push({ min });
   return freeDeliveryFrom(offers);
 }

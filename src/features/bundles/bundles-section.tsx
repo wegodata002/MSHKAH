@@ -8,6 +8,7 @@ import { useSaleClock } from "@/features/sales/sale-price-view";
 import { useActiveBundles } from "@/features/bundles/use-bundles";
 import { BundleSheet } from "@/features/bundles/bundle-sheet";
 import { getProductImage } from "@/lib/menu/placeholders";
+import { PictureFill } from "@/components/catalog/picture-fill";
 import { bundleDescription, bundleName, bundleSeparateRange, productFitsSlot, type Bundle } from "@/lib/bundles/bundle";
 import { priceNow, saleUntilText } from "@/lib/sales/sale-price";
 import { cn, formatPrice } from "@/lib/utils";
@@ -49,7 +50,7 @@ export function BundleCard({ bundle, products, onChoose }: { bundle: Bundle; pro
     >
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-beige/30">
         {bundle.imageUrl ? (
-          <Image src={bundle.imageUrl} alt="" fill sizes="(max-width: 768px) 100vw, 360px" className="object-cover" />
+          <PictureFill src={bundle.imageUrl} alt="" full={bundle.showFullImage} sizes="(max-width: 768px) 100vw, 360px" />
         ) : images.length > 0 ? (
           <div className={cn("grid h-full w-full gap-0.5", images.length === 1 ? "grid-cols-1" : images.length === 2 ? "grid-cols-2" : "grid-cols-3")}>
             {images.map((src, i) => (

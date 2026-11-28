@@ -29,6 +29,8 @@ export const categorySchema = z.object({
   active: z.boolean().default(true),
   parentId: z.string().optional().nullable(),
   showOnOffers: z.boolean().default(false),
+  freeDelivery: z.boolean().default(false),
+  freeDeliveryMin: z.number().min(0).max(10000).default(0),
 });
 
 export const productSchema = z.object({
@@ -46,6 +48,11 @@ export const productSchema = z.object({
   newProduct: z.boolean().default(false),
   active: z.boolean().default(true),
   sortOrder: z.number().int().min(0).default(0),
+  /** Free delivery for an order with this product (no discount), from ₪ (0 = any). */
+  freeDelivery: z.boolean().default(false),
+  freeDeliveryMin: z.number().min(0).max(10000).default(0),
+  /** Show the whole picture (no cropping). */
+  showFullImage: z.boolean().default(false),
 });
 
 export const customerSchema = z.object({

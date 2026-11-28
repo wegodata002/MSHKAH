@@ -16,6 +16,7 @@ import { hypLogFields, parseHypRedirect } from "@/lib/payments/hyp/query";
 import { HYP_CURRENCY, HYP_PROVIDER } from "@/lib/payments/hyp/types";
 import type { FirestoreOrder } from "@/types/firestore";
 import { loadFulfillmentContext } from "@/lib/orders/server-context";
+import { attachCategoryFreeDelivery } from "@/lib/delivery/server-free-delivery";
 import { loadModifierConfigs } from "@/lib/orders/admin-modifier-config";
 import { deliveryFeeForZone } from "@/lib/fulfillment/availability";
 import { isPersonalCouponCode } from "@/lib/loyalty/coupons";
@@ -135,6 +136,8 @@ async function loadChargeProducts(db: ReturnType<typeof getAdminDb>, ids: readon
       out.set(id, snap.exists ? (snap.data() as CatalogProduct) : undefined);
     })
   );
+  // Free delivery from the products' categories, exactly as the order route (same function).
+  await attachCategoryFreeDelivery(db, out);
   return out;
 }
 

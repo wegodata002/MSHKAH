@@ -62,6 +62,7 @@ export function mapCategory(doc: FirestoreDoc<FirestoreCategory>): Category {
     active: doc.active,
     parentId: doc.parentId ?? null,
     showOnOffers: doc.showOnOffers === true,
+    ...withFreeDelivery(doc),
   };
 }
 
@@ -95,9 +96,17 @@ export function mapProduct(doc: FirestoreDoc<FirestoreProduct>): Product {
     hidden: doc.hidden === true,
     isTestProduct: doc.isTestProduct === true,
     ...withSales(doc.sales),
+    ...withFreeDelivery(doc),
+    showFullImage: doc.showFullImage === true,
     createdAt: timestampToIso(doc.createdAt),
     updatedAt: timestampToIso(doc.updatedAt),
   };
+}
+
+/** Free delivery (no discount) on a product or a category: off unless set; the minimum ₪ (0 = any). */
+function withFreeDelivery(doc: { freeDelivery?: unknown; freeDeliveryMin?: unknown }): { freeDelivery: boolean; freeDeliveryMin: number } {
+  const min = Number(doc.freeDeliveryMin);
+  return { freeDelivery: doc.freeDelivery === true, freeDeliveryMin: Number.isFinite(min) && min > 0 ? Math.round(min * 100) / 100 : 0 };
 }
 
 function withSales(raw: unknown): { sales?: Product["sales"] } {

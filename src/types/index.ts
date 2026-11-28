@@ -15,6 +15,9 @@ export interface Category {
   parentId?: string | null;
   /** Admin → Categories: its products also get their own part on the Offers page (off by default). */
   showOnOffers?: boolean;
+  /** Admin → Categories: free delivery for an order with one of its products (no discount), from ₪ (0 = any). */
+  freeDelivery?: boolean;
+  freeDeliveryMin?: number;
 }
 
 export interface Product {
@@ -64,6 +67,11 @@ export interface Product {
    * writes it. The price now: `priceNow` in `@/lib/sales/sale-price`.
    */
   sales?: ProductSale[];
+  /** Admin → Products: free delivery for an order with this product (no discount), from ₪ (0 = any). */
+  freeDelivery?: boolean;
+  freeDeliveryMin?: number;
+  /** Admin → Products: show the whole picture (no cropping), with a blurred copy in the margins. */
+  showFullImage?: boolean;
   createdAt: string;
   updatedAt: string;
 }

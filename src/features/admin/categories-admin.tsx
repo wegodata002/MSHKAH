@@ -37,6 +37,7 @@ import {
   getRootCategoriesForAdmin,
 } from "@/lib/menu/category-tree";
 import type { Category } from "@/types";
+import { FreeDeliveryFields } from "@/features/admin/free-delivery-fields";
 
 const ICONS = ["coffee", "cup-soda", "cake", "salad", "sandwich", "ice-cream", "milk", "star"];
 
@@ -94,6 +95,8 @@ export function CategoriesAdmin() {
       active: true,
       parentId: "",
       showOnOffers: false,
+      freeDelivery: false,
+      freeDeliveryMin: 0,
     },
   });
 
@@ -110,6 +113,8 @@ export function CategoriesAdmin() {
       active: true,
       parentId: "",
       showOnOffers: false,
+      freeDelivery: false,
+      freeDeliveryMin: 0,
     });
     setError(null);
     setOpen(true);
@@ -128,6 +133,8 @@ export function CategoriesAdmin() {
       active: cat.active,
       parentId: cat.parentId ?? "",
       showOnOffers: cat.showOnOffers === true,
+      freeDelivery: cat.freeDelivery === true,
+      freeDeliveryMin: cat.freeDeliveryMin ?? 0,
     });
     setError(null);
     setOpen(true);
@@ -223,6 +230,11 @@ export function CategoriesAdmin() {
           </p>
           {!cat.active && (
             <Badge variant="cancelled">{t("admin.categories.hiddenBadge")}</Badge>
+          )}
+          {cat.freeDelivery && (
+            <Badge variant="outline" className="text-xs" data-category-free-delivery-badge>
+              🚚 {t("offers.freeDelivery")}
+            </Badge>
           )}
           {cat.showOnOffers && (
             <Badge variant="outline" className="border-turquoise/40 text-xs text-turquoise" data-category-offers-badge>
@@ -570,6 +582,17 @@ export function CategoriesAdmin() {
                 <span className="block text-xs text-coffee/55">{t("admin.categories.showOnOffersHint")}</span>
               </span>
             </label>
+            <div data-category-free-delivery>
+              <FreeDeliveryFields
+                enabled={form.watch("freeDelivery") === true}
+                min={form.watch("freeDeliveryMin") ? String(form.watch("freeDeliveryMin")) : ""}
+                onChange={(patch) => {
+                  if (patch.freeDelivery !== undefined) form.setValue("freeDelivery", patch.freeDelivery, { shouldDirty: true });
+                  if (patch.freeDeliveryMin !== undefined) form.setValue("freeDeliveryMin", Number(patch.freeDeliveryMin) || 0, { shouldDirty: true });
+                }}
+                hint={t("admin.categories.freeDeliveryHint")}
+              />
+            </div>
             {error && <p className="text-sm text-red-600">{error}</p>}
           </AdminModalBody>
           <AdminModalFooter>
