@@ -19,6 +19,7 @@ import { topPopular, usePopularProducts } from "@/hooks/usePopularity";
 import { ProductCarousel } from "@/features/catalog/catalog-sections";
 import { useT, useLocale } from "@/components/providers/locale-provider";
 import { CATALOG_GRID_CLASS } from "@/features/catalog/catalog-grid";
+import { useSaleClock } from "@/features/sales/sale-price-view";
 import { BundlesSection } from "@/features/bundles/bundles-section";
 import { buildCatalogSections, catalogSearchMatcher, isPublicMenuProduct } from "@/lib/menu/category-tree";
 import { cn } from "@/lib/utils";
@@ -49,9 +50,11 @@ export function CatalogView() {
   const atTable = useTableBannerTable() !== null;
   const popularRow = useMemo(() => (isHome ? topPopular(allProducts, 8) : []), [allProducts, isHome]);
 
+  const saleClock = useSaleClock();
   const sections = useMemo(
-    () => buildCatalogSections(allProducts, categories, filters, locale, searchQuery),
-    [allProducts, categories, filters, locale, searchQuery]
+    // The price sort / filter use the price paid now: again when a sale starts or ends (saleClock).
+    () => buildCatalogSections(allProducts, categories, filters, locale, searchQuery, saleClock || Date.now()),
+    [allProducts, categories, filters, locale, searchQuery, saleClock]
   );
   const navCategories = useMemo(() => sections.map((s) => s.category), [sections]);
   // Nothing matched exactly, so these are close matches (a small typo forgiven): say so.

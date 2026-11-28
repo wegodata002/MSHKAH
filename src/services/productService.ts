@@ -9,6 +9,7 @@ import {
   onSnapshot,
   query,
   orderBy,
+  writeBatch,
   type Unsubscribe,
   type DocumentData,
 } from "firebase/firestore";
@@ -22,7 +23,7 @@ import { nowTimestamp } from "@/types/firestore";
 import type { Product, ProductFilters } from "@/types";
 import { isPublicMenuProduct } from "@/lib/menu/category-tree";
 import type { FirestoreProduct, FirestoreDoc } from "@/types/firestore";
-import { withoutSaleFields } from "@/lib/sales/sale-price";
+import { effectivePrice, withoutSaleFields } from "@/lib/sales/sale-price";
 
 function docToProduct(id: string, data: DocumentData): FirestoreDoc<FirestoreProduct> {
   return { id, ...(data as FirestoreProduct) };
@@ -55,11 +56,11 @@ function applyFilters(items: Product[], filters?: ProductFilters): Product[] {
   }
 
   if (filters?.minPrice !== undefined) {
-    result = result.filter((p) => p.price >= filters.minPrice!);
+    result = result.filter((p) => effectivePrice(p) >= filters.minPrice!);
   }
 
   if (filters?.maxPrice !== undefined) {
-    result = result.filter((p) => p.price <= filters.maxPrice!);
+    result = result.filter((p) => effectivePrice(p) <= filters.maxPrice!);
   }
 
   if (filters?.isPopular) {
@@ -83,10 +84,10 @@ function applyFilters(items: Product[], filters?: ProductFilters): Product[] {
 
   switch (filters?.sortBy) {
     case "price-asc":
-      result.sort((a, b) => a.price - b.price);
+      result.sort((a, b) => effectivePrice(a) - effectivePrice(b));
       break;
     case "price-desc":
-      result.sort((a, b) => b.price - a.price);
+      result.sort((a, b) => effectivePrice(b) - effectivePrice(a));
       break;
     case "name-asc":
       result.sort((a, b) => a.name_en.localeCompare(b.name_en));
@@ -262,6 +263,26 @@ export async function reorderProducts(
     return success(undefined);
   } catch (error) {
     return failure(error, "Failed to reorder products");
+  }
+}
+
+/**
+ * Admin → a category's products: the new order, saved in ONE write (all or nothing). Only the
+ * products whose number changed are sent (see reorderSortOrders: no other product moves).
+ */
+export async function saveProductSortOrders(
+  updates: ReadonlyArray<{ id: string; sortOrder: number }>
+): Promise<ServiceResult<void>> {
+  if (updates.length === 0) return success(undefined);
+  try {
+    const db = getDb();
+    const batch = writeBatch(db);
+    const now = nowTimestamp();
+    for (const u of updates) batch.update(doc(db, COLLECTIONS.products, u.id), { sortOrder: u.sortOrder, updatedAt: now });
+    await batch.commit();
+    return success(undefined);
+  } catch (error) {
+    return failure(error, "Failed to save the product order");
   }
 }
 

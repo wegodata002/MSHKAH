@@ -1,3 +1,4 @@
+import { effectivePrice } from "@/lib/sales/sale-price";
 import { typoTextMatch } from "@/lib/search/typo";
 import type { Category, Product, ProductFilters } from "@/types";
 import type { Locale } from "@/lib/i18n/types";
@@ -154,14 +155,17 @@ function createdAtMs(product: Product): number {
 export function applyDisplayFilters(
   products: Product[],
   filters: ProductFilters | undefined,
-  locale: Locale
+  locale: Locale,
+  /** "Now" for the sale prices (the price filter and sort use the price paid now). */
+  now: number = Date.now()
 ): Product[] {
   let result = products;
+  const price = (p: Product) => effectivePrice(p, now);
   if (filters?.minPrice !== undefined) {
-    result = result.filter((p) => p.price >= filters.minPrice!);
+    result = result.filter((p) => price(p) >= filters.minPrice!);
   }
   if (filters?.maxPrice !== undefined) {
-    result = result.filter((p) => p.price <= filters.maxPrice!);
+    result = result.filter((p) => price(p) <= filters.maxPrice!);
   }
   if (filters?.isPopular) result = result.filter((p) => p.isPopular);
   if (filters?.isNew) result = result.filter((p) => p.isNew);
@@ -172,9 +176,9 @@ export function applyDisplayFilters(
     case "menu":
       return [...result].sort(bySortOrder);
     case "price-asc":
-      return [...result].sort((a, b) => a.price - b.price || bySortOrder(a, b));
+      return [...result].sort((a, b) => price(a) - price(b) || bySortOrder(a, b));
     case "price-desc":
-      return [...result].sort((a, b) => b.price - a.price || bySortOrder(a, b));
+      return [...result].sort((a, b) => price(b) - price(a) || bySortOrder(a, b));
     case "name-asc":
       return [...result].sort(
         (a, b) =>
@@ -246,7 +250,9 @@ export function buildCatalogSections(
   categories: Category[],
   filters: ProductFilters | undefined,
   locale: Locale,
-  search = ""
+  search = "",
+  /** "Now" for the sale prices (see applyDisplayFilters). */
+  now: number = Date.now()
 ): CatalogSection[] {
   const onMenu = products.filter(isPublicMenuProduct);
   const { match } = catalogSearchMatcher(onMenu, search);
@@ -278,7 +284,7 @@ export function buildCatalogSections(
           products: inRoot.filter((p) => subOf(p) === child.id),
         })),
       ]
-        .map((group) => ({ ...group, products: applyDisplayFilters(group.products, filters, locale) }))
+        .map((group) => ({ ...group, products: applyDisplayFilters(group.products, filters, locale, now) }))
         .filter((group) => group.products.length > 0);
 
       const count = groups.reduce((sum, group) => sum + group.products.length, 0);

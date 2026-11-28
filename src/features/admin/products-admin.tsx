@@ -18,7 +18,8 @@ import {
   Loader2,
 } from "lucide-react";
 import { useProducts, useAllCategories } from "@/hooks/useProducts";
-import { createProduct, updateProduct, deleteProduct, reorderProducts } from "@/services";
+import { createProduct, updateProduct, deleteProduct } from "@/services";
+import { CategoryProductsPanel } from "@/features/admin/category-products-panel";
 import { exportAllProductsExcel } from "@/services/productExcelExportService";
 import { type ProductInput } from "@/lib/validation/schemas";
 import { Button } from "@/components/ui/button";
@@ -31,7 +32,6 @@ import { formatPrice, cn } from "@/lib/utils";
 import { getLocalizedName } from "@/lib/i18n/localized-content";
 import { useT, useLocale } from "@/components/providers/locale-provider";
 import { AdminPageHeader } from "./components/admin-page-header";
-import { SortableList } from "@/components/admin/sortable-list";
 import { ProductFormDialog } from "./product-form/product-form-dialog";
 import { AdminToastStack, createToast, type AdminToast } from "./components/admin-toast";
 import { useSettings } from "@/hooks/useSettings";
@@ -85,7 +85,8 @@ export function ProductsAdmin() {
   const [editing, setEditing] = useState<Product | null>(null);
   const [open, setOpen] = useState(false);
   const [inlinePrices, setInlinePrices] = useState<Record<string, string>>({});
-  const [ordered, setOrdered] = useState<Product[]>([]);
+  // "Arrange": one category at a time (the menu is ordered per category; decision 5).
+  const [arrangeCategory, setArrangeCategory] = useState<string>("");
   const [exporting, setExporting] = useState(false);
   const [toasts, setToasts] = useState<AdminToast[]>([]);
 
@@ -99,11 +100,6 @@ export function ProductsAdmin() {
   }, [router, pathname]);
 
   const copySuffix = ` (${t("admin.action.copy")})`;
-
-  const sortedProducts = useMemo(
-    () => [...products].sort((a, b) => a.sortOrder - b.sortOrder),
-    [products]
-  );
 
   // Selected category + all of its subcategories (any depth). null = all categories.
   const categoryFilterIds = useMemo(() => {
@@ -255,10 +251,6 @@ export function ProductsAdmin() {
     await deleteProduct(product.id);
   };
 
-  const handleReorder = async (items: Product[]) => {
-    setOrdered(items);
-    await reorderProducts(items.map((p) => p.id));
-  };
 
   const handleExportExcel = async () => {
     if (exporting) return;
@@ -436,23 +428,38 @@ export function ProductsAdmin() {
           {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="aspect-[3/4] rounded-2xl" />)}
         </div>
       ) : view === "reorder" ? (
-        <SortableList
-          className="space-y-2"
-          items={ordered.length ? ordered : sortedProducts}
-          onReorder={handleReorder}
-          renderItem={(product, dragHandle) => (
-            <div className="flex items-center gap-3 rounded-xl border border-beige-dark/20 bg-warm-white p-3 dark:border-white/10 dark:bg-white/5">
-              {dragHandle}
-              <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg">
-                <ProductImage image={product.image} categoryId={product.categoryId} alt="" thumbnail />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium dark:text-warm-white" dir="rtl">{product.name_ar}</p>
-                <p className="text-xs text-coffee/50">{formatPrice(product.price)}</p>
-              </div>
-            </div>
+        <div className="space-y-4" data-products-arrange>
+          <label className="flex flex-wrap items-center gap-2 text-sm font-medium">
+            {t("admin.catProducts.pickCategory")}
+            <select
+              value={arrangeCategory || categories.find((c) => !c.parentId)?.id || ""}
+              onChange={(e) => setArrangeCategory(e.target.value)}
+              className="h-10 min-w-48 rounded-xl border border-beige-dark/40 bg-transparent px-3 text-sm"
+              data-products-arrange-category
+            >
+              {[...categories]
+                .filter((c) => !c.parentId)
+                .sort((a, b) => a.sortOrder - b.sortOrder)
+                .flatMap((root) => [
+                  <option key={root.id} value={root.id}>{root.name_he || root.name_en}</option>,
+                  ...categories
+                    .filter((c) => c.parentId === root.id)
+                    .sort((a, b) => a.sortOrder - b.sortOrder)
+                    .map((c) => (
+                      <option key={c.id} value={c.id}>{`${root.name_he || root.name_en} › ${c.name_he || c.name_en}`}</option>
+                    )),
+                ])}
+            </select>
+          </label>
+          {(arrangeCategory || categories.find((c) => !c.parentId)?.id) && (
+            <CategoryProductsPanel
+              categoryId={arrangeCategory || categories.find((c) => !c.parentId)!.id}
+              products={products}
+              categories={categories}
+              onEdit={openEdit}
+            />
           )}
-        />
+        </div>
       ) : view === "grid" ? (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
           <AddProductCard
