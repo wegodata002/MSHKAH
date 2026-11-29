@@ -6,7 +6,7 @@ import Image from "next/image";
 import { motion } from "framer-motion";
 import { Plus, Minus, Trash2, ShoppingBag, X, Star, Sparkles, ImageIcon, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { formatPrice, cn } from "@/lib/utils";
+import { displayPrice, cn } from "@/lib/utils";
 import { calculateLineTotal } from "@/lib/product-builder/engine";
 import { useT } from "@/components/providers/locale-provider";
 import { useLocalizedProduct } from "@/hooks/useLocalizedContent";
@@ -39,9 +39,9 @@ export function AssistantBundleCard({ bundle, onOpen }: { bundle: AssistantBundl
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-start">
         <span className="truncate text-sm font-semibold text-dark-brown">{bundle.name}</span>
-        <span className="text-xs font-bold text-turquoise">{formatPrice(bundle.price)}</span>
+        <span className="text-xs font-bold text-turquoise">{displayPrice(bundle.price)}</span>
         {bundle.saveAtLeast > 0 && (
-          <span className="text-[11px] font-semibold text-[#9A2B1A]">{t("bundles.saveAtLeast").replace("{amount}", formatPrice(bundle.saveAtLeast))}</span>
+          <span className="text-[11px] font-semibold text-[#9A2B1A]">{t("bundles.saveAtLeast").replace("{amount}", displayPrice(bundle.saveAtLeast))}</span>
         )}
         {bundle.freeDeliveryMin !== undefined && <FreeDeliveryTag min={bundle.freeDeliveryMin} className="w-fit px-1.5 text-[10px] md:text-[10px]" />}
         <span className="mt-0.5 text-[11px] font-semibold text-coffee/70 underline underline-offset-2">{t("assistant.chooseBundle")}</span>
@@ -54,7 +54,7 @@ export function AssistantAvatar({ size = "md" }: { size?: "sm" | "md" | "lg" }) 
   const sizes = { sm: "h-8 w-8 text-xs", md: "h-11 w-11 text-sm", lg: "h-14 w-14 text-base" };
   return (
     <div
-      className={`${sizes[size]} flex shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-turquoise to-turquoise-light font-display font-bold text-warm-white shadow-md`}
+      className={`${sizes[size]} flex shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-turquoise to-turquoise-light font-display font-bold text-ivory shadow-md`}
       aria-hidden
     >
       M
@@ -113,12 +113,12 @@ export function AssistantProductCard({
         )}
         {product.isPopular && (
           <span className="absolute bottom-0.5 start-0.5 rounded bg-gold/90 px-1 py-0.5">
-            <Star className="h-2.5 w-2.5 text-warm-white" strokeWidth={2} fill="currentColor" />
+            <Star className="h-2.5 w-2.5 text-ivory" strokeWidth={2} fill="currentColor" />
           </span>
         )}
         {product.isNew && (
           <span className="absolute top-0.5 end-0.5 rounded bg-turquoise px-1 py-0.5">
-            <Sparkles className="h-2.5 w-2.5 text-warm-white" strokeWidth={2} />
+            <Sparkles className="h-2.5 w-2.5 text-ivory" strokeWidth={2} />
           </span>
         )}
       </button>
@@ -220,7 +220,7 @@ export function AssistantProductDetail({
         onClick={() => onAdd(qty)}
       >
         <ShoppingBag className="h-4 w-4" strokeWidth={1.75} />
-        {t("catalog.addToCart")} · {formatPrice(priced.price * qty)}
+        {t("catalog.addToCart")} · {displayPrice(priced.price * qty)}
       </Button>
     </motion.div>
   );
@@ -248,7 +248,7 @@ function CartLine({ item }: { item: import("@/types").CartItem }) {
           {localized.name}
         </p>
         <p className="text-xs text-turquoise">
-          {formatPrice(calculateLineTotal(item.unitPrice, item.quantity))}
+          {displayPrice(calculateLineTotal(item.unitPrice, item.quantity))}
         </p>
         {item.selections.length > 0 && (
           <p className="truncate text-[10px] text-coffee/45">
@@ -311,7 +311,7 @@ export function AssistantCartPanel({ onCheckout }: { onCheckout: () => void }) {
         <span className="text-sm font-medium text-coffee">
           {t("cart.total")} ({itemCount})
         </span>
-        <span className="font-display font-bold text-turquoise">{formatPrice(subtotal)}</span>
+        <span className="font-display font-bold text-turquoise">{displayPrice(subtotal)}</span>
       </div>
       <Button variant="turquoise" className="w-full" onClick={onCheckout}>
         {t("cart.checkout")}

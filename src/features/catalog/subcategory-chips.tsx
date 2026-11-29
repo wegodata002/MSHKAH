@@ -52,7 +52,7 @@ function SubChip({
         "md:h-8 md:px-3 md:text-sm",
         selected
           ? "bg-turquoise/15 text-dark-brown ring-1 ring-turquoise"
-          : "border border-beige-dark/25 bg-white text-coffee/75 hover:border-turquoise/35"
+          : "border border-beige-dark/25 bg-warm-white text-coffee/75 hover:border-turquoise/35"
       )}
     >
       <span dir={localized.dir} className="min-w-0 truncate">{localized.name}</span>

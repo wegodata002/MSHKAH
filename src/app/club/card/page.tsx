@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/components/providers/locale-provider";
 import { ClubCard } from "@/features/club/club-ui";
 import type { LoyaltyMeResponse } from "@/lib/loyalty/types";
+import { BackLink } from "@/components/layout/back-link";
 
 /**
  * Where the member QR (/club/card?c=…) leads when scanned with a phone.
@@ -51,6 +52,7 @@ export default function ClubCardLinkPage() {
         </div>
       ) : (
         <div className="mx-auto flex max-w-md flex-col gap-5 px-4 py-10 md:px-6" data-club-card-landing>
+          <BackLink href="/" />
           <ClubCard className="text-center">
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-turquoise/10 text-turquoise">
               <CreditCard className="h-6 w-6" strokeWidth={1.75} />

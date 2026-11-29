@@ -39,7 +39,7 @@ export function CoffeeStamps({
           className={cn(
             "flex items-center justify-center rounded-full border-2 transition-shadow duration-500",
             box,
-            i < view.filled ? "border-turquoise bg-turquoise text-warm-white" : "border-dashed border-beige-dark/50 text-coffee/25",
+            i < view.filled ? "border-turquoise bg-turquoise text-ivory" : "border-dashed border-beige-dark/50 text-coffee/25",
             glowing(i) && "animate-pulse shadow-[0_0_0_5px_rgba(233,196,106,0.55)]"
           )}
           data-coffee-cup={i < view.filled ? "full" : "empty"}

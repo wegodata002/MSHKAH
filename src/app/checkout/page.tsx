@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { Header } from "@/components/layout/header";
 import { CheckoutProgress } from "@/components/checkout/checkout-progress";
+import { BackLink } from "@/components/layout/back-link";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,7 +41,7 @@ import { ClubCouponOffer } from "@/features/club/club-coupon-offer";
 import { PointsAtCheckout, pointsRefusalKey, usePointsAtCheckout } from "@/features/club/points-at-checkout";
 import { EditLineButton, useCartLineEditor } from "@/features/cart/cart-line-editor";
 import { requestNewOrderEmailNotification, requestNewOrderPrintJob, requestCriticalCheckoutFailureNotification } from "@/lib/email/client-notify";
-import { formatPrice, cn } from "@/lib/utils";
+import { displayPrice, cn } from "@/lib/utils";
 import { calculateLineTotal } from "@/lib/product-builder/engine";
 import { formatLocalTime } from "@/lib/fulfillment/availability";
 import { checkoutFingerprint } from "@/features/checkout/checkout-fingerprint";
@@ -123,7 +124,7 @@ export default function CheckoutPage() {
     items, subtotal, discount, total,
     clearCart, couponCode, applyCoupon, removeCoupon, removeItem,
     couponName, couponBelowMinimum, couponMinOrder, lastCouponMinOrder,
-    bundleLines, updateBundleQuantity, removeBundle, freeDeliveryFrom, hasEndedBundle,
+    bundleLines, updateBundleQuantity, removeBundle, freeDeliveryFrom, hasEndedBundle, openCart,
   } = useCart();
   const [couponInput, setCouponInput] = useState("");
   const [couponError, setCouponError] = useState<string | null>(null);
@@ -134,7 +135,7 @@ export default function CheckoutPage() {
   const handleCoupon = async () => {
     if (!couponInput.trim()) return;
     const check = await applyCoupon(couponInput);
-    setCouponError(check === "ok" ? null : t(couponMessageKey(check)).replace("{min}", formatPrice(lastCouponMinOrder())));
+    setCouponError(check === "ok" ? null : t(couponMessageKey(check)).replace("{min}", displayPrice(lastCouponMinOrder())));
   };
 
   // Clearing the whole field cancels an applied coupon (same as ✕); partial edits don't.
@@ -371,13 +372,13 @@ export default function CheckoutPage() {
       const reason = result.reason;
       const known = ["login_required", "used", "expired", "members_only", "already_used", "min_order", "too_large", "bundles_only"] as const;
       const key = couponMessageKey((known as readonly string[]).includes(reason ?? "") ? (reason as (typeof known)[number]) : "invalid");
-      return t(key).replace("{min}", formatPrice(result.minOrder ?? 0));
+      return t(key).replace("{min}", displayPrice(result.minOrder ?? 0));
     }
     if (result.code === "POINTS_UNAVAILABLE") {
       return t(pointsRefusalKey(result.reason)).replace("{max}", String(result.maxPoints ?? 0));
     }
     if (result.code === "BELOW_MINIMUM" && result.minOrder) {
-      return t("checkout.minimumError").replace("{min}", formatPrice(result.minOrder));
+      return t("checkout.minimumError").replace("{min}", displayPrice(result.minOrder));
     }
     return t("checkout.orderSaveError");
   };
@@ -561,6 +562,8 @@ export default function CheckoutPage() {
             </motion.div>
           ) : (
             <motion.div key="form" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+              {/* Mid-order: back to the menu with the cart open, not an empty menu. */}
+              <BackLink href="/catalog" mode="href" label={t("checkout.backToMenu")} onNavigate={openCart} className="mb-2" />
               <h1 className="font-display text-3xl font-bold text-dark-brown">{t("checkout.title")}</h1>
 
               <form onSubmit={handleSubmit} className="mt-8 grid gap-8 lg:grid-cols-5">
@@ -751,14 +754,14 @@ export default function CheckoutPage() {
                     {couponError && <p className="mt-2 text-xs text-red-600">{couponError}</p>}
                     {couponBelowMinimum && (
                       <p className="mt-2 text-xs text-amber-700" data-coupon-below-minimum>
-                        {t("cart.couponMinOrder").replace("{min}", formatPrice(couponMinOrder))}
+                        {t("cart.couponMinOrder").replace("{min}", displayPrice(couponMinOrder))}
                       </p>
                     )}
                     <ClubCouponOffer className="mt-2" />
                     <PointsAtCheckout state={points} className="mt-3" />
                     <SaleNotices />
                     <div className="mt-4 space-y-1.5 border-t border-beige-dark/20 pt-4 text-sm">
-                      <div className="flex justify-between"><span>{t("cart.subtotal")}</span><span>{formatPrice(subtotal)}</span></div>
+                      <div className="flex justify-between"><span>{t("cart.subtotal")}</span><span>{displayPrice(subtotal)}</span></div>
                       <SaleSavingsRow />
                       {discount > 0 && (
                         <div className="flex justify-between text-emerald-600">
@@ -778,13 +781,13 @@ export default function CheckoutPage() {
                               <X className="h-3.5 w-3.5" strokeWidth={2} />
                             </button>
                           </span>
-                          <span>-{formatPrice(discount)}</span>
+                          <span>{displayPrice(-discount)}</span>
                         </div>
                       )}
                       {points.requested > 0 && (
                         <div className="flex justify-between text-turquoise" data-summary="points">
                           <span>{t("checkout.points.line").replace("{points}", String(points.requested))}</span>
-                          <span dir="ltr">-{formatPrice(points.discount)}</span>
+                          <span dir="ltr">{displayPrice(-points.discount)}</span>
                         </div>
                       )}
                       {orderType === "delivery" && deliveryZone ? (
@@ -795,10 +798,10 @@ export default function CheckoutPage() {
                           {deliveryOffer.free && zoneFee > 0 ? (
                             <span className="inline-flex items-baseline gap-1.5" data-summary="free-delivery">
                               <span className="font-semibold text-emerald-700">🚚 {t("offers.freeDeliveryShort")}</span>
-                              <s className="text-xs text-coffee/45">{formatPrice(zoneFee)}</s>
+                              <s className="text-xs text-coffee/45">{displayPrice(zoneFee)}</s>
                             </span>
                           ) : (
-                            <span>{formatPrice(deliveryFee)}</span>
+                            <span>{displayPrice(deliveryFee)}</span>
                           )}
                         </div>
                       ) : (
@@ -812,7 +815,7 @@ export default function CheckoutPage() {
                       )}
                       <div className="flex justify-between pt-2 text-lg font-bold">
                         <span>{t("cart.total")}</span>
-                        <span className="text-turquoise" data-summary="total">{formatPrice(payTotal)}</span>
+                        <span className="text-turquoise" data-summary="total">{displayPrice(payTotal)}</span>
                       </div>
                     </div>
                     {error && <p className="mt-3 text-sm text-red-600">{error}</p>}

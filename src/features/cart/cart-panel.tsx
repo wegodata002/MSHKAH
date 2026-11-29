@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Minus, Plus, Trash2, ShoppingBag, Tag, ArrowRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatPrice } from "@/lib/utils";
+import { displayPrice } from "@/lib/utils";
 import { Logo } from "@/components/brand/logo";
 import { useLocale, useT } from "@/components/providers/locale-provider";
 import { couponDisplayName } from "@/lib/coupons/store-coupons";
@@ -128,10 +128,13 @@ function CartLineItem({
 interface CartPanelProps {
   compact?: boolean;
   onCheckout?: () => void;
+  /** Shows an ✕ at the end of the header (the phone sheet has no other close control) and the
+   *  empty cart's "To the menu" closes the cart. */
+  onClose?: () => void;
   className?: string;
 }
 
-export function CartPanel({ compact, onCheckout, className }: CartPanelProps) {
+export function CartPanel({ compact, onCheckout, onClose, className }: CartPanelProps) {
   const t = useT();
   const {
     items,
@@ -164,7 +167,7 @@ export function CartPanel({ compact, onCheckout, className }: CartPanelProps) {
   const handleCoupon = async () => {
     if (!couponInput.trim()) return;
     const check = await applyCoupon(couponInput);
-    setCouponError(check === "ok" ? null : t(couponMessageKey(check)).replace("{min}", formatPrice(lastCouponMinOrder())));
+    setCouponError(check === "ok" ? null : t(couponMessageKey(check)).replace("{min}", displayPrice(lastCouponMinOrder())));
   };
 
   // Clearing the whole field cancels an applied coupon (same as ✕); partial edits don't.
@@ -188,6 +191,17 @@ export function CartPanel({ compact, onCheckout, className }: CartPanelProps) {
         {itemCount > 0 && (
           <span className="text-caption">({itemCount})</span>
         )}
+        {onClose ? (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t("common.close")}
+            className="ms-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-coffee/60 transition-colors hover:bg-beige/60 hover:text-dark-brown"
+            data-cart-close
+          >
+            <X className="h-5 w-5" strokeWidth={2} />
+          </button>
+        ) : null}
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto py-2">
@@ -201,6 +215,11 @@ export function CartPanel({ compact, onCheckout, className }: CartPanelProps) {
               <Logo size="md" href={null} className="h-12 w-auto opacity-80" />
               <p className="text-body mt-3">{t("cart.empty")}</p>
               <p className="text-caption mt-1">{t("cart.emptyHint")}</p>
+              <Button asChild variant="turquoise" className="mt-5 rounded-full px-6" data-cart-to-menu>
+                <Link href="/catalog" onClick={onClose}>
+                  {t("cart.toMenu")}
+                </Link>
+              </Button>
             </motion.div>
           ) : (
             <div>
@@ -265,7 +284,7 @@ export function CartPanel({ compact, onCheckout, className }: CartPanelProps) {
           )}
           {couponBelowMinimum && (
             <p className="mb-2 text-xs text-amber-700" data-coupon-below-minimum>
-              {t("cart.couponMinOrder").replace("{min}", formatPrice(couponMinOrder))}
+              {t("cart.couponMinOrder").replace("{min}", displayPrice(couponMinOrder))}
             </p>
           )}
 
@@ -273,13 +292,13 @@ export function CartPanel({ compact, onCheckout, className }: CartPanelProps) {
           <div className="space-y-1.5 text-sm">
             <div className="flex justify-between text-coffee/70">
               <span>{t("cart.subtotal")}</span>
-              <span>{formatPrice(subtotal)}</span>
+              <span>{displayPrice(subtotal)}</span>
             </div>
             <SaleSavingsRow />
             {/* A sale, a bundle, or a product / category with free delivery: from its minimum (delivery orders). */}
             {freeDeliveryFrom !== null && (
               <div className="flex justify-between text-emerald-700" data-cart-free-delivery={subtotal >= freeDeliveryFrom ? "on" : "from"}>
-                <span>🚚 {subtotal >= freeDeliveryFrom || freeDeliveryFrom === 0 ? t("offers.freeDelivery") : t("offers.freeDeliveryFrom").replace("{min}", formatPrice(freeDeliveryFrom))}</span>
+                <span>🚚 {subtotal >= freeDeliveryFrom || freeDeliveryFrom === 0 ? t("offers.freeDelivery") : t("offers.freeDeliveryFrom").replace("{min}", displayPrice(freeDeliveryFrom))}</span>
                 {subtotal >= freeDeliveryFrom && <span className="font-semibold">{t("offers.freeDeliveryShort")}</span>}
               </div>
             )}
@@ -300,13 +319,13 @@ export function CartPanel({ compact, onCheckout, className }: CartPanelProps) {
                     <X className="h-3.5 w-3.5" strokeWidth={2} />
                   </button>
                 </span>
-                <span>-{formatPrice(discount)}</span>
+                <span>{displayPrice(-discount)}</span>
               </div>
             )}
             <FulfillmentNote />
             <div className="flex justify-between border-t border-beige-dark/15 pt-2">
               <span className="font-semibold text-dark-brown">{t("cart.total")}</span>
-              <span className="text-price text-xl">{formatPrice(total)}</span>
+              <span className="text-price text-xl">{displayPrice(total)}</span>
             </div>
           </div>
 

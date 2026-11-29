@@ -32,7 +32,7 @@ export function AssistantFab() {
       tabIndex={footerInView ? -1 : undefined}
       className={cn(
         "fixed z-[60] flex h-14 w-14 items-center justify-center rounded-full",
-        "bg-gradient-to-br from-turquoise to-turquoise-light text-warm-white",
+        "bg-gradient-to-br from-turquoise to-turquoise-light text-ivory",
         "shadow-premium border border-white/25",
         // Bottom row, end corner; the checkout button takes the start corner of the same row.
         "bottom-[calc(var(--mobile-bottom-nav-height)+env(safe-area-inset-bottom,0px)+0.75rem)] end-4 lg:bottom-6 lg:end-6",

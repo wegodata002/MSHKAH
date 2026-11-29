@@ -11,7 +11,7 @@ import { getProductImage } from "@/lib/menu/placeholders";
 import { PictureFill } from "@/components/catalog/picture-fill";
 import { bundleDescription, bundleName, bundleSeparateRange, productFitsSlot, type Bundle } from "@/lib/bundles/bundle";
 import { priceNow, saleUntilText } from "@/lib/sales/sale-price";
-import { cn, formatPrice } from "@/lib/utils";
+import { cn, displayPrice } from "@/lib/utils";
 import type { CartBundleLine, Product } from "@/types";
 
 /**
@@ -67,25 +67,25 @@ export function BundleCard({ bundle, products, onChoose }: { bundle: Bundle; pro
         <span className="absolute start-2 top-2 rounded-full bg-[#9A2B1A] px-2.5 py-1 text-[11px] font-bold text-white">{t("bundles.tag")}</span>
         {bundle.freeDelivery && (
           <span className="absolute end-2 top-2 rounded-full bg-warm-white/95 px-2.5 py-1 text-[11px] font-bold text-turquoise shadow" data-bundle-free-delivery>
-            🚚 {bundle.freeDeliveryMin ? t("offers.freeDeliveryFrom").replace("{min}", formatPrice(bundle.freeDeliveryMin)) : t("offers.freeDelivery")}
+            🚚 {bundle.freeDeliveryMin ? t("offers.freeDeliveryFrom").replace("{min}", displayPrice(bundle.freeDeliveryMin)) : t("offers.freeDelivery")}
           </span>
         )}
       </div>
       <div className="flex flex-1 flex-col gap-1 p-3">
-        <p className="font-semibold text-dark-brown dark:text-warm-white">{name}</p>
+        <p className="font-semibold text-dark-brown">{name}</p>
         {bundleDescription(bundle, locale) && <p className="line-clamp-2 text-xs text-coffee/60">{bundleDescription(bundle, locale)}</p>}
         <div className="mt-auto pt-2">
           <p className="flex flex-wrap items-baseline gap-x-2">
-            <span className="font-display text-xl font-bold text-[#9A2B1A] dark:text-[#FF8A73]" data-bundle-card-price>{formatPrice(bundle.price)}</span>
-            {save > 0 && <s className="text-sm text-coffee/45" data-bundle-card-regular>{formatPrice(range.min)}</s>}
+            <span className="font-display text-xl font-bold text-[#9A2B1A] dark:text-[#FF8A73]" data-bundle-card-price>{displayPrice(bundle.price)}</span>
+            {save > 0 && <s className="text-sm text-coffee/45" data-bundle-card-regular>{displayPrice(range.min)}</s>}
           </p>
           {save > 0 && (
             <p className="text-xs font-semibold text-emerald-700" data-bundle-card-save>
-              {t(range.max > range.min ? "bundles.saveAtLeast" : "bundles.save").replace("{amount}", formatPrice(save))}
+              {t(range.max > range.min ? "bundles.saveAtLeast" : "bundles.save").replace("{amount}", displayPrice(save))}
             </p>
           )}
           <p className="mt-0.5 text-[11px] text-coffee/50">{t("sale.until").replace("{date}", saleUntilText(bundle.endsAt))}</p>
-          <span className="mt-2 inline-flex h-10 w-full items-center justify-center rounded-xl bg-turquoise text-sm font-semibold text-warm-white group-hover:bg-turquoise/90">
+          <span className="mt-2 inline-flex h-10 w-full items-center justify-center rounded-xl bg-turquoise text-sm font-semibold text-ivory group-hover:bg-turquoise/90">
             {t("bundles.choose")}
           </span>
         </div>
@@ -115,7 +115,7 @@ export function BundlesSection({
   if (bundles.length === 0) return null;
   return (
     <section className={cn("mb-8", className)} data-bundles-section>
-      <h2 className="mb-3 flex items-center gap-2 font-display text-lg font-bold text-dark-brown md:text-xl dark:text-warm-white">
+      <h2 className="mb-3 flex items-center gap-2 font-display text-lg font-bold text-dark-brown md:text-xl">
         <Package className="h-5 w-5 text-[#9A2B1A]" strokeWidth={1.75} />
         {t("bundles.title")}
       </h2>

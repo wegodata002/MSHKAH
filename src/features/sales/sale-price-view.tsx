@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { useT } from "@/components/providers/locale-provider";
-import { cn, formatPrice } from "@/lib/utils";
+import { cn, displayPrice, displayAmountOff } from "@/lib/utils";
 import { priceNow, saleUntilText, type PriceNow, type ProductSale } from "@/lib/sales/sale-price";
 import { useProductFreeDelivery } from "@/features/delivery/use-product-free-delivery";
 import type { Product } from "@/types";
@@ -56,7 +56,7 @@ export function useProductPrice(product: { price: unknown; sales?: unknown }): P
 export function useSaleBadgeText(): (sale: ProductSale) => string {
   const t = useT();
   return (sale) =>
-    sale.kind === "percent" ? `‎−${sale.value}%` : sale.kind === "amount" ? `‎−${formatPrice(sale.value)}` : t("sale.badge");
+    sale.kind === "percent" ? `‎−${sale.value}%` : sale.kind === "amount" ? displayAmountOff(sale.value) : t("sale.badge");
 }
 
 /** The red tag on a product picture while a sale is on (nothing otherwise). */
@@ -79,7 +79,7 @@ export function FreeDeliveryTag({ min, className }: { min?: number; className?: 
   const t = useT();
   return (
     <span className={cn("inline-flex items-center rounded-full bg-warm-white px-2 py-0.5 text-[11px] font-bold text-turquoise shadow-soft ring-1 ring-turquoise/30 md:text-xs", className)} data-free-delivery-tag>
-      🚚 {min ? t("offers.freeDeliveryFrom").replace("{min}", formatPrice(min)) : t("offers.freeDelivery")}
+      🚚 {min ? t("offers.freeDeliveryFrom").replace("{min}", displayPrice(min)) : t("offers.freeDelivery")}
     </span>
   );
 }
@@ -138,7 +138,7 @@ export function SalePrice({
   if (!priced.sale || !(shown < regular)) {
     return (
       <span dir="ltr" className={cn("text-price tabular-nums", className)} data-price>
-        {formatPrice(shown)}
+        {displayPrice(shown)}
       </span>
     );
   }
@@ -146,10 +146,10 @@ export function SalePrice({
     <span className="inline-flex min-w-0 flex-col" data-sale-price>
       <span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-1.5">
         <span dir="ltr" className={cn("font-bold tabular-nums text-[#B4331F] dark:text-[#FF8A73]", NEW[size])} data-price-now>
-          {formatPrice(shown)}
+          {displayPrice(shown)}
         </span>
-        <s dir="ltr" className={cn("tabular-nums text-coffee/60", OLD[size])} aria-label={t("sale.regularPrice").replace("{price}", formatPrice(regular))} data-price-regular>
-          {formatPrice(regular)}
+        <s dir="ltr" className={cn("tabular-nums text-coffee/60", OLD[size])} aria-label={t("sale.regularPrice").replace("{price}", displayPrice(regular))} data-price-regular>
+          {displayPrice(regular)}
         </s>
       </span>
       {until && (

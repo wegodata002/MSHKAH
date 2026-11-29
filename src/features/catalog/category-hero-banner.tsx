@@ -33,7 +33,7 @@ export function CategoryHeroBanner({ category }: CategoryHeroBannerProps) {
           sizes="(max-width: 768px) 100vw, 720px"
           loading="lazy"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-dark-brown/35 via-transparent to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-espresso/35 via-transparent to-transparent" />
       </div>
     </motion.div>
   );

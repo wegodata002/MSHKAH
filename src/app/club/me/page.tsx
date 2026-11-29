@@ -16,6 +16,11 @@ import type { LoyaltyMeResponse } from "@/lib/loyalty/types";
 import { spendToNextPoint } from "@/lib/loyalty/points-math";
 import { coffeeCardView } from "@/lib/loyalty/coffee";
 import { forgetClubOrders } from "@/lib/orders/my-order-views";
+import { BackLink } from "@/components/layout/back-link";
+import { ShowMoreList } from "@/components/ui/show-more";
+
+/** Points history: the first 10, then "Show more". */
+const CLUB_HISTORY_STEP = 10;
 
 const DATE_LOCALES = { he: "he-IL", ar: "ar", en: "en-GB" } as const;
 /** How often the open page checks for new cups / points (only while it is visible). */
@@ -186,6 +191,7 @@ function ClubMemberContent() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-4 md:px-6 lg:py-8">
+      <BackLink href="/" className="mb-2" />
       {welcome ? (
         <p className="mb-3 flex items-center gap-2 rounded-2xl bg-turquoise/10 p-3 text-sm font-semibold text-turquoise" role="status">
           <PartyPopper className="h-4 w-4 shrink-0" strokeWidth={1.75} />
@@ -259,7 +265,7 @@ function ClubMemberContent() {
 
           <Link
             href="/catalog"
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-turquoise text-base font-bold text-warm-white shadow-sm transition-colors hover:bg-turquoise/90"
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-turquoise text-base font-bold text-ivory shadow-sm transition-colors hover:bg-turquoise/90"
             data-club-order
           >
             {t("club4.me.order")}
@@ -268,7 +274,7 @@ function ClubMemberContent() {
         </div>
 
         <ClubCard compact className="bg-[linear-gradient(160deg,#fffaf2,#f6ecdf)]">
-          <h2 className="flex items-center gap-1.5 font-display text-base font-bold text-dark-brown">
+          <h2 className="flex items-center gap-1.5 font-display text-base font-bold text-espresso">
             <QrCode className="h-4 w-4 text-turquoise" strokeWidth={1.75} />
             {t("club2.me.cardTitle")}
           </h2>
@@ -280,8 +286,8 @@ function ClubMemberContent() {
               <div className="h-24 w-24 shrink-0 animate-pulse rounded-md bg-beige/50" />
             )}
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-dark-brown">{t("club2.me.cardHint")}</p>
-              <p className="mt-0.5 font-mono text-xs tracking-wider text-coffee/70" dir="ltr">
+              <p className="text-sm font-semibold text-espresso">{t("club2.me.cardHint")}</p>
+              <p className="mt-0.5 font-mono text-xs tracking-wider text-espresso-light" dir="ltr">
                 {member.memberNumber}
               </p>
             </div>
@@ -297,8 +303,16 @@ function ClubMemberContent() {
           {me!.history.length === 0 ? (
             <p className="mt-2 text-sm text-coffee/60">{t("club.me.historyEmpty")}</p>
           ) : (
-            <ul className="mt-1 divide-y divide-beige-dark/15" data-club-history>
-              {me!.history.map((entry) => (
+            <ShowMoreList
+              items={me!.history}
+              step={CLUB_HISTORY_STEP}
+              buttonClassName="mt-2"
+              container={(rows) => (
+                <ul className="mt-1 divide-y divide-beige-dark/15" data-club-history>
+                  {rows}
+                </ul>
+              )}
+              render={(entry) => (
                 <li key={entry.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                   <div className="min-w-0">
                     <p className="font-medium text-dark-brown">
@@ -315,15 +329,15 @@ function ClubMemberContent() {
                     <span
                       className={cn(
                         "shrink-0 font-bold tabular-nums",
-                        entry.points > 0 ? "text-emerald-700" : entry.points < 0 ? "text-red-700" : "text-coffee/60"
+                        entry.points > 0 ? "text-emerald-700 dark:text-emerald-400" : entry.points < 0 ? "text-red-700 dark:text-red-400" : "text-coffee/60"
                       )}
                     >
                       {entry.points > 0 ? `+${entry.points}` : entry.points}
                     </span>
                   )}
                 </li>
-              ))}
-            </ul>
+              )}
+            />
           )}
         </ClubCard>
       </div>

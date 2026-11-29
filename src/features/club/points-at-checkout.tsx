@@ -5,7 +5,7 @@ import { Minus, Plus, Sparkles } from "lucide-react";
 import { useT } from "@/components/providers/locale-provider";
 import { hasClubHint } from "@/lib/loyalty/club-hint";
 import { maxRedeemablePoints, pointsValue, type PointsRefusal, type RedemptionSettings } from "@/lib/loyalty/redemption";
-import { cn, formatPrice } from "@/lib/utils";
+import { cn, displayPrice, displayAmountOff } from "@/lib/utils";
 
 /**
  * Checkout: paying with club points (logged-in active member, only while the manager has switched
@@ -93,10 +93,10 @@ export function PointsAtCheckout({ state, className }: { state: PointsAtCheckout
   const t = useT();
   const { info } = state;
   if (!state.available || !info || !info.ready) return null;
-  const value = formatPrice(pointsValue(info.balancePoints, info.settings));
+  const value = displayPrice(pointsValue(info.balancePoints, info.settings));
   return (
     <section className={cn("rounded-2xl border border-turquoise/25 bg-turquoise/5 p-3 text-sm", className)} data-points-checkout>
-      <p className="flex items-center gap-1.5 font-semibold text-dark-brown dark:text-warm-white">
+      <p className="flex items-center gap-1.5 font-semibold text-dark-brown">
         <Sparkles className="h-4 w-4 text-turquoise" strokeWidth={1.75} />
         {t("checkout.points.title")}
       </p>
@@ -150,7 +150,7 @@ export function PointsAtCheckout({ state, className }: { state: PointsAtCheckout
                 </button>
               </div>
               <span className="font-semibold text-turquoise" dir="ltr" data-points-discount>
-                −{formatPrice(state.discount)}
+                {displayAmountOff(state.discount)}
               </span>
               <p className="w-full text-xs text-coffee/55">
                 {t("checkout.points.range").replace("{min}", String(state.min)).replace("{max}", String(state.max))}

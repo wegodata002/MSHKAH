@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { formatPrice, cn } from "@/lib/utils";
+import { displayPrice, cn } from "@/lib/utils";
 import { useT, useLocale } from "@/components/providers/locale-provider";
 import { useLocalizedProduct } from "@/hooks/useLocalizedContent";
 import {
@@ -116,7 +116,7 @@ function ModifierGroupRenderer({
           {visibleOptions.map((o) => (
             <option key={o.id} value={o.id}>
               {localizedGroupName(o, locale)}
-              {o.effectivePriceDelta > 0 ? ` (+${formatPrice(o.effectivePriceDelta)})` : ""}
+              {o.effectivePriceDelta > 0 ? ` (+${displayPrice(o.effectivePriceDelta)})` : ""}
             </option>
           ))}
         </select>
@@ -161,7 +161,7 @@ function ModifierGroupRenderer({
                   <span className="font-medium">{localizedGroupName(option, locale)}</span>
                   {option.effectivePriceDelta > 0 && (
                     <span className="ms-1 text-xs text-turquoise">
-                      +{formatPrice(option.effectivePriceDelta)}
+                      +{displayPrice(option.effectivePriceDelta)}
                     </span>
                   )}
                 </button>
@@ -291,16 +291,16 @@ export function ProductBuilder({
       <div className="flex items-end justify-between gap-3">
         <div>
           <p className="font-display text-2xl font-bold text-turquoise">
-            {formatPrice(unitPrice)}
+            {displayPrice(unitPrice)}
           </p>
           {unitPrice !== pricing.price && (
             <p className="text-xs text-coffee/45">
-              {t("builder.basePrice")}: {formatPrice(pricing.price)}
+              {t("builder.basePrice")}: {displayPrice(pricing.price)}
             </p>
           )}
           {pricing.sale && (
             <p className="text-xs text-[#9A2B1A] dark:text-[#FF8A73]" data-builder-sale>
-              {t("sale.regularPrice").replace("{price}", formatPrice(pricing.regular))} · {t("sale.addonsFull")}
+              {t("sale.regularPrice").replace("{price}", displayPrice(pricing.regular))} · {t("sale.addonsFull")}
             </p>
           )}
         </div>
@@ -383,7 +383,7 @@ export function ProductBuilderPreview({
         onValidChange={setValid}
       />
       <p className="mt-3 text-center text-sm font-bold text-turquoise">
-        Preview: {formatPrice(unitPrice)} {valid ? "✓" : "…"}
+        Preview: {displayPrice(unitPrice)} {valid ? "✓" : "…"}
       </p>
     </div>
   );

@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useLocale, useT } from "@/components/providers/locale-provider";
-import { formatPrice, cn } from "@/lib/utils";
+import { displayPrice, cn } from "@/lib/utils";
 import {
   applyBusinessRules,
   buildSelectedModifiers,
@@ -295,7 +295,7 @@ function GroupStep({
                   </span>
                   {option.effectivePriceDelta > 0 && (
                     <span className="text-xs font-semibold text-turquoise">
-                      +{formatPrice(option.effectivePriceDelta)}
+                      +{displayPrice(option.effectivePriceDelta)}
                     </span>
                   )}
                 </span>
@@ -423,13 +423,13 @@ export function AddonsWizard({
         layout="custom"
         dir={dir}
         className={cn(
-          "z-[1010] flex flex-col gap-0 bg-[#FFFFFF] p-0 text-dark-brown shadow-elevated outline-none",
+          "z-[1010] flex flex-col gap-0 bg-warm-white p-0 text-dark-brown shadow-elevated outline-none",
           // Mobile bottom sheet
           "inset-x-0 bottom-0 top-auto h-[88dvh] max-h-[88dvh] w-full max-w-none rounded-b-none rounded-t-3xl border-0 border-t border-beige-dark/20",
           // Desktop: centered via inset + margin auto (no translate — production-safe)
           "sm:inset-0 sm:m-auto sm:h-[min(760px,86dvh)] sm:max-h-[min(760px,86dvh)] sm:w-full sm:max-w-xl sm:rounded-3xl sm:border sm:border-beige-dark/20"
         )}
-        style={{ backgroundColor: "#FFFFFF", opacity: 1 }}
+        style={{ backgroundColor: "var(--color-warm-white)", opacity: 1 }}
       >
         <div className="mx-auto mt-2 h-1.5 w-12 shrink-0 rounded-full bg-beige-dark/40 sm:hidden" />
         <DialogHeader className="shrink-0 border-b border-beige-dark/15 px-5 pb-4 pt-4 text-start sm:px-6">
@@ -530,7 +530,7 @@ export function AddonsWizard({
                     {unitPrice !== basePrice && (
                       <div className="flex justify-between text-coffee/65">
                         <span>{t("builder.addonsPrice")}</span>
-                        <span>+{formatPrice(unitPrice - basePrice)}</span>
+                        <span>+{displayPrice(unitPrice - basePrice)}</span>
                       </div>
                     )}
                     {quantity > 1 && (
@@ -542,7 +542,7 @@ export function AddonsWizard({
                     <div className="flex justify-between border-t border-beige-dark/15 pt-2 text-base font-bold">
                       <span>{t("cart.total")}</span>
                       <span className="text-turquoise">
-                        {formatPrice(total)}
+                        {displayPrice(total)}
                       </span>
                     </div>
                   </div>
@@ -600,7 +600,7 @@ export function AddonsWizard({
                   ? t("builder.saveChanges")
                   : t("catalog.addToCart")}
                 <span aria-hidden="true">·</span>
-                {formatPrice(total)}
+                {displayPrice(total)}
               </Button>
             )}
           </div>

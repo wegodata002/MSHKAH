@@ -18,6 +18,10 @@ import { cn } from "@/lib/utils";
 import { BRAND } from "@/lib/brand";
 import { resolveAssistantIcon } from "@/lib/icons/assistant-icons";
 import { whatsappUrl } from "@/lib/assistant/fulfillment-answers";
+import { ShowMoreList } from "@/components/ui/show-more";
+
+/** Product lists in an answer: the first 6, then "Show more". */
+const ASSISTANT_LIST_STEP = 6;
 
 export function AssistantDrawer() {
   const t = useT();
@@ -115,7 +119,7 @@ export function AssistantDrawer() {
       {isOpen && (
         <>
           <motion.div
-            className="fixed inset-0 z-[110] bg-dark-brown/30 backdrop-blur-sm"
+            className="fixed inset-0 z-[110] bg-espresso/30 backdrop-blur-sm"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -150,16 +154,16 @@ export function AssistantDrawer() {
             )}
 
             <div className="flex items-center justify-between gap-3 border-b border-beige-dark/20 px-4 py-3">
-              <div className="flex items-center gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
                 <AssistantAvatar size="md" />
-                <div>
-                  <h2 id="assistant-drawer-title" className="font-display text-base font-bold text-dark-brown">
+                <div className="min-w-0">
+                  <h2 id="assistant-drawer-title" className="truncate whitespace-nowrap font-display text-base font-bold text-dark-brown">
                     {t("assistant.title")}
                   </h2>
-                  <p className="text-xs text-coffee/50">{t("assistant.subtitle")}</p>
+                  <p className="truncate text-xs text-coffee/50">{t("assistant.subtitle")}</p>
                 </div>
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex shrink-0 items-center gap-1">
                 <button
                   type="button"
                   onClick={showCartInChat}
@@ -170,7 +174,7 @@ export function AssistantDrawer() {
                 >
                   <ShoppingBag className="h-4 w-4" strokeWidth={1.75} />
                   {itemCount > 0 && (
-                    <span className="absolute -top-0.5 -end-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-turquoise px-1 text-[10px] font-bold text-warm-white">
+                    <span className="absolute -top-0.5 -end-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-turquoise px-1 text-[10px] font-bold text-ivory">
                       {itemCount > 99 ? "99+" : itemCount}
                     </span>
                   )}
@@ -253,7 +257,7 @@ export function AssistantDrawer() {
                       className={cn(
                         "rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap",
                         msg.role === "user"
-                          ? "rounded-se-md bg-turquoise text-warm-white"
+                          ? "rounded-se-md bg-turquoise text-ivory"
                           : "rounded-ss-md bg-beige/50 text-dark-brown"
                       )}
                     >
@@ -261,14 +265,18 @@ export function AssistantDrawer() {
                     </div>
                     {msg.products && msg.products.length > 0 && (
                       <div className="grid gap-2">
-                        {msg.products.map((p) => (
-                          <AssistantProductCard
-                            key={p.id}
-                            product={p}
-                            onSelect={() => void viewProduct(p)}
-                            onAdd={() => addProductToCart(p.id)}
-                          />
-                        ))}
+                        <ShowMoreList
+                          items={msg.products}
+                          step={ASSISTANT_LIST_STEP}
+                          render={(p) => (
+                            <AssistantProductCard
+                              key={p.id}
+                              product={p}
+                              onSelect={() => void viewProduct(p)}
+                              onAdd={() => addProductToCart(p.id)}
+                            />
+                          )}
+                        />
                       </div>
                     )}
                     {/* "Offers": exactly the Offers page (bundles → on sale → marked categories → recommended). */}
@@ -285,9 +293,13 @@ export function AssistantDrawer() {
                         {msg.offers.sections.map((section, i) => (
                           <div key={`${section.kind}-${i}`} className="space-y-2" data-assistant-offers-part={section.kind}>
                             <p className="text-xs font-bold text-dark-brown">{section.title}</p>
-                            {section.products.map((p) => (
-                              <AssistantProductCard key={p.id} product={p} onSelect={() => void viewProduct(p)} onAdd={() => addProductToCart(p.id)} />
-                            ))}
+                            <ShowMoreList
+                              items={section.products}
+                              step={ASSISTANT_LIST_STEP}
+                              render={(p) => (
+                                <AssistantProductCard key={p.id} product={p} onSelect={() => void viewProduct(p)} onAdd={() => addProductToCart(p.id)} />
+                              )}
+                            />
                           </div>
                         ))}
                       </div>
@@ -299,7 +311,7 @@ export function AssistantDrawer() {
                           close();
                           router.push("/catalog");
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-turquoise px-3 py-2 text-xs font-semibold text-warm-white"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-turquoise px-3 py-2 text-xs font-semibold text-ivory"
                         data-assistant-menu-link
                       >
                         {t("assistant.toMenu")}
@@ -416,7 +428,7 @@ export function AssistantDrawer() {
                   type="submit"
                   disabled={!input.trim() || isLoading}
                   aria-label={t("assistant.send")}
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-turquoise text-warm-white disabled:opacity-40"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-turquoise text-ivory disabled:opacity-40"
                 >
                   <Send className="h-4 w-4" strokeWidth={1.75} />
                 </button>

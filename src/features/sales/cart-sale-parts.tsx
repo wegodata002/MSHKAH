@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { useLocale, useT } from "@/components/providers/locale-provider";
 import { useCart } from "@/features/cart/cart-context";
 import { getLocalizedName } from "@/lib/i18n/localized-content";
-import { formatPrice } from "@/lib/utils";
+import { displayPrice } from "@/lib/utils";
 
 /** Cart and checkout summary: "Saved on sales ₪11.60" (nothing when no product is on sale). */
 export function SaleSavingsRow() {
@@ -14,7 +14,7 @@ export function SaleSavingsRow() {
   return (
     <div className="flex justify-between text-[#9A2B1A] dark:text-[#FF8A73]" data-sale-savings>
       <span>{t("cart.saleSavings")}</span>
-      <span dir="ltr" className="tabular-nums">{formatPrice(saleSavings)}</span>
+      <span dir="ltr" className="tabular-nums">{displayPrice(saleSavings)}</span>
     </div>
   );
 }
@@ -26,7 +26,7 @@ export function SaleNotices() {
   const { saleNotices, dismissSaleNotices } = useCart();
   if (saleNotices.length === 0) return null;
   return (
-    <div className="flex items-start justify-between gap-2 rounded-xl border border-[#E9B9A9] bg-[#FDF3EF] px-3 py-2 text-sm text-[#7A2416] dark:border-white/15 dark:bg-white/5 dark:text-warm-white" role="status" data-sale-notices>
+    <div className="flex items-start justify-between gap-2 rounded-xl border border-[#E9B9A9] bg-[#FDF3EF] px-3 py-2 text-sm text-[#7A2416] dark:border-white/15 dark:bg-white/5 dark:text-ivory" role="status" data-sale-notices>
       <ul className="space-y-0.5">
         {saleNotices.map((n) => (
           <li key={n.lineId} data-sale-notice={n.change}>

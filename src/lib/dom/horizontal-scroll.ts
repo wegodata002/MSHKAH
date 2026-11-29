@@ -57,8 +57,13 @@ export function scrollHorizontalBy(
 ): boolean {
   if (deltaTowardEnd === 0) return false;
 
+  // In RTL the inline-end is on the LEFT: current browsers (standard scrollLeft model: 0 at the
+  // start, negative toward the end) move toward the end with a negative left.
+  const rtl = getComputedStyle(container).direction === "rtl";
+  const physical = rtl ? -deltaTowardEnd : deltaTowardEnd;
+
   const before = container.scrollLeft;
-  container.scrollBy({ left: deltaTowardEnd, behavior });
+  container.scrollBy({ left: physical, behavior });
 
   if (behavior === "smooth") {
     // Assume it will move if overflow exists in that direction
@@ -68,8 +73,8 @@ export function scrollHorizontalBy(
 
   if (container.scrollLeft !== before) return true;
 
-  // Firefox RTL often needs the opposite sign
-  container.scrollBy({ left: -deltaTowardEnd, behavior });
+  // Older engines with a different RTL scrollLeft model need the opposite sign
+  container.scrollBy({ left: -physical, behavior });
   return container.scrollLeft !== before;
 }
 

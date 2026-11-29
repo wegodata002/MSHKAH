@@ -9,7 +9,7 @@ import { CheckoutProgress } from "@/components/checkout/checkout-progress";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/components/providers/locale-provider";
 import { useCart } from "@/features/cart/cart-context";
-import { formatPrice } from "@/lib/utils";
+import { displayPrice } from "@/lib/utils";
 import { rememberMyOrder } from "@/lib/orders/my-orders";
 
 function PaymentSuccessContent() {
@@ -58,7 +58,7 @@ function PaymentSuccessContent() {
             )}
             {amount != null && (
               <p>
-                {t("checkout.paidAmount")}: <span className="font-semibold text-dark-brown">{formatPrice(amount)}</span>
+                {t("checkout.paidAmount")}: <span className="font-semibold text-dark-brown">{displayPrice(amount)}</span>
               </p>
             )}
             <p>

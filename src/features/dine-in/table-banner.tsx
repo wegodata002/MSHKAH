@@ -36,7 +36,7 @@ export function TableBanner() {
     <div
       className={cn(
         "mb-3 flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm",
-        open ? "bg-turquoise text-warm-white" : "bg-amber-50 text-amber-900"
+        open ? "bg-turquoise text-ivory" : "bg-amber-50 text-amber-900"
       )}
       data-table-banner={open ? "open" : "closed"}
     >

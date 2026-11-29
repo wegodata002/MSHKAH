@@ -79,7 +79,7 @@ export function BottomNav() {
                 {item.badge ? (
                   <span
                     aria-hidden
-                    className="absolute -top-1.5 -end-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-turquoise px-1 text-[9px] font-bold leading-none text-warm-white"
+                    className="absolute -top-1.5 -end-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-turquoise px-1 text-[9px] font-bold leading-none text-ivory"
                   >
                     {item.badge}
                   </span>

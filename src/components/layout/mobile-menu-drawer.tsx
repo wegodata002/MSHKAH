@@ -71,7 +71,7 @@ export function MobileMenuDrawer({ open, onClose }: { open: boolean; onClose: ()
       {open && (
         <div className="fixed inset-0 z-[130] lg:hidden" data-mobile-menu>
           <motion.div
-            className="absolute inset-0 bg-dark-brown/45"
+            className="absolute inset-0 bg-espresso/45"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -119,7 +119,7 @@ export function MobileMenuDrawer({ open, onClose }: { open: boolean; onClose: ()
                     >
                       <Icon className="h-5 w-5 shrink-0 text-turquoise" strokeWidth={1.75} />
                       <span className="flex-1">{t(l.labelKey)}</span>
-                      {l.count ? <span className="rounded-full bg-turquoise px-2 text-xs font-bold text-warm-white">{l.count}</span> : null}
+                      {l.count ? <span className="rounded-full bg-turquoise px-2 text-xs font-bold text-ivory">{l.count}</span> : null}
                     </Link>
                   </li>
                 );

@@ -89,7 +89,7 @@ export function FilterSortButton({
       >
         <SlidersHorizontal className="h-4 w-4" strokeWidth={1.75} />
         {count > 0 && (
-          <span className="absolute -top-1 -end-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-turquoise px-1 text-[10px] font-bold text-warm-white">
+          <span className="absolute -top-1 -end-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-turquoise px-1 text-[10px] font-bold text-ivory">
             {count}
           </span>
         )}
@@ -108,7 +108,7 @@ export function FilterSortButton({
       <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.75} />
       {label}
       {count > 0 && (
-        <span className="ms-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-turquoise px-1 text-[10px] text-warm-white">
+        <span className="ms-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-turquoise px-1 text-[10px] text-ivory">
           {count}
         </span>
       )}
@@ -220,7 +220,7 @@ function Chip({
       aria-pressed={role === "radio" ? undefined : active}
       className={cn(
         "rounded-full px-3 py-1.5 text-xs font-medium transition-all duration-200",
-        active ? "bg-turquoise text-warm-white" : "bg-beige/60 text-coffee hover:bg-beige"
+        active ? "bg-turquoise text-ivory" : "bg-beige/60 text-coffee hover:bg-beige"
       )}
     >
       {label}

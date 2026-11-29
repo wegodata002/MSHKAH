@@ -97,7 +97,7 @@ export function BannerHero({
   );
 
   return (
-    <div className={cn("relative isolate overflow-hidden rounded-3xl bg-dark-brown text-warm-white shadow-soft", className)} data-banner>
+    <div className={cn("relative isolate overflow-hidden rounded-3xl bg-espresso text-ivory shadow-soft", className)} data-banner>
       {/* Behind everything: the same picture, blurred, filling the margins (and the text area). */}
       <Image
         src={image}
@@ -111,17 +111,17 @@ export function BannerHero({
         data-banner-backdrop
       />
       {/* One even tint over the whole blurred backdrop, so the text reads on it (no band edges). */}
-      <div aria-hidden className="absolute inset-0 -z-10 bg-dark-brown/40" />
+      <div aria-hidden className="absolute inset-0 -z-10 bg-espresso/40" />
       {mobile ? (
         <>
           {/* Phone: about a quarter of the screen (150–220px) for the picture. */}
           <div className="relative h-[clamp(150px,25svh,220px)] w-full">{picture}</div>
           {hasText || button ? (
-            <div className="flex items-center gap-3 bg-dark-brown/30 px-4 py-2.5" data-banner-text>
+            <div className="flex items-center gap-3 bg-espresso/30 px-4 py-2.5" data-banner-text>
               {hasText ? (
                 <div className="min-w-0 flex-1">
                   <h2 className="line-clamp-1 font-display text-base font-bold leading-snug">{content.title}</h2>
-                  {content.subtitle ? <p className="line-clamp-1 text-xs text-warm-white/85">{content.subtitle}</p> : null}
+                  {content.subtitle ? <p className="line-clamp-1 text-xs text-ivory/85">{content.subtitle}</p> : null}
                 </div>
               ) : (
                 <div className="flex-1" />
@@ -141,7 +141,7 @@ export function BannerHero({
                 <>
                   <h2 className="line-clamp-3 font-display text-xl font-bold leading-tight lg:text-3xl">{content.title}</h2>
                   {content.subtitle ? (
-                    <p className="line-clamp-3 text-sm leading-relaxed text-warm-white/90 lg:text-base">{content.subtitle}</p>
+                    <p className="line-clamp-3 text-sm leading-relaxed text-ivory/90 lg:text-base">{content.subtitle}</p>
                   ) : null}
                 </>
               ) : null}

@@ -18,6 +18,7 @@ import { CATALOG_GRID_CLASS } from "@/features/catalog/catalog-grid";
 import { isPublicMenuProduct, sortProducts } from "@/lib/menu/category-tree";
 import type { Product } from "@/types";
 import { ClubAccountLine, ClubInvite } from "@/features/club/club-account-note";
+import { BackLink } from "@/components/layout/back-link";
 
 /**
  * The products this customer marked with the heart: on the club account for a signed-in member
@@ -64,8 +65,9 @@ export function FavoritesScreen() {
   return (
     <CatalogModifierPreviewProvider>
       <div className="mx-auto max-w-[1400px] px-4 py-6 md:px-8 lg:px-10">
+        <BackLink href="/catalog" className="mb-2" />
         <div className="mb-5 flex items-baseline justify-between gap-3">
-          <h1 className="font-display text-2xl font-bold text-dark-brown md:text-3xl dark:text-warm-white">
+          <h1 className="font-display text-2xl font-bold text-dark-brown md:text-3xl">
             {t("favorites.title")}
           </h1>
           {!loading && favoriteProducts.length > 0 && (
