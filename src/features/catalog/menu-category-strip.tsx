@@ -103,7 +103,7 @@ function CategoryPill({
           : "h-9 flex-none shrink-0 px-3 text-sm",
         selected
           ? "bg-turquoise text-white shadow-soft"
-          : "border border-beige-dark/25 bg-white text-coffee/80 hover:border-turquoise/40 hover:bg-cream"
+          : "border border-beige-dark/25 bg-warm-white text-coffee/80 hover:border-turquoise/40 hover:bg-cream"
       )}
     >
       <Icon

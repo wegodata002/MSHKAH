@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useLocale } from "@/components/providers/locale-provider";
+import { useLocale, useT } from "@/components/providers/locale-provider";
 import {
   applyHorizontalDrag,
   getHorizontalOverflowState,
@@ -49,6 +49,7 @@ export function HorizontalScroller({
   "aria-label": ariaLabel,
 }: HorizontalScrollerProps) {
   const { dir } = useLocale();
+  const t = useT();
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [overflow, setOverflow] = useState<HorizontalOverflowState>({
     canScrollStart: false,
@@ -207,15 +208,18 @@ export function HorizontalScroller({
   const EndIcon = isRtl ? ChevronLeft : ChevronRight;
 
   return (
-    <div className={cn("relative min-w-0", className)}>
+    <div dir={dir} className={cn("relative min-w-0", className)}>
       {showFades && overflow.canScrollStart ? (
         <div
           aria-hidden
           className={cn(
             "pointer-events-none absolute inset-y-0 z-[1] w-8 to-transparent",
             fadeFromClassName,
-            isRtl ? "end-0 bg-gradient-to-l" : "start-0 bg-gradient-to-r"
+            // start-0 / end-0 are logical: right in RTL, left in LTR. The fade starts at that edge.
+            "start-0",
+            isRtl ? "bg-gradient-to-l" : "bg-gradient-to-r"
           )}
+          data-hscroll-fade="start"
         />
       ) : null}
       {showFades && overflow.canScrollEnd ? (
@@ -224,22 +228,25 @@ export function HorizontalScroller({
           className={cn(
             "pointer-events-none absolute inset-y-0 z-[1] w-8 to-transparent",
             fadeFromClassName,
-            isRtl ? "start-0 bg-gradient-to-r" : "end-0 bg-gradient-to-l"
+            "end-0",
+            isRtl ? "bg-gradient-to-r" : "bg-gradient-to-l"
           )}
+          data-hscroll-fade="end"
         />
       ) : null}
 
       {showArrows && overflow.canScrollStart ? (
         <button
           type="button"
-          aria-label="Scroll categories start"
+          aria-label={t("common.scrollStart")}
           onClick={() => scrollByArrow(false)}
           className={cn(
             "absolute top-1/2 z-[2] hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full",
             "bg-warm-white/95 text-coffee shadow-soft ring-1 ring-beige-dark/20",
             "transition hover:text-turquoise md:flex",
-            isRtl ? "end-0" : "start-0"
+            "start-0"
           )}
+          data-hscroll-arrow="start"
         >
           <StartIcon className="h-4 w-4" strokeWidth={2} />
         </button>
@@ -248,14 +255,15 @@ export function HorizontalScroller({
       {showArrows && overflow.canScrollEnd ? (
         <button
           type="button"
-          aria-label="Scroll categories end"
+          aria-label={t("common.scrollEnd")}
           onClick={() => scrollByArrow(true)}
           className={cn(
             "absolute top-1/2 z-[2] hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full",
             "bg-warm-white/95 text-coffee shadow-soft ring-1 ring-beige-dark/20",
             "transition hover:text-turquoise md:flex",
-            isRtl ? "start-0" : "end-0"
+            "end-0"
           )}
+          data-hscroll-arrow="end"
         >
           <EndIcon className="h-4 w-4" strokeWidth={2} />
         </button>

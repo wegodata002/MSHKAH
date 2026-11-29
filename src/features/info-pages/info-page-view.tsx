@@ -11,7 +11,9 @@ import { useFulfillmentAvailability } from "@/features/checkout/use-fulfillment-
 import { publishedText, textBlocks, type InfoPageId, type TextBlock } from "@/lib/info-pages/content";
 import { openingHoursText } from "@/lib/settings/opening-hours";
 import { zoneName } from "@/lib/fulfillment/settings";
-import { formatPrice } from "@/lib/utils";
+import { displayPrice } from "@/lib/utils";
+import { BackLink } from "@/components/layout/back-link";
+import { OpeningHoursText } from "@/components/layout/opening-hours-text";
 
 const card = "rounded-2xl bg-warm-white p-5 shadow-soft dark:bg-white/5 md:p-6";
 
@@ -20,17 +22,17 @@ function Blocks({ blocks }: { blocks: TextBlock[] }) {
     <>
       {blocks.map((block, index) =>
         block.kind === "heading" ? (
-          <h2 key={index} className="mt-6 font-display text-xl font-bold text-dark-brown first:mt-0 dark:text-warm-white">
+          <h2 key={index} className="mt-6 font-display text-xl font-bold text-dark-brown first:mt-0">
             {block.text}
           </h2>
         ) : block.kind === "list" ? (
-          <ul key={index} className="mt-3 list-disc space-y-1.5 ps-5 leading-relaxed text-coffee/85 dark:text-warm-white/85">
+          <ul key={index} className="mt-3 list-disc space-y-1.5 ps-5 leading-relaxed text-coffee/85">
             {block.items.map((item, i) => (
               <li key={i}>{item}</li>
             ))}
           </ul>
         ) : (
-          <p key={index} className="mt-3 whitespace-pre-line leading-relaxed text-coffee/85 first:mt-0 dark:text-warm-white/85">
+          <p key={index} className="mt-3 whitespace-pre-line leading-relaxed text-coffee/85 first:mt-0">
             {block.text}
           </p>
         )
@@ -52,7 +54,7 @@ function LiveFacts() {
         <h2 className="flex items-center gap-2 text-sm font-semibold">
           <Clock className="h-4 w-4 text-turquoise" strokeWidth={1.75} /> {t("footer.hours")}
         </h2>
-        <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-coffee/80 dark:text-warm-white/80">{hours || "—"}</p>
+        <p className="mt-3 text-sm leading-relaxed text-coffee/80">{hours ? <OpeningHoursText text={hours} /> : "—"}</p>
       </div>
       <div className={card}>
         <h2 className="flex items-center gap-2 text-sm font-semibold">
@@ -61,13 +63,13 @@ function LiveFacts() {
         {availability.loading ? (
           <Loader2 className="mt-3 h-4 w-4 animate-spin text-turquoise" />
         ) : availability.zones.length ? (
-          <ul className="mt-3 space-y-1.5 text-sm text-coffee/80 dark:text-warm-white/80">
+          <ul className="mt-3 space-y-1.5 text-sm text-coffee/80">
             {availability.zones.map((zone) => (
               <li key={zone.id} className="flex flex-wrap justify-between gap-x-3">
                 <span className="font-semibold">{zoneName(zone, locale)}</span>
                 <span>
-                  {t("info.deliveryFee").replace("{fee}", formatPrice(zone.fee))}
-                  {zone.minOrder > 0 ? ` · ${t("info.minOrder").replace("{min}", formatPrice(zone.minOrder))}` : ""}
+                  {t("info.deliveryFee").replace("{fee}", displayPrice(zone.fee))}
+                  {zone.minOrder > 0 ? ` · ${t("info.minOrder").replace("{min}", displayPrice(zone.minOrder))}` : ""}
                 </span>
               </li>
             ))}
@@ -93,7 +95,8 @@ export function InfoPageView({ id }: { id: InfoPageId }) {
 
   return (
     <div className="mx-auto max-w-3xl px-4 pt-6 pb-36 md:px-6 md:pt-10 lg:pb-28" data-info-page={id}>
-      <h1 className="font-display text-3xl font-bold text-dark-brown dark:text-warm-white">{t(`info.${id}.title`)}</h1>
+      <BackLink href="/" className="mb-2" />
+      <h1 className="font-display text-3xl font-bold text-dark-brown">{t(`info.${id}.title`)}</h1>
 
       {id === "accessibility" && (
         <Button type="button" variant="turquoise" className="mt-4 rounded-full" onClick={() => setPanelOpen(true)} data-open-a11y>
@@ -121,7 +124,7 @@ export function InfoPageView({ id }: { id: InfoPageId }) {
               .filter((item) => item.q.trim() && item.a.trim())
               .map((item, index) => (
                 <details key={index} className={`${card} group`} data-faq-item>
-                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-semibold text-dark-brown dark:text-warm-white">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-semibold text-dark-brown">
                     {item.q}
                     <span aria-hidden className="text-turquoise transition-transform group-open:rotate-45">+</span>
                   </summary>

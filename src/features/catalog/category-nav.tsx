@@ -80,7 +80,7 @@ export function CategoryNav({ categories, activeId, onSelect, trailing }: Catego
                 className={cn(
                   "shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors",
                   active
-                    ? "border-turquoise bg-turquoise text-warm-white"
+                    ? "border-turquoise bg-turquoise text-ivory"
                     : "border-beige-dark/30 bg-warm-white text-coffee hover:border-turquoise/40"
                 )}
               >

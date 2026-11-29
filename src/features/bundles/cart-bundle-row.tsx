@@ -4,7 +4,7 @@ import { Minus, Package, Plus, Trash2 } from "lucide-react";
 import { useLocale, useT } from "@/components/providers/locale-provider";
 import { getLocalizedName } from "@/lib/i18n/localized-content";
 import { bundleName } from "@/lib/bundles/bundle";
-import { formatPrice, cn } from "@/lib/utils";
+import { displayPrice, cn } from "@/lib/utils";
 import type { CartBundleLine } from "@/types";
 
 /**
@@ -36,7 +36,7 @@ export function CartBundleRow({
           <Package className="h-4 w-4" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-semibold text-dark-brown dark:text-warm-white">{name}</p>
+          <p className="font-semibold text-dark-brown">{name}</p>
           <ul className="mt-0.5 space-y-0.5 text-xs text-coffee/60">
             {line.picks.map((pick, i) => (
               <li key={`${pick.slotId}-${i}`}>
@@ -44,7 +44,7 @@ export function CartBundleRow({
                 {pick.selections.length > 0 && (
                   <span className="text-coffee/45">
                     {" "}
-                    ({pick.selections.map((s) => `${s.optionName}${s.priceDelta > 0 ? ` +${formatPrice(s.priceDelta * s.quantity)}` : ""}`).join(", ")})
+                    ({pick.selections.map((s) => `${s.optionName}${s.priceDelta > 0 ? ` +${displayPrice(s.priceDelta * s.quantity)}` : ""}`).join(", ")})
                   </span>
                 )}
                 {pick.notes ? <span className="text-coffee/45"> · {pick.notes}</span> : null}
@@ -55,9 +55,9 @@ export function CartBundleRow({
             <p className="mt-1 text-xs font-medium text-amber-800" role="status">{t("bundles.ended")}</p>
           ) : (
             <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-sm">
-              <span className="font-bold text-[#9A2B1A] dark:text-[#FF8A73]" data-bundle-line-price>{formatPrice(unit * line.quantity)}</span>
-              {regular > unit && <s className="text-xs text-coffee/45" data-bundle-line-regular>{formatPrice(regular * line.quantity)}</s>}
-              {regular > unit && <span className="text-xs text-emerald-700">{t("bundles.saved").replace("{amount}", formatPrice((regular - unit) * line.quantity))}</span>}
+              <span className="font-bold text-[#9A2B1A] dark:text-[#FF8A73]" data-bundle-line-price>{displayPrice(unit * line.quantity)}</span>
+              {regular > unit && <s className="text-xs text-coffee/45" data-bundle-line-regular>{displayPrice(regular * line.quantity)}</s>}
+              {regular > unit && <span className="text-xs text-emerald-700">{t("bundles.saved").replace("{amount}", displayPrice((regular - unit) * line.quantity))}</span>}
             </p>
           )}
         </div>

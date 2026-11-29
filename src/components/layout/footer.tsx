@@ -12,6 +12,7 @@ import { whatsappUrl } from "@/lib/assistant/fulfillment-answers";
 import { useAccessibility } from "@/components/providers/accessibility-provider";
 import { useInfoPages } from "@/hooks/useInfoPages";
 import { INFO_PAGE_IDS, INFO_PAGE_PATHS, type InfoPageId } from "@/lib/info-pages/content";
+import { OpeningHoursText } from "@/components/layout/opening-hours-text";
 
 const FOOTER_LABELS: Record<InfoPageId, string> = {
   faq: "footer.faq",
@@ -50,7 +51,7 @@ export function SiteFooter() {
           <div>
             <h3 className="text-caption mb-2 uppercase tracking-wider">{t("footer.hours")}</h3>
             {hours ? (
-              <p className="text-body whitespace-pre-line">{hours}</p>
+              <p className="text-body"><OpeningHoursText text={hours} /></p>
             ) : (
               <p className="text-body text-coffee/40">—</p>
             )}

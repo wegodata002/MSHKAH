@@ -5,7 +5,7 @@ import { Check, CheckCircle2, ChevronDown, Clock, MapPin, Phone, Store, Truck, U
 import { useLocale, useT } from "@/components/providers/locale-provider";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { cn, formatPrice } from "@/lib/utils";
+import { cn, displayPrice } from "@/lib/utils";
 import { formatLocalTime } from "@/lib/fulfillment/availability";
 import { tableAreaName, tableDisplayName, tablesByArea, zoneName, type DeliveryZone, type DineInTable, type TableArea } from "@/lib/fulfillment/settings";
 import { describeNext, type FulfillmentNow } from "./use-fulfillment-availability";
@@ -360,7 +360,7 @@ export function DeliveryZonePicker({
 
       {missing > 0 ? (
         <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900" role="status">
-          {t("checkout.belowMinimum").replace("{missing}", formatPrice(missing))}
+          {t("checkout.belowMinimum").replace("{missing}", displayPrice(missing))}
         </p>
       ) : null}
 
@@ -427,12 +427,12 @@ function ZoneOption({
       <span className="flex w-full items-center gap-2">
         <span className="font-semibold">{zoneName(zone, locale)}</span>
         <span className="ms-auto text-sm font-semibold text-coffee">
-          {t("checkout.zoneFee").replace("{fee}", formatPrice(zone.fee))}
+          {t("checkout.zoneFee").replace("{fee}", displayPrice(zone.fee))}
         </span>
         {selected ? <CheckCircle2 className="h-5 w-5 shrink-0 text-turquoise" strokeWidth={1.75} /> : null}
       </span>
       {zone.minOrder > 0 ? (
-        <span className="text-xs text-coffee/60">{t("checkout.zoneMinimum").replace("{min}", formatPrice(zone.minOrder))}</span>
+        <span className="text-xs text-coffee/60">{t("checkout.zoneMinimum").replace("{min}", displayPrice(zone.minOrder))}</span>
       ) : null}
     </button>
   );
@@ -479,7 +479,7 @@ export function DineInTableCard({
 
       {open && (
         // Above the bottom bar (z-100) and the floating buttons (z-60), below app dialogs (z-1000).
-        <div className="fixed inset-0 z-[120] flex items-end justify-center bg-dark-brown/40 sm:items-center" role="dialog" aria-modal="true" data-table-sheet>
+        <div className="fixed inset-0 z-[120] flex items-end justify-center bg-espresso/40 sm:items-center" role="dialog" aria-modal="true" data-table-sheet>
           <div className="w-full max-w-md rounded-t-3xl bg-warm-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-start shadow-premium sm:rounded-3xl">
             <p className="font-display text-lg font-bold text-dark-brown">{t("checkout.dineInWhichTable")}</p>
             {groups.length > 1 && (
@@ -523,7 +523,7 @@ export function DineInTableCard({
                 onChange(picked);
                 setOpen(false);
               }}
-              className="mt-5 flex h-12 w-full items-center justify-center rounded-xl bg-turquoise font-bold text-warm-white"
+              className="mt-5 flex h-12 w-full items-center justify-center rounded-xl bg-turquoise font-bold text-ivory"
               data-save-table
             >
               {t("checkout.dineInSave")}

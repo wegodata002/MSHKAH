@@ -27,13 +27,13 @@ export function ClubInvite({ className }: { className?: string }) {
       className={cn("flex flex-col gap-3 rounded-2xl border border-turquoise/25 bg-turquoise/5 p-4 text-start sm:flex-row sm:items-center sm:justify-between", className)}
       data-club-invite
     >
-      <p className="flex items-start gap-2 text-sm text-dark-brown dark:text-warm-white">
+      <p className="flex items-start gap-2 text-sm text-dark-brown">
         <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-turquoise" strokeWidth={1.75} aria-hidden />
         <span>{t("clubInvite.text")}</span>
       </p>
       <Link
         href="/club"
-        className="inline-flex h-10 shrink-0 items-center justify-center self-start rounded-full bg-turquoise px-5 text-sm font-semibold text-warm-white transition-colors hover:bg-turquoise/90 sm:self-auto"
+        className="inline-flex h-10 shrink-0 items-center justify-center self-start rounded-full bg-turquoise px-5 text-sm font-semibold text-ivory transition-colors hover:bg-turquoise/90 sm:self-auto"
         data-club-invite-join
       >
         {t("clubInvite.join")}

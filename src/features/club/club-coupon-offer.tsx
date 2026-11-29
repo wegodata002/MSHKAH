@@ -8,7 +8,7 @@ import { useCart } from "@/features/cart/cart-context";
 import { hasClubHint } from "@/lib/loyalty/club-hint";
 import { couponMessageKey } from "@/lib/orders/coupons";
 import type { LoyaltyCouponView } from "@/lib/loyalty/coupons";
-import { cn, formatPrice } from "@/lib/utils";
+import { cn, displayPrice } from "@/lib/utils";
 
 /**
  * In the cart / checkout: a logged-in club member who has a code they can use now sees
@@ -54,13 +54,13 @@ export function ClubCouponOffer({ className }: { className?: string }) {
       <div className="flex items-center gap-2 rounded-xl border border-dashed border-turquoise/50 bg-turquoise/5 px-3 py-2 text-xs">
         <Gift className="h-4 w-4 shrink-0 text-turquoise" strokeWidth={1.75} />
         <span className="min-w-0 flex-1 font-semibold text-dark-brown">
-          {t("cart.clubOffer").replace("{gift}", giftLabel(offer.terms ?? { type: "percent", value: offer.percent }, formatPrice))}
+          {t("cart.clubOffer").replace("{gift}", giftLabel(offer.terms ?? { type: "percent", value: offer.percent }, displayPrice))}
         </span>
         <button
           type="button"
           onClick={() => void use()}
           disabled={busy}
-          className="min-h-9 shrink-0 rounded-lg bg-turquoise px-3 font-semibold text-warm-white disabled:opacity-60"
+          className="min-h-9 shrink-0 rounded-lg bg-turquoise px-3 font-semibold text-ivory disabled:opacity-60"
           data-club-offer-use
         >
           {t("cart.clubOfferUse")}

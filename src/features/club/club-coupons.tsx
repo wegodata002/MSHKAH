@@ -10,7 +10,7 @@ import type { MemberCouponView } from "@/lib/coupons/admin/store";
 import type { LoyaltyCouponView } from "@/lib/loyalty/coupons";
 import { couponMessageKey } from "@/lib/orders/coupons";
 import { giftLabel, type GiftTerms } from "@/lib/loyalty/gift";
-import { cn, formatPrice } from "@/lib/utils";
+import { cn, displayPrice } from "@/lib/utils";
 
 const DATE_LOCALES = { he: "he-IL", ar: "ar-u-nu-latn", en: "en-GB" } as const;
 
@@ -103,7 +103,7 @@ function CouponTicket({ ticket }: { ticket: Ticket }) {
     const check = await applyCoupon(ticket.code);
     setBusy(false);
     if (check === "ok") openCart();
-    else setError(t(couponMessageKey(check)).replace("{min}", formatPrice(lastCouponMinOrder())));
+    else setError(t(couponMessageKey(check)).replace("{min}", displayPrice(lastCouponMinOrder())));
   }
 
   return (
@@ -116,11 +116,11 @@ function CouponTicket({ ticket }: { ticket: Ticket }) {
         <p className="text-sm text-coffee/70">
           {ticket.kind === "members" && <Sparkles className="me-1 inline h-3.5 w-3.5 text-turquoise" />}
           <span className="text-base font-extrabold text-dark-brown" data-coupon-gift>
-            {t("club2.coupon.giftOff").replace("{gift}", giftLabel(ticket.terms, formatPrice))}
+            {t("club2.coupon.giftOff").replace("{gift}", giftLabel(ticket.terms, displayPrice))}
           </span>
           {ticket.name ? ` · ${ticket.name}` : null}
           {ticket.firstPurchaseOnly ? ` · ${t("club2.coupon.firstPurchase")}` : null}
-          {ticket.terms.minOrder > 0 ? ` · ${t("club2.coupon.minOrder").replace("{min}", formatPrice(ticket.terms.minOrder))}` : null}
+          {ticket.terms.minOrder > 0 ? ` · ${t("club2.coupon.minOrder").replace("{min}", displayPrice(ticket.terms.minOrder))}` : null}
         </p>
         {!active ? (
           <span className="rounded-full bg-coffee/10 px-2 py-0.5 text-[11px] font-bold text-coffee/70" data-coupon-badge>
@@ -131,7 +131,7 @@ function CouponTicket({ ticket }: { ticket: Ticket }) {
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
         <span
           dir="ltr"
-          className={cn("rounded-lg bg-white px-2.5 py-1 font-mono text-base font-bold tracking-wider text-dark-brown shadow-sm", !active && "line-through decoration-coffee/40")}
+          className={cn("rounded-lg bg-white px-2.5 py-1 font-mono text-base font-bold tracking-wider text-espresso shadow-sm", !active && "line-through decoration-coffee/40")}
           data-coupon-code
         >
           {ticket.code}
@@ -146,7 +146,7 @@ function CouponTicket({ ticket }: { ticket: Ticket }) {
               type="button"
               onClick={() => void use()}
               disabled={busy}
-              className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-turquoise px-3 text-xs font-semibold text-warm-white hover:bg-turquoise/90 disabled:opacity-60"
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-turquoise px-3 text-xs font-semibold text-ivory hover:bg-turquoise/90 disabled:opacity-60"
               data-coupon-use
             >
               <ShoppingBag className="h-3.5 w-3.5" />

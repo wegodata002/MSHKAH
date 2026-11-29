@@ -12,6 +12,7 @@ import { useT, useLocale } from "@/components/providers/locale-provider";
 import { cn } from "@/lib/utils";
 import { ClubCard, ClubHero, ClubPerk, formatIlsShort } from "@/features/club/club-ui";
 import type { LoyaltyMeResponse } from "@/lib/loyalty/types";
+import { BackLink } from "@/components/layout/back-link";
 
 type Mode = "join" | "login";
 
@@ -109,7 +110,10 @@ export default function ClubJoinPage() {
   return (
     <>
       <PageHeader />
-      <div className="mx-auto grid max-w-5xl gap-5 px-4 py-6 md:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:items-start lg:py-10">
+      <div className="mx-auto max-w-5xl px-4 pt-4 md:px-6">
+        <BackLink href="/" />
+      </div>
+      <div className="mx-auto grid max-w-5xl gap-5 px-4 pt-2 pb-6 md:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:items-start lg:pt-4 lg:pb-10">
         <ClubHero badge={t("club.join.hero.badge")}>
           <h1 className="mt-4 font-display text-[28px] font-bold leading-tight md:text-4xl">{t("club2.join.title")}</h1>
           <p className="mt-2 text-sm opacity-85 md:text-base">{t("club2.join.subtitle")}</p>
@@ -218,7 +222,7 @@ export default function ClubJoinPage() {
                     setMode("login");
                     setAlreadyMember(false);
                   }}
-                  className="mt-2 min-h-10 rounded-xl bg-turquoise px-4 font-semibold text-warm-white"
+                  className="mt-2 min-h-10 rounded-xl bg-turquoise px-4 font-semibold text-ivory"
                   data-club-go-login
                 >
                   {t("club3.join.goLogin")}

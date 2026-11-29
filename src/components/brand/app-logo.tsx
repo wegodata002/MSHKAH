@@ -18,6 +18,9 @@ const SIZE_CLASS: Record<LogoSize, string> = {
   xl: "h-16 w-auto max-h-16",
 };
 
+/** The logo is dark brown with no light version yet: in dark mode it sits on a soft light plate so it stays visible. */
+const DARK_PLATE = "dark:rounded-xl dark:bg-ivory/90 dark:px-1.5 dark:py-0.5";
+
 /**
  * Single source of truth for the official Mishkat logo asset.
  * Uses `public/logo-transparent.png` (derived from `public/logo.png`).
@@ -46,7 +49,7 @@ export function AppLogo({
     return (
       <Link
         href={href}
-        className="inline-flex shrink-0 items-center transition-opacity hover:opacity-90"
+        className={cn("inline-flex shrink-0 items-center transition-opacity hover:opacity-90", DARK_PLATE)}
         aria-label={BRAND.name}
       >
         {image}
@@ -54,5 +57,5 @@ export function AppLogo({
     );
   }
 
-  return <span className="inline-flex shrink-0 items-center">{image}</span>;
+  return <span className={cn("inline-flex shrink-0 items-center", DARK_PLATE)}>{image}</span>;
 }

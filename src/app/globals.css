@@ -26,6 +26,12 @@
   --color-turquoise: #007A80;
   --color-turquoise-light: #0099a0;
   --color-gold: #D4A76A;
+  /* Fixed colours: NOT flipped in dark mode (see .dark below, which flips cream/warm-white/dark-brown/coffee).
+     ivory = light text on turquoise / dark surfaces; espresso = surfaces that stay dark in both themes
+     (hero banner, floating checkout button, dimmers over photos). */
+  --color-ivory: #FFFEFB;
+  --color-espresso: #3D2B24;
+  --color-espresso-light: #5a4038;
   --color-glass: rgba(255, 254, 251, 0.72);
   --color-glass-border: rgba(255, 254, 251, 0.4);
   --font-sans: var(--font-heebo), ui-sans-serif, system-ui, sans-serif;
@@ -176,7 +182,7 @@ html.dark .mobile-bottom-nav {
   }
 
   .heading-product {
-    @apply font-sans text-base font-semibold leading-snug text-dark-brown dark:text-warm-white;
+    @apply font-sans text-base font-semibold leading-snug text-dark-brown;
   }
 
   .text-price {

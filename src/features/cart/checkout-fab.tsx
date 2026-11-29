@@ -54,7 +54,7 @@ export function CheckoutFab() {
             title={label}
             className={cn(
               "relative flex h-14 w-14 flex-col items-center justify-center gap-0.5 rounded-full",
-              "border border-white/25 bg-dark-brown text-warm-white shadow-premium",
+              "border border-white/25 bg-espresso text-ivory shadow-premium",
               "transition-transform hover:scale-105 active:scale-95",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-turquoise focus-visible:ring-offset-2"
             )}
@@ -64,7 +64,7 @@ export function CheckoutFab() {
             <ArrowRight className="h-3.5 w-3.5 text-turquoise-light rtl:rotate-180" strokeWidth={2.25} aria-hidden />
             <span
               aria-hidden
-              className="absolute -top-1 -end-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-turquoise px-1 text-[11px] font-bold text-warm-white ring-2 ring-cream"
+              className="absolute -top-1 -end-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-turquoise px-1 text-[11px] font-bold text-ivory ring-2 ring-cream"
             >
               {itemCount}
             </span>

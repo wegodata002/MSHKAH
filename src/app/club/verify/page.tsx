@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLocale, useT } from "@/components/providers/locale-provider";
 import { ClubCard } from "@/features/club/club-ui";
+import { BackLink } from "@/components/layout/back-link";
 
 type VerifyError =
   | "mismatch"
@@ -79,6 +80,7 @@ function ClubVerifyContent() {
 
   return (
     <div className="mx-auto flex max-w-md flex-col gap-5 px-4 py-8 md:px-6">
+      <BackLink href="/club" />
       <ClubCard>
         <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-turquoise/10 text-turquoise">
           <MailCheck className="h-6 w-6" strokeWidth={1.75} />
@@ -122,7 +124,7 @@ function ClubVerifyContent() {
             <p className="font-semibold text-dark-brown">{t("club3.join.alreadyMember")}</p>
             <Link
               href={`/club?${new URLSearchParams({ tab: "login", email: email.trim() }).toString()}`}
-              className="mt-2 inline-flex min-h-10 items-center rounded-xl bg-turquoise px-4 font-semibold text-warm-white"
+              className="mt-2 inline-flex min-h-10 items-center rounded-xl bg-turquoise px-4 font-semibold text-ivory"
             >
               {t("club3.join.goLogin")}
             </Link>

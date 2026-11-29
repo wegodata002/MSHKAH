@@ -12,6 +12,8 @@ import { openingHoursText } from "@/lib/settings/opening-hours";
 import { whatsappUrl } from "@/lib/assistant/fulfillment-answers";
 import { scrollToAbout } from "@/lib/scroll-to-about";
 import { cn } from "@/lib/utils";
+import { BackLink } from "@/components/layout/back-link";
+import { OpeningHoursText } from "@/components/layout/opening-hours-text";
 
 /**
  * The person icon in the header: the customer's own page — the club, "My orders", favourites, and how
@@ -36,18 +38,19 @@ export function AccountScreen() {
 
   return (
     <div className="mx-auto max-w-lg space-y-4 px-4 py-6" data-account>
+      <BackLink href="/" />
       <h1 className="font-display text-2xl font-bold text-dark-brown md:text-3xl">{t("account.title")}</h1>
 
       {/* Club */}
       <Link
         href={clubMember ? "/club/me" : "/club"}
-        className="flex items-center gap-3 rounded-2xl bg-turquoise p-4 text-warm-white shadow-soft"
+        className="flex items-center gap-3 rounded-2xl bg-turquoise p-4 text-ivory shadow-soft"
         data-account-club={clubMember ? "card" : "join"}
       >
         {clubMember ? <CreditCard className="h-6 w-6 shrink-0" strokeWidth={1.75} /> : <Sparkles className="h-6 w-6 shrink-0" strokeWidth={1.75} />}
         <span className="min-w-0 flex-1">
           <span className="block font-bold">{t(clubMember ? "nav.myCard" : "nav.joinClub")}</span>
-          <span className="block text-xs text-warm-white/80">{t("account.club.hint")}</span>
+          <span className="block text-xs text-ivory/80">{t("account.club.hint")}</span>
         </span>
         <ChevronLeft className="h-4 w-4 shrink-0 ltr:rotate-180" />
       </Link>
@@ -57,12 +60,12 @@ export function AccountScreen() {
         <Link href="/orders" className={tile} data-account-link="orders">
           <ClipboardList className="h-5 w-5 shrink-0 text-turquoise" strokeWidth={1.75} />
           <span className="min-w-0 flex-1 text-sm font-semibold text-dark-brown">{t("nav.orders")}</span>
-          {activeOrders > 0 && <span className="rounded-full bg-turquoise px-1.5 text-[11px] font-bold text-warm-white">{activeOrders}</span>}
+          {activeOrders > 0 && <span className="rounded-full bg-turquoise px-1.5 text-[11px] font-bold text-ivory">{activeOrders}</span>}
         </Link>
         <Link href="/favorites" className={tile} data-account-link="favorites">
           <Heart className="h-5 w-5 shrink-0 text-turquoise" strokeWidth={1.75} />
           <span className="min-w-0 flex-1 text-sm font-semibold text-dark-brown">{t("nav.favorites")}</span>
-          {favorites > 0 && <span className="rounded-full bg-turquoise px-1.5 text-[11px] font-bold text-warm-white">{favorites}</span>}
+          {favorites > 0 && <span className="rounded-full bg-turquoise px-1.5 text-[11px] font-bold text-ivory">{favorites}</span>}
         </Link>
       </div>
 
@@ -86,7 +89,7 @@ export function AccountScreen() {
         {(whatsappHref || mapsUrl) && (
           <div className={cn("grid gap-2", whatsappHref && mapsUrl ? "grid-cols-2" : "grid-cols-1")}>
             {whatsappHref && (
-              <a href={whatsappHref} target="_blank" rel="noopener noreferrer" className="flex h-11 items-center justify-center gap-2 rounded-xl bg-turquoise text-sm font-bold text-warm-white" data-account-whatsapp>
+              <a href={whatsappHref} target="_blank" rel="noopener noreferrer" className="flex h-11 items-center justify-center gap-2 rounded-xl bg-turquoise text-sm font-bold text-ivory" data-account-whatsapp>
                 <MessageCircle className="h-4 w-4" strokeWidth={1.75} />
                 {t("footer.whatsappChat")}
               </a>
@@ -102,8 +105,8 @@ export function AccountScreen() {
         {hours && (
           <div className="flex items-start gap-2.5 border-t border-beige-dark/15 pt-3 text-sm text-coffee/75">
             <Clock className="mt-0.5 h-4 w-4 shrink-0 text-turquoise" strokeWidth={1.75} />
-            <p className="whitespace-pre-line" data-account-hours>
-              {hours}
+            <p data-account-hours>
+              <OpeningHoursText text={hours} />
             </p>
           </div>
         )}

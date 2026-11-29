@@ -15,7 +15,7 @@ import { productHasBuilder } from "@/lib/product-builder/engine";
 import { bundleDescription, bundleName, productFitsSlot, slotCount, type Bundle, type BundleSlot } from "@/lib/bundles/bundle";
 import { priceCartBundle } from "@/lib/bundles/cart-bundle";
 import { priceNow, saleUntilText } from "@/lib/sales/sale-price";
-import { cn, formatPrice } from "@/lib/utils";
+import { cn, displayPrice } from "@/lib/utils";
 import type { CartBundleLine, Product } from "@/types";
 import type { SelectedModifier } from "@/types/modifiers";
 
@@ -137,7 +137,7 @@ export function BundleSheet({
             <span className="text-coffee/55">{t("sale.until").replace("{date}", saleUntilText(bundle.endsAt))}</span>
             {bundle.freeDelivery && (
               <span className="font-semibold text-turquoise">
-                🚚 {bundle.freeDeliveryMin ? t("offers.freeDeliveryFrom").replace("{min}", formatPrice(bundle.freeDeliveryMin)) : t("offers.freeDelivery")}
+                🚚 {bundle.freeDeliveryMin ? t("offers.freeDeliveryFrom").replace("{min}", displayPrice(bundle.freeDeliveryMin)) : t("offers.freeDelivery")}
               </span>
             )}
           </p>
@@ -208,13 +208,13 @@ export function BundleSheet({
       <div className="border-t border-beige-dark/15 p-4">
         <div className="mb-3 flex items-center justify-between gap-3">
           <div data-bundle-sheet-price>
-            <p className="font-display text-2xl font-bold text-[#9A2B1A] dark:text-[#FF8A73]">{formatPrice(priced.unitPrice * quantity)}</p>
+            <p className="font-display text-2xl font-bold text-[#9A2B1A] dark:text-[#FF8A73]">{displayPrice(priced.unitPrice * quantity)}</p>
             {complete && priced.regularUnitPrice > priced.unitPrice && (
               <p className="text-xs text-coffee/55">
-                <s>{formatPrice(priced.regularUnitPrice * quantity)}</s> · {t("bundles.saved").replace("{amount}", formatPrice((priced.regularUnitPrice - priced.unitPrice) * quantity))}
+                <s>{displayPrice(priced.regularUnitPrice * quantity)}</s> · {t("bundles.saved").replace("{amount}", displayPrice((priced.regularUnitPrice - priced.unitPrice) * quantity))}
               </p>
             )}
-            {priced.extras > 0 && <p className="text-xs text-coffee/55">{t("bundles.priceWithAddons").replace("{price}", formatPrice(priced.bundlePrice)).replace("{addons}", formatPrice(priced.extras))}</p>}
+            {priced.extras > 0 && <p className="text-xs text-coffee/55">{t("bundles.priceWithAddons").replace("{price}", displayPrice(priced.bundlePrice)).replace("{addons}", displayPrice(priced.extras))}</p>}
           </div>
           <div className="flex items-center gap-1 rounded-full border border-beige-dark/30">
             <button type="button" onClick={() => setQuantity((q) => Math.max(1, q - 1))} className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-beige/50" aria-label="−">
@@ -227,7 +227,7 @@ export function BundleSheet({
           </div>
         </div>
         <Button type="button" variant="turquoise" size="lg" className="h-12 w-full rounded-xl text-base" disabled={!complete} onClick={add} data-bundle-add-to-cart>
-          {complete ? t("bundles.addToCart").replace("{price}", formatPrice(priced.unitPrice * quantity)) : t("bundles.completeChoices")}
+          {complete ? t("bundles.addToCart").replace("{price}", displayPrice(priced.unitPrice * quantity)) : t("bundles.completeChoices")}
         </Button>
       </div>
     </div>

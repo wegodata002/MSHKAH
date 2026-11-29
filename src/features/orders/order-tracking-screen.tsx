@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { BackLink } from "@/components/layout/back-link";
 import { motion } from "framer-motion";
-import { ArrowRight, Bike, Check, ChefHat, CircleCheckBig, Clock, MapPin, PackageCheck, Phone, Receipt, UtensilsCrossed, XCircle } from "lucide-react";
+import { Bike, Check, ChefHat, CircleCheckBig, Clock, MapPin, PackageCheck, Phone, Receipt, UtensilsCrossed, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLocale, useT } from "@/components/providers/locale-provider";
 import { useSettings } from "@/hooks/useSettings";
@@ -18,7 +19,7 @@ import {
   type TrackingStep,
 } from "@/lib/orders/tracking-view";
 import { tableAreaName } from "@/lib/fulfillment/settings";
-import { formatPrice, cn } from "@/lib/utils";
+import { displayPrice, displayAmountOff, cn } from "@/lib/utils";
 import { formatTrackingTime, headlineTone, parseTableId, type HeadlineTone } from "./tracking-format";
 
 /** How often the open page asks for updates (like the club card). */
@@ -146,10 +147,7 @@ export function OrderTrackingScreen({ token }: { token: string }) {
   return (
     <div className="mx-auto max-w-lg px-4 pb-6 pt-4" dir={dir} data-tracking-page data-headline={headline}>
       <div className="mb-3 flex items-center justify-between gap-3">
-        <Link href="/orders" className="inline-flex items-center gap-1 text-sm font-medium text-turquoise">
-          <ArrowRight className="h-4 w-4 ltr:rotate-180" strokeWidth={1.75} />
-          {t("tracking.back")}
-        </Link>
+        <BackLink href="/orders" mode="href" label={t("tracking.back")} />
         {isTrackingActive(view) && (
           <span className={cn("inline-flex items-center gap-1.5 text-xs", offline ? "text-amber-700" : "text-coffee/55")}>
             <span className={cn("h-2 w-2 rounded-full", offline ? "bg-amber-500" : "animate-pulse bg-emerald-500")} />
@@ -163,7 +161,7 @@ export function OrderTrackingScreen({ token }: { token: string }) {
         key={headline}
         initial={{ opacity: 0.6, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
-        className={cn("rounded-3xl bg-gradient-to-br p-5 text-warm-white shadow-premium", HERO_TONE[tone])}
+        className={cn("rounded-3xl bg-gradient-to-br p-5 text-ivory shadow-premium", HERO_TONE[tone])}
         aria-live="polite"
       >
         <div className="flex items-start justify-between gap-3">
@@ -206,7 +204,7 @@ export function OrderTrackingScreen({ token }: { token: string }) {
               <span
                 className={cn(
                   "relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2",
-                  step.state === "done" && "border-turquoise bg-turquoise text-warm-white",
+                  step.state === "done" && "border-turquoise bg-turquoise text-ivory",
                   step.state === "current" && "border-turquoise bg-warm-white ring-4 ring-turquoise/15",
                   step.state === "todo" && "border-beige-dark/50 bg-warm-white"
                 )}
@@ -260,7 +258,7 @@ export function OrderTrackingScreen({ token }: { token: string }) {
                 <span className="min-w-0 text-dark-brown">
                   {item.quantity}× {item.name}
                 </span>
-                <span className="shrink-0 tabular-nums text-coffee/75">{formatPrice(item.total)}</span>
+                <span className="shrink-0 tabular-nums text-coffee/75">{displayPrice(item.total)}</span>
               </div>
               {item.extras.length > 0 && <p className="ps-4 text-xs text-coffee/50">+ {item.extras.join(", ")}</p>}
             </li>
@@ -270,24 +268,24 @@ export function OrderTrackingScreen({ token }: { token: string }) {
           {view.discount ? (
             <div className="flex justify-between text-emerald-700">
               <span>{t("tracking.discount")}</span>
-              <span className="tabular-nums">−{formatPrice(view.discount)}</span>
+              <span className="tabular-nums">{displayAmountOff(view.discount)}</span>
             </div>
           ) : null}
           {view.points ? (
             <div className="flex justify-between text-turquoise" data-tracking-points>
               <span>{t("tracking.points")}</span>
-              <span className="tabular-nums">−{formatPrice(view.points)}</span>
+              <span className="tabular-nums">{displayAmountOff(view.points)}</span>
             </div>
           ) : null}
           {view.delivery ? (
             <div className="flex justify-between text-coffee/70">
               <span>{t("tracking.deliveryFee")}</span>
-              <span className="tabular-nums">{formatPrice(view.delivery)}</span>
+              <span className="tabular-nums">{displayPrice(view.delivery)}</span>
             </div>
           ) : null}
           <div className="flex justify-between text-base font-bold text-dark-brown">
             <span>{t("tracking.total")}</span>
-            <span className="tabular-nums">{formatPrice(view.total)}</span>
+            <span className="tabular-nums">{displayPrice(view.total)}</span>
           </div>
           <p className="flex items-center justify-between text-xs text-coffee/60">
             <span>{t(`tracking.payment.${view.payment}`)}</span>

@@ -59,17 +59,17 @@ function ToggleRow({
       <span
         className={cn(
           "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
-          checked ? "bg-turquoise text-warm-white" : "bg-beige/80 text-coffee/70 dark:bg-white/10"
+          checked ? "bg-turquoise text-ivory" : "bg-beige/80 text-coffee/70 dark:bg-white/10"
         )}
       >
         <Icon className="h-5 w-5" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-dark-brown dark:text-warm-white">
+        <span className="block text-sm font-semibold text-dark-brown">
           {label}
         </span>
         {description && (
-          <span className="mt-0.5 block text-xs text-coffee/55 dark:text-warm-white/50">
+          <span className="mt-0.5 block text-xs text-coffee/55">
             {description}
           </span>
         )}
@@ -105,7 +105,7 @@ function SegmentGroup<T extends string>({
 }) {
   return (
     <div>
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-coffee/50 dark:text-warm-white/50">
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-coffee/50">
         {label}
       </p>
       <div className="flex flex-wrap gap-2">
@@ -121,8 +121,8 @@ function SegmentGroup<T extends string>({
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium transition-all",
                 active
-                  ? "bg-turquoise text-warm-white shadow-md"
-                  : "bg-beige/60 text-coffee hover:bg-beige dark:bg-white/10 dark:text-warm-white"
+                  ? "bg-turquoise text-ivory shadow-md"
+                  : "bg-beige/60 text-coffee hover:bg-beige dark:bg-white/10"
               )}
             >
               {Icon && <Icon className="h-4 w-4" aria-hidden />}
@@ -234,7 +234,7 @@ export function AccessibilityCenter() {
         {panelOpen && (
           <>
             <motion.div
-              className="fixed inset-0 z-[45] bg-dark-brown/25 backdrop-blur-sm"
+              className="fixed inset-0 z-[45] bg-espresso/25 backdrop-blur-sm"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -271,11 +271,11 @@ export function AccessibilityCenter() {
                   <div>
                     <h2
                       id="a11y-panel-title"
-                      className="font-display text-lg font-bold text-dark-brown dark:text-warm-white"
+                      className="font-display text-lg font-bold text-dark-brown"
                     >
                       {t("a11y.title")}
                     </h2>
-                    <p className="text-xs text-coffee/50 dark:text-warm-white/50">
+                    <p className="text-xs text-coffee/50">
                       {t("a11y.subtitle")}
                     </p>
                   </div>
@@ -312,7 +312,7 @@ export function AccessibilityCenter() {
                       <Minus className="h-4 w-4" aria-hidden />
                       A−
                     </button>
-                    <span className="px-2 text-center text-sm font-semibold tabular-nums text-coffee dark:text-warm-white">
+                    <span className="px-2 text-center text-sm font-semibold tabular-nums text-coffee">
                       {settings.fontScale}%
                     </span>
                     <button
@@ -422,7 +422,7 @@ export function AccessibilityCenter() {
                   onChange={(v) => updateSetting("letterSpacing", v)}
                 />
 
-                <p className="rounded-2xl border border-beige-dark/20 bg-beige/30 px-3 py-2.5 text-xs leading-relaxed text-coffee/60 dark:border-white/10 dark:bg-white/5 dark:text-warm-white/50">
+                <p className="rounded-2xl border border-beige-dark/20 bg-beige/30 px-3 py-2.5 text-xs leading-relaxed text-coffee/60 dark:border-white/10 dark:bg-white/5">
                   {t("a11y.screenReaderNote")}
                 </p>
               </div>
@@ -432,7 +432,7 @@ export function AccessibilityCenter() {
                 <button
                   type="button"
                   onClick={resetAll}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl border border-beige-dark/30 bg-beige/40 py-3 text-sm font-semibold text-coffee transition-colors hover:bg-beige dark:border-white/10 dark:bg-white/5 dark:text-warm-white"
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl border border-beige-dark/30 bg-beige/40 py-3 text-sm font-semibold text-coffee transition-colors hover:bg-beige dark:border-white/10 dark:bg-white/5"
                 >
                   <RotateCcw className="h-4 w-4" aria-hidden />
                   {t("a11y.reset")}

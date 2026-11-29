@@ -34,7 +34,7 @@ export function ProductModifiersTeaser({
       <span className="truncate">
         {t("catalog.sizesAndExtras", "גדלים ותוספות")}
         {optionCount > 0 ? (
-          <span className="font-normal text-coffee/45 dark:text-warm-white/45">
+          <span className="font-normal text-coffee/45">
             {" · "}
             {t("catalog.optionsCount", "{n} אפשרויות").replace(
               "{n}",

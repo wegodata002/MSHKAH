@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, Loader2, Package, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ShowMoreButton, useShowMore } from "@/components/ui/show-more";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLocale, useT } from "@/components/providers/locale-provider";
@@ -19,7 +20,7 @@ import {
   type MyOrderType,
 } from "@/lib/orders/my-order-views";
 import { trackingHeadline } from "@/lib/orders/tracking-view";
-import { formatPrice, cn } from "@/lib/utils";
+import { displayPrice, cn } from "@/lib/utils";
 import { formatTrackingDateTime, headlineTone, type HeadlineTone } from "./tracking-format";
 import { ClubAccountLine, ClubInvite } from "@/features/club/club-account-note";
 
@@ -52,7 +53,7 @@ function OrderRow({ item, loaded }: { item: MyOrderItem; loaded: boolean }) {
           </div>
           <p className="mt-0.5 text-xs text-coffee/55">
             {formatTrackingDateTime(view?.createdAt ?? new Date(entry.savedAt).toISOString(), locale)}
-            {view ? ` · ${formatPrice(view.total)}` : ""}
+            {view ? ` · ${displayPrice(view.total)}` : ""}
           </p>
         </div>
         {headline ? (
@@ -161,6 +162,8 @@ function FindOrderForm() {
 }
 
 const TYPES: Exclude<MyOrderType, "all">[] = ["pickup", "delivery", "dine_in"];
+/** "My orders": the first 10 in a tab, then "Show more". */
+const ORDERS_STEP = 10;
 
 /**
  * "My orders": the orders from this device (90 days) — and, for a signed-in club member, the orders of
@@ -180,6 +183,8 @@ export function MyOrdersScreen() {
   const inTab = loaded ? groups[shownTab] : items;
   const typeCounts = useMemo(() => countMyOrderTypes(inTab), [inTab]);
   const shown = filterMyOrderType(inTab, type);
+  // Long lists (mostly "Finished"): the first 10, then "Show more"; starts over on a new tab / type.
+  const paged = useShowMore(shown, ORDERS_STEP, `${shownTab}|${type}`);
 
   return (
     <div className="mx-auto max-w-lg px-4 py-6">
@@ -218,7 +223,7 @@ export function MyOrdersScreen() {
                     onClick={() => setType(key)}
                     className={cn(
                       "h-8 rounded-full border px-3 text-xs font-semibold",
-                      type === key ? "border-turquoise bg-turquoise text-warm-white" : "border-beige-dark/40 bg-warm-white text-coffee/70"
+                      type === key ? "border-turquoise bg-turquoise text-ivory" : "border-beige-dark/40 bg-warm-white text-coffee/70"
                     )}
                     data-orders-type={key}
                   >
@@ -231,10 +236,13 @@ export function MyOrdersScreen() {
           )}
           {shown.length > 0 ? (
             <ul className="mt-3 space-y-2.5" data-my-orders>
-              {shown.map((item) => (
+              {paged.visible.map((item) => (
                 <OrderRow key={item.entry.token} item={item} loaded={loaded} />
               ))}
             </ul>
+          ) : null}
+          {shown.length > 0 ? (
+            <ShowMoreButton hidden={paged.hidden} onClick={paged.showMore} className="mt-3" />
           ) : (
             <p className="mt-4 rounded-2xl bg-warm-white p-5 text-center text-sm text-coffee/60 shadow-soft" data-orders-tab-empty>
               {t(shownTab === "active" ? "myOrders.noActive" : "myOrders.noDone")}

@@ -194,15 +194,15 @@ function CategoryCard({
           sizes="200px"
         />
       ) : (
-        <div className="absolute inset-0 bg-gradient-to-br from-coffee to-dark-brown" />
+        <div className="absolute inset-0 bg-gradient-to-br from-espresso-light to-espresso" />
       )}
-      <div className="absolute inset-0 bg-gradient-to-t from-dark-brown/95 via-dark-brown/40 to-transparent" />
-      <Icon className="absolute top-4 end-4 h-6 w-6 text-warm-white/90 drop-shadow" strokeWidth={1.75} />
+      <div className="absolute inset-0 bg-gradient-to-t from-espresso/95 via-espresso/40 to-transparent" />
+      <Icon className="absolute top-4 end-4 h-6 w-6 text-ivory/90 drop-shadow" strokeWidth={1.75} />
       <div className="relative p-4 text-start">
-        <p className="text-sm font-bold text-warm-white md:text-base" dir={localized.dir}>
+        <p className="text-sm font-bold text-ivory md:text-base" dir={localized.dir}>
           {localized.name}
         </p>
-        <p className="mt-0.5 text-xs text-warm-white/75">
+        <p className="mt-0.5 text-xs text-ivory/75">
           {count} {t("catalog.productsCount")}
         </p>
       </div>
@@ -243,11 +243,11 @@ export function CategoryGrid({ selected, onSelect }: CategoryGridProps) {
             selected === "all" && "ring-2 ring-turquoise ring-offset-2 ring-offset-cream"
           )}
         >
-          <div className="absolute inset-0 bg-gradient-to-br from-coffee to-dark-brown" />
-          <LayoutGrid className="absolute top-4 end-4 h-6 w-6 text-warm-white/80" strokeWidth={1.75} />
+          <div className="absolute inset-0 bg-gradient-to-br from-espresso-light to-espresso" />
+          <LayoutGrid className="absolute top-4 end-4 h-6 w-6 text-ivory/80" strokeWidth={1.75} />
           <div className="relative text-start">
-            <p className="text-sm font-bold text-warm-white">{t("catalog.all")}</p>
-            <p className="text-xs text-warm-white/70">
+            <p className="text-sm font-bold text-ivory">{t("catalog.all")}</p>
+            <p className="text-xs text-ivory/70">
               {products.length} {t("catalog.productsCount")}
             </p>
           </div>

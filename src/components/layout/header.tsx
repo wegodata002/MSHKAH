@@ -30,7 +30,7 @@ const NAV_LINKS = [
 const ICON_BUTTON =
   "relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-beige-dark/25 bg-cream/50 text-coffee transition-colors hover:border-turquoise/40 hover:text-turquoise";
 const COUNT_BADGE =
-  "absolute -top-1 -end-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-turquoise px-1 text-[10px] font-bold text-warm-white";
+  "absolute -top-1 -end-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-turquoise px-1 text-[10px] font-bold text-ivory";
 
 const NAV_LINK_CLASS = "inline-flex items-center rounded-lg px-4 py-2 text-sm font-medium transition-colors";
 
@@ -114,7 +114,7 @@ export function SiteHeader() {
               >
                 {t(link.labelKey)}
                 {count > 0 && (
-                  <span className="ms-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-turquoise px-1 text-[11px] font-bold leading-none text-warm-white" data-nav-count>
+                  <span className="ms-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-turquoise px-1 text-[11px] font-bold leading-none text-ivory" data-nav-count>
                     {count}
                   </span>
                 )}
@@ -140,7 +140,7 @@ export function SiteHeader() {
             data-club-nav={clubMember ? "card" : "join"}
             className={cn(
               // Desktop only: on phones the club is in the side menu and on the account page.
-              "hidden h-10 min-w-0 shrink-0 items-center gap-1.5 rounded-full bg-turquoise px-3 text-xs font-semibold lg:inline-flex text-warm-white transition-colors hover:bg-turquoise/90 md:px-4 md:text-sm",
+              "hidden h-10 min-w-0 shrink-0 items-center gap-1.5 rounded-full bg-turquoise px-3 text-xs font-semibold lg:inline-flex text-ivory transition-colors hover:bg-turquoise/90 md:px-4 md:text-sm",
               pathname.startsWith("/club") && "ring-2 ring-turquoise/30"
             )}
           >
@@ -180,7 +180,7 @@ export function SiteHeader() {
           >
             <ShoppingBag className="h-4 w-4" strokeWidth={1.75} />
             {itemCount > 0 && (
-              <span className="absolute -top-1 -end-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-turquoise px-1 text-[10px] font-bold text-warm-white">
+              <span className="absolute -top-1 -end-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-turquoise px-1 text-[10px] font-bold text-ivory">
                 {itemCount}
               </span>
             )}

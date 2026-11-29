@@ -57,7 +57,7 @@ export function OffersScreen() {
   return (
     <CatalogModifierPreviewProvider>
       <div className="mx-auto max-w-[1400px] px-4 py-6 md:px-8 lg:px-10" data-offers-page>
-        <h1 className="mb-5 flex items-center gap-2 font-display text-2xl font-bold text-dark-brown md:text-3xl dark:text-warm-white">
+        <h1 className="mb-5 flex items-center gap-2 font-display text-2xl font-bold text-dark-brown md:text-3xl">
           <Gift className="h-6 w-6 text-turquoise" strokeWidth={1.75} />
           {t("offers.title")}
         </h1>
@@ -76,7 +76,7 @@ export function OffersScreen() {
             {sections.map((section) =>
               section.list.length > 0 ? (
                 <section key={section.key} className="mb-8" data-offers-section={section.kind}>
-                  {section.title && <h2 className="mb-3 font-display text-lg font-bold text-dark-brown md:text-xl dark:text-warm-white">{section.title}</h2>}
+                  {section.title && <h2 className="mb-3 font-display text-lg font-bold text-dark-brown md:text-xl">{section.title}</h2>}
                   <div className={CATALOG_GRID_CLASS} data-offers-list={section.kind === "popular" ? "popular" : "offers"}>
                     {section.list.map((product, index) => (
                       <div key={product.id} className="h-full min-w-0" data-offer-product={product.id}>

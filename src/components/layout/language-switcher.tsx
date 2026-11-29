@@ -66,7 +66,7 @@ function LanguageInline({
               "rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all duration-200",
               compact ? "px-2 py-1" : "px-3 py-1.5 sm:text-sm",
               active
-                ? "bg-turquoise text-warm-white shadow-sm"
+                ? "bg-turquoise text-ivory shadow-sm"
                 : "text-coffee/65 hover:bg-beige/70 hover:text-dark-brown"
             )}
             aria-pressed={active}
@@ -134,16 +134,16 @@ function LanguageDropdown({ className, short = false }: { className?: string; sh
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className="flex h-10 max-w-full min-w-0 items-center gap-1.5 rounded-xl border border-beige-dark/25 bg-warm-white/80 px-2.5 text-sm font-medium text-coffee/80 shadow-soft backdrop-blur-sm transition-colors hover:bg-beige/40 dark:border-white/10 dark:bg-white/5 dark:text-warm-white/80 dark:hover:bg-white/10"
+        className="flex h-10 max-w-full min-w-0 items-center gap-1.5 rounded-xl border border-beige-dark/25 bg-warm-white/80 px-2.5 text-sm font-medium text-coffee/80 shadow-soft backdrop-blur-sm transition-colors hover:bg-beige/40 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10"
         aria-label={t("lang.switch")}
         aria-expanded={open}
         aria-haspopup="listbox"
       >
-        <Globe className="h-4 w-4 shrink-0 text-coffee/50 dark:text-warm-white/50" strokeWidth={1.75} />
+        <Globe className="h-4 w-4 shrink-0 text-coffee/50" strokeWidth={1.75} />
         <span className="max-w-[72px] truncate">{currentMeta.nativeLabel}</span>
         <ChevronDown
           className={cn(
-            "h-3.5 w-3.5 shrink-0 text-coffee/40 transition-transform duration-200 dark:text-warm-white/40",
+            "h-3.5 w-3.5 shrink-0 text-coffee/40 transition-transform duration-200",
             open && "rotate-180"
           )}
           strokeWidth={2}
@@ -172,7 +172,7 @@ function LanguageDropdown({ className, short = false }: { className?: string; sh
                   "flex w-full items-center gap-2.5 px-3.5 py-2.5 text-sm font-medium transition-colors",
                   active
                     ? "bg-turquoise/10 text-turquoise"
-                    : "text-coffee/75 hover:bg-beige/50 dark:text-warm-white/70 dark:hover:bg-white/5"
+                    : "text-coffee/75 hover:bg-beige/50 dark:hover:bg-white/5"
                 )}
               >
                 {active && <Check className="h-4 w-4 shrink-0" strokeWidth={2.5} />}

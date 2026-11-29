@@ -105,7 +105,7 @@ export function ProductCard({ product, index = 0, onClick }: ProductCardProps) {
 
       <div className="flex min-h-0 flex-1 flex-col px-2 pb-2 pt-2 md:px-3 md:pb-3 md:pt-3">
         <h3
-          className="line-clamp-2 min-h-[2.4em] font-display text-[13px] font-bold leading-snug text-dark-brown sm:text-[15px] md:text-lg dark:text-warm-white"
+          className="line-clamp-2 min-h-[2.4em] font-display text-[13px] font-bold leading-snug text-dark-brown sm:text-[15px] md:text-lg"
           dir={localized.dir}
         >
           {localized.name}
@@ -133,7 +133,7 @@ export function ProductCard({ product, index = 0, onClick }: ProductCardProps) {
             onClick={handleAdd}
             disabled={!product.available}
             aria-label={t("catalog.addToCart")}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-turquoise text-warm-white shadow-soft transition-transform hover:scale-105 active:scale-95 disabled:opacity-40 md:h-10 md:w-10 lg:h-11 lg:w-11"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-turquoise text-ivory shadow-soft transition-transform hover:scale-105 active:scale-95 disabled:opacity-40 md:h-10 md:w-10 lg:h-11 lg:w-11"
           >
             <Plus className="h-4 w-4 md:h-5 md:w-5" strokeWidth={2} />
           </button>

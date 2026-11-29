@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { formatPrice, cn } from "@/lib/utils";
+import { displayPrice, cn } from "@/lib/utils";
 import { useT, useLocale } from "@/components/providers/locale-provider";
 import { useLocalizedProduct } from "@/hooks/useLocalizedContent";
 import { useCart } from "@/features/cart/cart-context";
@@ -185,17 +185,6 @@ function ProductDetailContent({
           <Share2 className="h-4 w-4 text-coffee/50" strokeWidth={1.75} />
         </button>
       </div>
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onOpenChange(false);
-        }}
-        aria-label={t("common.close")}
-        className="absolute top-[max(0.75rem,env(safe-area-inset-top))] end-3 z-30 flex h-11 w-11 min-h-11 min-w-11 items-center justify-center rounded-full bg-white text-dark-brown shadow-md ring-1 ring-black/5 sm:end-4"
-      >
-        <X className="h-5 w-5" strokeWidth={2.25} />
-      </button>
       <div className="absolute bottom-4 end-4 z-20 flex gap-2">
         {product.isPopular && <Badge variant="popular">{t("catalog.popularBadge")}</Badge>}
         {product.isNew && <Badge variant="new">{t("catalog.newBadge")}</Badge>}
@@ -203,14 +192,32 @@ function ProductDetailContent({
     </>
   );
 
+  // The window's own top corner on the reading-end side (not the photo's): with the side-by-side
+  // desktop layout the photo is on the start side, so a photo-relative X landed mid-window.
+  const closeButton = (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpenChange(false);
+      }}
+      aria-label={t("common.close")}
+      className="absolute top-[max(0.75rem,env(safe-area-inset-top))] end-3 z-30 flex h-11 w-11 min-h-11 min-w-11 items-center justify-center rounded-full bg-ivory text-espresso shadow-md ring-1 ring-black/5 sm:end-4"
+      data-product-close
+    >
+      <X className="h-5 w-5" strokeWidth={2.25} />
+    </button>
+  );
+
   return (
     <>
       <div
         className={cn(
-          "flex min-h-0 flex-1 flex-col overflow-hidden",
+          "relative flex min-h-0 flex-1 flex-col overflow-hidden",
           isSplit && "lg:grid lg:grid-cols-[45%_55%]"
         )}
       >
+        {closeButton}
         <div
           className={cn(
             "relative w-full shrink-0 overflow-hidden bg-beige/30",
@@ -234,13 +241,13 @@ function ProductDetailContent({
               <ImageIcon className="h-12 w-12 text-coffee/20" strokeWidth={1.5} />
             </div>
           )}
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-dark-brown/35 via-transparent to-transparent" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-espresso/35 via-transparent to-transparent" />
           {imageActions}
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col bg-warm-white">
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6 sm:py-6 lg:px-7 lg:py-7">
-            <div className="space-y-1.5">
+            <div className={cn("space-y-1.5", isSplit && "lg:pe-12")}>
               <h2 className="font-display text-2xl font-bold sm:text-[1.75rem]" dir={localized.dir}>
                 {localized.name}
               </h2>
@@ -249,7 +256,7 @@ function ProductDetailContent({
                 <ProductFreeDeliveryTag product={liveProduct ?? product} />
                 {pricing.sale && (
                   <span className="text-sm font-semibold text-[#9A2B1A] dark:text-[#FF8A73]" data-sale-save>
-                    {t("sale.save").replace("{amount}", formatPrice(Math.round((pricing.regular - pricing.price) * 100) / 100))}
+                    {t("sale.save").replace("{amount}", displayPrice(Math.round((pricing.regular - pricing.price) * 100) / 100))}
                   </span>
                 )}
               </div>
@@ -336,12 +343,12 @@ function ProductDetailContent({
                   <Check className="h-4 w-4" strokeWidth={2} />
                   {t("builder.saveChanges")}
                   {/* With add-ons the price is set in the next step. */}
-                  {!hasBuilder && ` · ${formatPrice(calculateLineTotal(editUnitPrice, quantity))}`}
+                  {!hasBuilder && ` · ${displayPrice(calculateLineTotal(editUnitPrice, quantity))}`}
                 </>
               ) : (
                 <>
                   <ShoppingBag className="h-4 w-4" strokeWidth={1.75} />
-                  {t("catalog.addToCart")} · {formatPrice(calculateLineTotal(basePrice, quantity))}
+                  {t("catalog.addToCart")} · {displayPrice(calculateLineTotal(basePrice, quantity))}
                 </>
               )}
             </Button>

@@ -11,7 +11,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-coffee text-warm-white shadow-soft hover:bg-coffee-light hover:shadow-elevated active:scale-[0.98]",
+          "bg-coffee text-warm-white shadow-soft hover:bg-coffee/90 hover:shadow-elevated active:scale-[0.98]",
         secondary:
           "bg-beige text-dark-brown hover:bg-beige-dark/80 active:scale-[0.98]",
         outline:
@@ -19,7 +19,7 @@ const buttonVariants = cva(
         ghost:
           "text-dark-brown hover:bg-beige/60 active:scale-[0.98]",
         turquoise:
-          "bg-turquoise text-warm-white shadow-soft hover:bg-turquoise-light active:scale-[0.98]",
+          "bg-turquoise text-ivory shadow-soft hover:bg-turquoise-light active:scale-[0.98]",
         destructive:
           "bg-red-500/10 text-red-600 hover:bg-red-500/20",
       },
