@@ -23,10 +23,13 @@ export interface LoyaltySettings {
   /** Members can spend points on new orders when `true`. */
   redemptionEnabled: boolean;
   /**
-   * Spend (minor units, agorot) that earns one point: 10000 = "every ₪100 = 1 point".
-   * Set by the manager. Replaces the old "points per ₪100" (earnPointsPer100), which is no longer read.
+   * Earning: every `earnSpendMinor` (agorot) spent = `earnPoints` points, e.g. 10000 + 5 = "every ₪100 = 5 points".
+   * Set by the manager. A document from before this pair has only `spendPerPointMinor` ("₪X = 1 point"),
+   * read as earnSpendMinor = X, earnPoints = 1. The old "points per ₪100" (earnPointsPer100) is never read.
    */
-  spendPerPointMinor: number;
+  earnSpendMinor: number;
+  /** Points for every `earnSpendMinor`: a whole number 1…1000. */
+  earnPoints: number;
   /** Discount value of 1 point, in minor units. 0 ⇒ redemption not yet configured. */
   pointValueMinor: number;
   /** Minimum points per single redemption; 0 means no minimum. */
@@ -65,7 +68,8 @@ export const DEFAULT_LOYALTY_SETTINGS: LoyaltySettings = {
   enrollmentEnabled: false,
   earnEnabled: false,
   redemptionEnabled: false,
-  spendPerPointMinor: 10000, // ₪100 = 1 point
+  earnSpendMinor: 10000, // every ₪100 …
+  earnPoints: 1, // … = 1 point
   pointValueMinor: 0,
   redemptionMinPoints: 0,
   redemptionMaxPoints: 0,
@@ -229,7 +233,8 @@ export interface LoyaltyMeResponse {
     enrollmentEnabled: boolean;
     earnEnabled: boolean;
     redemptionEnabled: boolean;
-    spendPerPointMinor: number;
+    earnSpendMinor: number;
+    earnPoints: number;
     pointValueMinor: number;
     redemptionMinPoints: number;
     redemptionMaxPoints: number;

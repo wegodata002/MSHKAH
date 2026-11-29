@@ -4,6 +4,7 @@ import { getAdminDb } from "@/lib/firebase/admin";
 import { readLoyaltySettings, writeLoyaltySettings } from "@/lib/loyalty/admin/members";
 import { welcomeGiftError } from "@/lib/loyalty/gift";
 import { COFFEE_CUPS_LIMITS } from "@/lib/loyalty/coffee";
+import { isValidEarnPoints, isValidEarnSpendMinor } from "@/lib/loyalty/settings";
 
 export const runtime = "nodejs";
 
@@ -38,6 +39,15 @@ export async function POST(request: NextRequest) {
     const n = Number(p.coffeeCupsForGift);
     if (!Number.isInteger(n) || n < COFFEE_CUPS_LIMITS.min || n > COFFEE_CUPS_LIMITS.max) return Response.json({ error: "COFFEE_CUPS", code: "VALIDATION" }, { status: 400 });
   }
+  // Earning "every ₪S = N points": out of range is refused (never replaced by the default, which would change members' earning).
+  if ("earnSpendMinor" in p && !isValidEarnSpendMinor(p.earnSpendMinor)) {
+    return Response.json({ error: "EARN_SPEND", code: "VALIDATION" }, { status: 400 });
+  }
+  if ("earnPoints" in p && !isValidEarnPoints(p.earnPoints)) {
+    return Response.json({ error: "EARN_POINTS", code: "VALIDATION" }, { status: 400 });
+  }
+  // The old single field is written by the server only (kept for a rollback), never taken from a patch.
+  delete p.spendPerPointMinor;
   // Joining is free: a join fee can't be set (an old value in the database is never read).
   delete p.joinFeeMinor;
   const settings = await writeLoyaltySettings(db, p, auth.email);

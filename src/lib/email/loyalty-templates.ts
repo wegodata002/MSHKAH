@@ -113,7 +113,9 @@ const WELCOME_TEXT = {
     subject: "ברוך הבא למועדון משקאת",
     preheader: "החברות שלך פעילה — צפה בכרטיס המועדון",
     title: (greeting: string) => `ברוך הבא למועדון משקאת${greeting}`,
-    active: (ratio: string) => `החברות שלך פעילה. בכל רכישה תצבור <strong>נקודה על כל ₪${ratio}</strong>.`,
+    active: (earn: string) => `החברות שלך פעילה. בכל רכישה תצבור <strong>${earn}</strong>.`,
+    earn: (points: number, ils: string) => (points === 1 ? `נקודה על כל ₪${ils}` : `${points} נקודות על כל ₪${ils}`),
+    pointValue: (v: string) => `כל נקודה שווה ${v}`,
     memberNo: "מספר חבר",
     giftTitle: (g: string) => `המתנה שלך: ${g} הנחה`,
     minOrder: (m: string) => `בהזמנה מעל ${m}`,
@@ -127,14 +129,17 @@ const WELCOME_TEXT = {
     terms: "אישרת את תנאי המועדון בעת ההצטרפות.",
     marketing: " הסכמה לקבלת פרסום היא נפרדת ואפשר לשנות אותה בחשבון שלך בכל עת.",
     textWelcome: "ברוך הבא למועדון משקאת.",
-    textEarn: (ratio: string) => `צבירה: נקודה על כל ₪${ratio}`,
+    textEarn: (earn: string) => `צבירה: ${earn}`,
     textCard: "כרטיס המועדון",
   },
   ar: {
     subject: "أهلًا بكم في نادي مشكاة",
     preheader: "عضويتكم فعّالة — شاهدوا بطاقة النادي",
     title: (greeting: string) => `أهلًا بكم في نادي مشكاة${greeting}`,
-    active: (ratio: string) => `عضويتكم فعّالة. مع كل عملية شراء تجمعون <strong>نقطة على كل ₪${ratio}</strong>.`,
+    active: (earn: string) => `عضويتكم فعّالة. مع كل عملية شراء تجمعون <strong>${earn}</strong>.`,
+    earn: (points: number, ils: string) =>
+      points === 1 ? `نقطة على كل ₪${ils}` : points <= 10 ? `${points} نقاط على كل ₪${ils}` : `${points} نقطة على كل ₪${ils}`,
+    pointValue: (v: string) => `كل نقطة تساوي ${v}`,
     memberNo: "رقم العضوية",
     giftTitle: (g: string) => `هديتكم: خصم ${g}`,
     minOrder: (m: string) => `لطلب فوق ${m}`,
@@ -148,14 +153,16 @@ const WELCOME_TEXT = {
     terms: "وافقتم على شروط النادي عند الانضمام.",
     marketing: " الموافقة على تلقي الإعلانات منفصلة ويمكن تغييرها في حسابكم في أي وقت.",
     textWelcome: "أهلًا بكم في نادي مشكاة.",
-    textEarn: (ratio: string) => `الجمع: نقطة على كل ₪${ratio}`,
+    textEarn: (earn: string) => `الجمع: ${earn}`,
     textCard: "بطاقة النادي",
   },
   en: {
     subject: "Welcome to the Mishkat Club",
     preheader: "Your membership is active. See your club card",
     title: (greeting: string) => `Welcome to the Mishkat Club${greeting}`,
-    active: (ratio: string) => `Your membership is active. You earn <strong>1 point for every ₪${ratio}</strong> you spend.`,
+    active: (earn: string) => `Your membership is active. You earn <strong>${earn}</strong> you spend.`,
+    earn: (points: number, ils: string) => `${points} ${points === 1 ? "point" : "points"} for every ₪${ils}`,
+    pointValue: (v: string) => `Each point is worth ${v}`,
     memberNo: "Member number",
     giftTitle: (g: string) => `Your gift: ${g} off`,
     minOrder: (m: string) => `On an order over ${m}`,
@@ -169,7 +176,7 @@ const WELCOME_TEXT = {
     terms: "You accepted the club terms when you joined.",
     marketing: " Marketing consent is separate, and you can change it in your account at any time.",
     textWelcome: "Welcome to the Mishkat Club.",
-    textEarn: (ratio: string) => `Earning: 1 point for every ₪${ratio}`,
+    textEarn: (earn: string) => `Earning: ${earn}`,
     textCard: "Your club card",
   },
 } as const;
@@ -177,8 +184,10 @@ const WELCOME_TEXT = {
 export function renderClubWelcomeEmail(input: {
   memberNumber: string;
   displayName?: string;
-  /** Spend (₪) that earns one point. */
-  spendPerPointIls: number;
+  /** Earning "every ₪spendIls = points points" (Club settings). */
+  earn: { spendIls: number; points: number };
+  /** Value of one point (₪), only while points can be used (redemption on and approved); omitted otherwise. */
+  pointValueIls?: number;
   accountUrl: string;
   showMarketingConsent: boolean;
   locale?: ClubEmailLocale;
@@ -189,7 +198,10 @@ export function renderClubWelcomeEmail(input: {
   const w = WELCOME_TEXT[locale];
   const safeNumber = escapeHtml(input.memberNumber);
   const safeUrl = escapeHtml(input.accountUrl);
-  const ratio = Number.isInteger(input.spendPerPointIls) ? String(input.spendPerPointIls) : input.spendPerPointIls.toFixed(2);
+  const spendIls = input.earn.spendIls;
+  const earnPoints = Number.isInteger(input.earn.points) && input.earn.points >= 1 ? input.earn.points : 1;
+  const earn = w.earn(earnPoints, Number.isInteger(spendIls) ? String(spendIls) : spendIls.toFixed(2));
+  const pointValue = input.pointValueIls && input.pointValueIls > 0 ? w.pointValue(emailIls(input.pointValueIls)) : "";
   const greeting = input.displayName?.trim() ? `, ${escapeHtml(input.displayName.trim())}` : "";
   const coupon = input.coupon;
   const until = coupon ? formatClubDate(coupon.expiresAt, locale) : "";
@@ -211,7 +223,7 @@ export function renderClubWelcomeEmail(input: {
   const bodyHtml = `
 <h1 style="margin:0 0 12px;font-size:22px;">${w.title(greeting)}</h1>
 <p style="margin:0 0 10px;font-size:14px;line-height:1.6;">
-  ${w.active(ratio)}
+  ${w.active(earn)}${pointValue ? `<br />${pointValue}.` : ""}
 </p>
 <p style="margin:0 0 10px;font-size:14px;line-height:1.6;">
   ${w.memberNo}: <strong dir="ltr">${safeNumber}</strong>
@@ -229,7 +241,8 @@ export function renderClubWelcomeEmail(input: {
     text:
       `${w.textWelcome}\n` +
       `${w.memberNo}: ${input.memberNumber}\n` +
-      `${w.textEarn(ratio)}\n` +
+      `${w.textEarn(earn)}\n` +
+      (pointValue ? `${pointValue}\n` : "") +
       (coupon
         ? `${welcomeGiftTitle(coupon.terms, locale)} — ${w.firstPurchase}${coupon.terms.minOrder > 0 ? ` (${w.minOrder(emailIls(coupon.terms.minOrder))})` : ""}: ${coupon.code}\n${w.validUntil(until)}\n` +
           `${w.howTitle}\n- ${w.howSite}\n- ${w.howCounter}\n${w.oneTime}\n`

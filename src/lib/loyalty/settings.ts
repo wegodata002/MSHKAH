@@ -33,10 +33,37 @@ function toRoundingMode(value: unknown, fallback: LoyaltyRoundingMode): LoyaltyR
  * - Negative / non-numeric values never persist (they fall back to the default).
  * - Booleans never become `undefined`; the earn/redeem/enroll triplet always resolves.
  */
-/** ₪1 … ₪10,000 per point; anything else falls back to ₪100. */
-function clampSpendPerPoint(value: unknown): number {
-  const n = toNonNegativeInt(value, DEFAULT_LOYALTY_SETTINGS.spendPerPointMinor);
-  return n >= 100 && n <= 1_000_000 ? n : DEFAULT_LOYALTY_SETTINGS.spendPerPointMinor;
+/** Earning spend step: ₪1 … ₪10,000 (whole agorot). */
+export const EARN_SPEND_LIMITS = { minMinor: 100, maxMinor: 1_000_000 } as const;
+/** Points per step: 1 … 1000. */
+export const EARN_POINTS_LIMITS = { min: 1, max: 1000 } as const;
+
+export function isValidEarnSpendMinor(value: unknown): boolean {
+  return typeof value === "number" && Number.isInteger(value) && value >= EARN_SPEND_LIMITS.minMinor && value <= EARN_SPEND_LIMITS.maxMinor;
+}
+
+export function isValidEarnPoints(value: unknown): boolean {
+  return typeof value === "number" && Number.isInteger(value) && value >= EARN_POINTS_LIMITS.min && value <= EARN_POINTS_LIMITS.max;
+}
+
+/**
+ * "Every ₪S = N points". A document that has the pair uses it; an older one has only
+ * spendPerPointMinor ("₪X = 1 point") and is read as S = X, N = 1, so the value saved today shows unchanged.
+ * Out of range falls back to the default ₪100 = 1 point.
+ */
+function readEarnRate(d: Record<string, unknown>): { earnSpendMinor: number; earnPoints: number } {
+  if (d.earnSpendMinor !== undefined) {
+    const spend = Number(d.earnSpendMinor);
+    const points = d.earnPoints === undefined ? 1 : Number(d.earnPoints);
+    return isValidEarnSpendMinor(spend) && isValidEarnPoints(points)
+      ? { earnSpendMinor: spend, earnPoints: points }
+      : { earnSpendMinor: DEFAULT_LOYALTY_SETTINGS.earnSpendMinor, earnPoints: DEFAULT_LOYALTY_SETTINGS.earnPoints };
+  }
+  const legacy = toNonNegativeInt(d.spendPerPointMinor, DEFAULT_LOYALTY_SETTINGS.earnSpendMinor);
+  return {
+    earnSpendMinor: isValidEarnSpendMinor(legacy) ? legacy : DEFAULT_LOYALTY_SETTINGS.earnSpendMinor,
+    earnPoints: 1,
+  };
 }
 
 export function parseLoyaltySettings(
@@ -56,7 +83,7 @@ export function parseLoyaltySettings(
     enrollmentEnabled: toBool(d.enrollmentEnabled, DEFAULT_LOYALTY_SETTINGS.enrollmentEnabled),
     earnEnabled: toBool(d.earnEnabled, DEFAULT_LOYALTY_SETTINGS.earnEnabled),
     redemptionEnabled,
-    spendPerPointMinor: clampSpendPerPoint(d.spendPerPointMinor),
+    ...readEarnRate(d),
     pointValueMinor,
     redemptionMinPoints: toNonNegativeInt(d.redemptionMinPoints, DEFAULT_LOYALTY_SETTINGS.redemptionMinPoints),
     redemptionMaxPoints: toNonNegativeInt(d.redemptionMaxPoints, DEFAULT_LOYALTY_SETTINGS.redemptionMaxPoints),

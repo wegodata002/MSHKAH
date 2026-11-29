@@ -10,9 +10,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT, useLocale } from "@/components/providers/locale-provider";
 import { cn } from "@/lib/utils";
-import { ClubCard, ClubHero, ClubPerk, formatIlsShort } from "@/features/club/club-ui";
+import { ClubCard, ClubHero, ClubPerk } from "@/features/club/club-ui";
 import type { LoyaltyMeResponse } from "@/lib/loyalty/types";
 import { BackLink } from "@/components/layout/back-link";
+import { earnRateBadge, earnRateText, pointValueText } from "@/features/club/club-rate";
 
 type Mode = "join" | "login";
 
@@ -71,7 +72,9 @@ export default function ClubJoinPage() {
   // When sign-up is closed, members can still log in.
   const effectiveMode: Mode = enrollmentClosed ? "login" : mode;
   const canSend = Boolean(email.trim()) && (effectiveMode === "login" || Boolean(name.trim()));
-  const ratio = formatIlsShort(settings?.spendPerPointMinor ?? 10000);
+  // "N points for every ₪S" and, while points can be used, "Each point is worth ₪X" (Club settings).
+  const pointValue = pointValueText(t, settings);
+  const pointsPerk = pointValue ? `${earnRateText(t, settings)} · ${pointValue}` : earnRateText(t, settings);
   const coffeeCups = settings?.coffeeCupsForGift ?? COFFEE_CUPS_FOR_GIFT;
   const terms = settings?.[`terms${locale === "en" ? "En" : locale === "ar" ? "Ar" : "He"}` as const] ?? "";
 
@@ -119,7 +122,7 @@ export default function ClubJoinPage() {
           <p className="mt-2 text-sm opacity-85 md:text-base">{t("club2.join.subtitle")}</p>
           <div className="mt-5 grid gap-2.5 sm:grid-cols-3">
             <ClubPerk title={t("club2.perk.free.title")} body={t("club2.perk.free.body")} />
-            <ClubPerk title={`${ratio} = ⭐`} body={t("club2.perk.points.body").replace("{ils}", ratio)} />
+            <ClubPerk title={earnRateBadge(settings)} body={pointsPerk} />
             {/* "N+1 = 🎁" (Club settings: cups for a free cup) only while the coffee card is on; the digital-card perk otherwise. */}
             {settings?.coffeeCardEnabled ? (
               <ClubPerk title={`${coffeeCups + 1} = 🎁`} body={t("club3.perk.coffee.body").replace("{cups}", String(coffeeCups))} />
