@@ -142,7 +142,7 @@ describe("welcome gift from the settings: new members only", () => {
     expect(welcomeGiftLine({ type: "percent", value: 10, minOrder: 0 }, "en")).toBe("After verifying, you'll get a 10% discount code for your first purchase.");
     expect(welcomeGiftLine(gift, "ar")).toContain("₪15");
     expect(renderClubVerificationCodeEmail({ code: "123456", minutesValid: 10, locale: "he", welcomeGift: gift }).html).toContain("₪15");
-    const welcome = renderClubWelcomeEmail({ memberNumber: "M-1", spendPerPointIls: 100, accountUrl: "https://x/club/me", showMarketingConsent: false, coupon: { code: "MK-AAAA-BBBB", terms: gift, expiresAt: "2026-12-01T10:00:00.000Z" } });
+    const welcome = renderClubWelcomeEmail({ memberNumber: "M-1", earn: { spendIls: 100, points: 1 }, accountUrl: "https://x/club/me", showMarketingConsent: false, coupon: { code: "MK-AAAA-BBBB", terms: gift, expiresAt: "2026-12-01T10:00:00.000Z" } });
     expect(welcome.html).toContain("המתנה שלך: ₪15 הנחה");
     expect(welcome.html).toContain("בהזמנה מעל ₪50");
   });

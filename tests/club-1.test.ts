@@ -49,19 +49,19 @@ describe("free sign-up", () => {
 });
 
 describe("points: every ₪X = 1 point", () => {
-  it("default ₪100 per point", () => {
-    expect(DEFAULT_LOYALTY_SETTINGS.spendPerPointMinor).toBe(10000);
-    expect(parseLoyaltySettings({}).spendPerPointMinor).toBe(10000);
+  it("default ₪100 = 1 point", () => {
+    expect(DEFAULT_LOYALTY_SETTINGS).toMatchObject({ earnSpendMinor: 10000, earnPoints: 1 });
+    expect(parseLoyaltySettings({})).toMatchObject({ earnSpendMinor: 10000, earnPoints: 1 });
   });
 
-  it("the manager's value is kept; out-of-range values fall back to ₪100", () => {
-    expect(parseLoyaltySettings({ spendPerPointMinor: 5000 }).spendPerPointMinor).toBe(5000);
-    expect(parseLoyaltySettings({ spendPerPointMinor: 50 }).spendPerPointMinor).toBe(10000);
-    expect(parseLoyaltySettings({ spendPerPointMinor: 2_000_000 }).spendPerPointMinor).toBe(10000);
+  it("an older saved value (₪X = 1 point) is read as every ₪X = 1 point; out-of-range values fall back to ₪100", () => {
+    expect(parseLoyaltySettings({ spendPerPointMinor: 5000 })).toMatchObject({ earnSpendMinor: 5000, earnPoints: 1 });
+    expect(parseLoyaltySettings({ spendPerPointMinor: 50 })).toMatchObject({ earnSpendMinor: 10000, earnPoints: 1 });
+    expect(parseLoyaltySettings({ spendPerPointMinor: 2_000_000 })).toMatchObject({ earnSpendMinor: 10000, earnPoints: 1 });
   });
 
   it("the old points-per-₪100 field is no longer read", () => {
-    expect(parseLoyaltySettings({ earnPointsPer100: 10 } as Record<string, unknown>).spendPerPointMinor).toBe(10000);
+    expect(parseLoyaltySettings({ earnPointsPer100: 10 } as Record<string, unknown>)).toMatchObject({ earnSpendMinor: 10000, earnPoints: 1 });
   });
 
   it('"₪100" / "₪12.50" display', () => {
@@ -87,7 +87,7 @@ describe("welcome email", () => {
     const mail = renderClubWelcomeEmail({
       memberNumber: "M-1234-ABCD",
       displayName: "דנה",
-      spendPerPointIls: 100,
+      earn: { spendIls: 100, points: 1 },
       joinFeeIls: 0,
       accountUrl: "https://example.com/club/me",
       showMarketingConsent: true,
@@ -101,7 +101,7 @@ describe("welcome email", () => {
   it("joining is free: no welcome email shows a join fee", () => {
     const mail = renderClubWelcomeEmail({
       memberNumber: "M-1",
-      spendPerPointIls: 100,
+      earn: { spendIls: 100, points: 1 },
       accountUrl: "https://example.com/club/me",
       showMarketingConsent: false,
     });

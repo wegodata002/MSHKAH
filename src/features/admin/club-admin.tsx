@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ClubMembersTab } from "@/features/admin/club-members";
-import { Loader2, Save, Send, ShieldAlert, Sparkles } from "lucide-react";
+import { Loader2, RefreshCw, Save, Send, ShieldAlert, Sparkles } from "lucide-react";
 import { AdminPageHeader } from "@/features/admin/components/admin-page-header";
 import { AdminCard } from "@/features/admin/components/admin-card";
 import { Button } from "@/components/ui/button";
@@ -11,14 +11,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/components/providers/locale-provider";
 import {
+  loadLoyaltySettings,
   saveLoyaltySettings,
   sendLoyaltyTestEmail,
-  subscribeToLoyaltySettings,
 } from "@/services/loyaltyService";
-import {
-  DEFAULT_LOYALTY_SETTINGS,
-  type LoyaltySettings,
-} from "@/lib/loyalty/types";
+import type { LoyaltySettings } from "@/lib/loyalty/types";
+import { EarnRateField, earnRateInvalid } from "@/features/admin/club-earn-rate";
 import { pausedCapabilities } from "@/lib/loyalty/settings";
 import { fromMinor, toMinor } from "@/lib/loyalty/points-math";
 import { CoffeeCupsCard, MemberDiscountsCard, WelcomeGiftCard } from "@/features/admin/club-gift-settings";
@@ -75,19 +73,34 @@ function ClubSettingsPanel({ tabs }: { tabs: ReactNode }) {
   const t = useT();
   const [settings, setSettings] = useState<LoyaltySettings | null>(null);
   const [draft, setDraft] = useState<LoyaltySettings | null>(null);
+  // The form exists only once the saved values have loaded: a failed read never becomes "the defaults"
+  // (a form with defaults would overwrite the real values on Save).
+  const [loadState, setLoadState] = useState<"loading" | "error" | "denied" | "ready">("loading");
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState(false);
   const [testEmail, setTestEmail] = useState("");
   const [testSending, setTestSending] = useState(false);
   const [testStatus, setTestStatus] = useState<string | null>(null);
 
   useEffect(() => {
-    const unsubscribe = subscribeToLoyaltySettings((data) => {
-      setSettings(data);
-      setDraft((current) => current ?? data);
+    let active = true;
+    setLoadState("loading");
+    void loadLoyaltySettings().then((result) => {
+      if (!active) return;
+      if (result.success) {
+        setSettings(result.data);
+        setDraft(result.data);
+        setLoadState("ready");
+      } else {
+        setLoadState(result.code === "PERMISSION_DENIED" || result.error === "PERMISSION_DENIED" ? "denied" : "error");
+      }
     });
-    return () => unsubscribe();
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [loadAttempt]);
 
   const dirty = useMemo(() => {
     if (!settings || !draft) return false;
@@ -98,20 +111,38 @@ function ClubSettingsPanel({ tabs }: { tabs: ReactNode }) {
   // Welcome gift and coffee card: out of range = can't save (the server refuses it too).
   const invalid =
     !!draft &&
-    (welcomeGiftError({ type: draft.welcomeGiftType, value: draft.welcomeGiftValue, days: draft.welcomeGiftDays, minOrder: draft.welcomeGiftMinOrder }) !== null ||
+    (earnRateInvalid(draft) ||
+      welcomeGiftError({ type: draft.welcomeGiftType, value: draft.welcomeGiftValue, days: draft.welcomeGiftDays, minOrder: draft.welcomeGiftMinOrder }) !== null ||
       !(Number.isInteger(draft.coffeeCupsForGift) && draft.coffeeCupsForGift >= COFFEE_CUPS_LIMITS.min && draft.coffeeCupsForGift <= COFFEE_CUPS_LIMITS.max));
 
-  if (!draft) {
+  if (loadState !== "ready" || !draft) {
     return (
-      <div className="flex justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-turquoise" />
+      <div className="space-y-6">
+        <AdminPageHeader title={t("admin.club.title")} subtitle={t("admin.club.subtitle")} />
+        {tabs}
+        {loadState === "loading" ? (
+          <div className="flex justify-center py-12" data-club-settings-loading>
+            <Loader2 className="h-8 w-8 animate-spin text-turquoise" />
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-900" role="alert" data-club-settings-error>
+            <p className="font-semibold">{t(loadState === "denied" ? "admin.club.load.denied" : "admin.club.load.error")}</p>
+            {loadState === "error" ? (
+              <Button type="button" variant="outline" className="mt-3 h-10 rounded-xl" onClick={() => setLoadAttempt((n) => n + 1)}>
+                <RefreshCw className="h-4 w-4" />
+                {t("admin.club.load.retry")}
+              </Button>
+            ) : null}
+          </div>
+        )}
       </div>
     );
   }
 
   async function save() {
-    if (!draft) return;
+    if (!draft || loadState !== "ready") return;
     setSaving(true);
+    setSaveError(false);
     const result = await saveLoyaltySettings(draft);
     setSaving(false);
     if (result.success) {
@@ -119,6 +150,8 @@ function ClubSettingsPanel({ tabs }: { tabs: ReactNode }) {
       setDraft(result.data);
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
+    } else {
+      setSaveError(true);
     }
   }
 
@@ -148,6 +181,12 @@ function ClubSettingsPanel({ tabs }: { tabs: ReactNode }) {
         }
       />
       {tabs}
+
+      {saveError ? (
+        <p className="rounded-2xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-900" role="alert" data-club-save-error>
+          {t("admin.club.saveError")}
+        </p>
+      ) : null}
 
       {paused.length > 0 ? (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
@@ -217,25 +256,8 @@ function ClubSettingsPanel({ tabs }: { tabs: ReactNode }) {
 
       <AdminCard title={t("admin.club.values.title")}>
         <div className="grid gap-4 md:grid-cols-2">
-          {/* Sign-up is free, so there is no join fee to set. One point for every ₪X of spend. */}
-          <div>
-            <Label htmlFor="spendPerPoint">{t("admin.club.values.spendPerPoint")}</Label>
-            <Input
-              id="spendPerPoint"
-              type="number"
-              min="1"
-              max="10000"
-              step="1"
-              value={fromMinor(draft.spendPerPointMinor)}
-              onChange={(event) => {
-                const ils = Math.min(10000, Math.max(1, Math.round(Number(event.target.value || 0))));
-                patch({ spendPerPointMinor: toMinor(ils) });
-              }}
-            />
-            <p className="mt-1 text-xs text-coffee/60">
-              {t("admin.club.values.spendPerPointHint").replace("{ils}", String(fromMinor(draft.spendPerPointMinor)))}
-            </p>
-          </div>
+          {/* Sign-up is free, so there is no join fee to set. "Every ₪S spent = N points", with a preview. */}
+          <EarnRateField draft={draft} patch={patch} />
           <div>
             <Label htmlFor="pointValue">{t("admin.club.values.pointValue")}</Label>
             <Input
@@ -409,7 +431,3 @@ function ToggleRow({
     </label>
   );
 }
-
-// `DEFAULT_LOYALTY_SETTINGS` is referenced here only so that TypeScript keeps
-// the import alive and the admin bundle can round-trip saved shape → default.
-void DEFAULT_LOYALTY_SETTINGS;

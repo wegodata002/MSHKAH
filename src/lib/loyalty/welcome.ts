@@ -8,7 +8,18 @@ import { getPublicSiteUrl } from "@/lib/email/config";
 import { readLoyaltySettings, setWelcomeEmailStatus } from "@/lib/loyalty/admin/members";
 import { fromMinor } from "@/lib/loyalty/points-math";
 import { loyaltyLog } from "@/lib/loyalty/admin/log";
-import type { LoyaltyMember } from "@/lib/loyalty/types";
+import type { LoyaltyMember, LoyaltySettings } from "@/lib/loyalty/types";
+import { isRedemptionConfigured } from "@/lib/loyalty/settings";
+
+/** The rate lines of the welcome email, from Club settings: "N points for every ₪S", and the point value while points can be used. */
+export function welcomeEmailRate(
+  settings: Pick<LoyaltySettings, "earnSpendMinor" | "earnPoints" | "pointValueMinor" | "pointValueApproved" | "redemptionEnabled">
+): { earn: { spendIls: number; points: number }; pointValueIls?: number } {
+  return {
+    earn: { spendIls: fromMinor(settings.earnSpendMinor), points: settings.earnPoints },
+    pointValueIls: settings.redemptionEnabled && isRedemptionConfigured(settings) ? fromMinor(settings.pointValueMinor) : undefined,
+  };
+}
 
 /**
  * Welcome email after a member becomes active (free sign-up, or the older paid flow).
@@ -28,7 +39,7 @@ export async function sendClubWelcomeEmail(db: Firestore, memberId: string): Pro
       coupon: coupon && coupon.status === "active" ? { code: coupon.code, terms: couponTerms(coupon), expiresAt: coupon.expiresAt } : undefined,
       memberNumber: member.memberNumber,
       displayName: member.displayName,
-      spendPerPointIls: fromMinor(settings.spendPerPointMinor),
+      ...welcomeEmailRate(settings),
       accountUrl: `${getPublicSiteUrl()}/club/me`,
       showMarketingConsent: !member.consentMarketing,
     });

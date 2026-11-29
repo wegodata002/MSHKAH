@@ -54,27 +54,39 @@ export function qualifyingAmountMinor(input: {
  */
 export function pointsForAmount(input: {
   qualifyingAmountMinor: number;
-  /** Spend (agorot) that earns one point, e.g. 10000 = every ₪100 = 1 point. */
+  /** Spend (agorot) that earns `pointsPerSpend` points, e.g. 10000 = every ₪100. */
   spendPerPointMinor: number;
+  /** Points earned for every `spendPerPointMinor` (default 1): "every ₪100 = 5 points". */
+  pointsPerSpend?: number;
   roundingMode?: LoyaltyRoundingMode;
   /** Unconverted spend (agorot) left from earlier orders, if the caller keeps it. 0 for stateless use. */
   carryMinor?: number;
 }): { points: number; carryMinor: number } {
   const amount = Math.max(0, Math.floor(input.qualifyingAmountMinor || 0));
   const spend = Math.max(0, Math.floor(input.spendPerPointMinor || 0));
+  const per = earnPointsOrOne(input.pointsPerSpend);
   const carry = input.carryMinor ?? 0;
   if (amount === 0 || spend === 0) {
     return { points: 0, carryMinor: carry };
   }
-  const total = amount + carry;
+  // Integer domain: agorot × points per step. One point costs `spend` units.
+  const total = (amount + carry) * per;
   const whole = Math.floor(total / spend);
-  const remainder = total - whole * spend;
+  const remainderUnits = total - whole * spend;
   const mode = input.roundingMode ?? "down";
-  if (mode === "nearest" && remainder * 2 >= spend) {
+  if (mode === "nearest" && remainderUnits * 2 >= spend) {
     // Nearest: half a point or more rounds up; the carry becomes the (negative) borrowed part.
-    return { points: whole + 1, carryMinor: remainder - spend };
+    return { points: whole + 1, carryMinor: -Math.ceil((spend - remainderUnits) / per) };
   }
-  return { points: whole, carryMinor: remainder };
+  // Back to agorot, rounded to the nearest agora: when one point costs a fraction of an agora (₪100 / 3),
+  // rounding down every order would lose a point over a run of orders; to the nearest keeps it (±½ agora).
+  // With 1 point per step the remainder is already whole agorot, exactly as before.
+  return { points: whole, carryMinor: Math.round(remainderUnits / per) };
+}
+
+/** Points per spend step: a whole number 1…1000; anything else counts as 1 (the old "₪X = 1 point"). */
+export function earnPointsOrOne(value: unknown): number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 1000 ? value : 1;
 }
 
 /**
@@ -85,6 +97,7 @@ export function earnWithCarry(input: {
   qualifyingAmountMinor: number;
   carryMinor: number | undefined;
   spendPerPointMinor: number;
+  pointsPerSpend?: number;
   roundingMode?: LoyaltyRoundingMode;
 }): { points: number; carryMinor: number } {
   const carry = Number.isFinite(input.carryMinor) ? Math.max(0, Math.floor(input.carryMinor ?? 0)) : 0;
@@ -92,16 +105,23 @@ export function earnWithCarry(input: {
   return pointsForAmount({
     qualifyingAmountMinor: input.qualifyingAmountMinor,
     spendPerPointMinor: input.spendPerPointMinor,
+    pointsPerSpend: input.pointsPerSpend,
     roundingMode: input.roundingMode,
     carryMinor: carry,
   });
 }
 
-/** Spend still needed for the next point (agorot). */
-export function spendToNextPoint(carryMinor: number | undefined, spendPerPointMinor: number): number {
+/** Spend still needed for the next point (agorot, rounded up to a whole agora). */
+export function spendToNextPoint(carryMinor: number | undefined, spendPerPointMinor: number, pointsPerSpend?: number): number {
   const spend = Math.max(1, Math.floor(spendPerPointMinor || 0));
-  const carry = Math.max(0, Math.floor(carryMinor ?? 0)) % spend;
-  return spend - carry;
+  const per = earnPointsOrOne(pointsPerSpend);
+  const units = (Math.max(0, Math.floor(carryMinor ?? 0)) * per) % spend;
+  return Math.max(1, Math.ceil((spend - units) / per));
+}
+
+/** Spend (agorot) that buys one point: ₪100 for 5 points = 2000. May be fractional (₪100 / 3). */
+export function spendPerSinglePointMinor(spendMinor: number, pointsPerSpend?: number): number {
+  return Math.max(1, Math.floor(spendMinor || 0)) / earnPointsOrOne(pointsPerSpend);
 }
 
 // ──────────────────────────────────────────────────────────────────────

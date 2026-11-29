@@ -4,7 +4,7 @@ import { getAdminDb } from "@/lib/firebase/admin";
 import { sendMishkahEmail } from "@/lib/email/send";
 import { renderClubWelcomeEmail } from "@/lib/email/loyalty-templates";
 import { readLoyaltySettings } from "@/lib/loyalty/admin/members";
-import { fromMinor } from "@/lib/loyalty/points-math";
+import { welcomeEmailRate } from "@/lib/loyalty/welcome";
 import { getPublicSiteUrl } from "@/lib/email/config";
 
 export const runtime = "nodejs";
@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
   const content = renderClubWelcomeEmail({
     memberNumber: "M-0000-TEST",
     displayName: "בדיקה",
-    spendPerPointIls: fromMinor(settings.spendPerPointMinor),
+    ...welcomeEmailRate(settings),
     accountUrl: `${getPublicSiteUrl()}/club/me`,
     showMarketingConsent: true,
   });

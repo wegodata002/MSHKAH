@@ -73,7 +73,8 @@ export async function writeLoyaltySettings(
     updatedAt: now,
     updatedBy: actor,
   });
-  await ref.set(merged, { merge: true });
+  // Also keep the old single field ("₪X = 1 point", rounded) so a rolled-back version reads a close rate.
+  await ref.set({ ...merged, spendPerPointMinor: Math.max(100, Math.round(merged.earnSpendMinor / merged.earnPoints)) }, { merge: true });
   loyaltyLog("settings.update", { actor });
   return merged;
 }
@@ -395,7 +396,8 @@ export async function awardOrderPoints(
     const award = earnWithCarry({
       qualifyingAmountMinor: input.qualifyingAmountMinor,
       carryMinor: member.pointsCarryMinor,
-      spendPerPointMinor: settings.spendPerPointMinor,
+      spendPerPointMinor: settings.earnSpendMinor,
+      pointsPerSpend: settings.earnPoints,
       roundingMode: settings.roundingMode,
     });
     const carryMinor = Math.max(0, award.carryMinor);

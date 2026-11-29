@@ -13,7 +13,8 @@ import { ClubCard, ClubHero, formatIlsShort } from "@/features/club/club-ui";
 import { ClubCoupons } from "@/features/club/club-coupons";
 import { ClubCoffeeCard } from "@/features/club/club-coffee-card";
 import type { LoyaltyMeResponse } from "@/lib/loyalty/types";
-import { spendToNextPoint } from "@/lib/loyalty/points-math";
+import { spendPerSinglePointMinor, spendToNextPoint } from "@/lib/loyalty/points-math";
+import { clubEarnRate, earnRateText, pointValueText } from "@/features/club/club-rate";
 import { coffeeCardView } from "@/lib/loyalty/coffee";
 import { forgetClubOrders } from "@/lib/orders/my-order-views";
 import { BackLink } from "@/components/layout/back-link";
@@ -179,11 +180,14 @@ function ClubMemberContent() {
   }
 
   const name = member.displayName?.trim() || member.email;
-  const spendPerPoint = settings?.spendPerPointMinor ?? 10000;
-  const ratio = formatIlsShort(spendPerPoint);
-  const remaining = spendToNextPoint(member.pointsCarryMinor, spendPerPoint);
+  // "Every ₪S = N points" (Club settings); one point costs ₪S / N.
+  const earnRate = clubEarnRate(settings);
+  const onePointMinor = spendPerSinglePointMinor(earnRate.spendMinor, earnRate.points);
+  const remaining = spendToNextPoint(member.pointsCarryMinor, earnRate.spendMinor, earnRate.points);
   const toNext = formatIlsShort(remaining);
-  const progressPercent = Math.round(((spendPerPoint - remaining) / spendPerPoint) * 100);
+  const progressPercent = Math.min(100, Math.max(0, Math.round(((onePointMinor - remaining) / onePointMinor) * 100)));
+  const rateLine = earnRateText(t, settings);
+  const pointValue = pointValueText(t, settings);
   const dateLocale = DATE_LOCALES[locale] ?? "he-IL";
   const earnOn = settings?.earnEnabled !== false;
   // The arrow points the way the text reads.
@@ -251,13 +255,18 @@ function ClubMemberContent() {
                     {t("club2.me.toNext").replace("{ils}", toNext)}
                   </span>
                   {" · "}
-                  {t("club2.me.ratio").replace("{ils}", ratio)}
+                  <span data-club-rate>{rateLine}</span>
                 </>
               ) : (
                 t("club2.me.earnPaused")
               )}
               {estimatedValue ? ` · ${t("club2.me.value").replace("{value}", estimatedValue)}` : ""}
             </p>
+            {pointValue ? (
+              <p className="mt-1 text-xs opacity-80" data-club-point-value>
+                {pointValue}
+              </p>
+            ) : null}
             {member.status === "suspended" ? (
               <p className="mt-2 rounded-lg bg-white/15 px-2.5 py-1.5 text-xs font-semibold">{t("club2.me.suspended")}</p>
             ) : null}
