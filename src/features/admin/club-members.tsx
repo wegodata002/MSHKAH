@@ -8,6 +8,8 @@ import { useLocale, useT } from "@/components/providers/locale-provider";
 import { useAuth } from "@/components/providers/auth-provider";
 import { Button } from "@/components/ui/button";
 import { AdminPageHeader } from "@/features/admin/components/admin-page-header";
+import { ShowMoreButton } from "@/components/ui/show-more";
+import { BackButton } from "@/components/layout/back-link";
 import { AdminModal, AdminModalBody, AdminModalFooter, AdminModalHeader, AdminModalTitle } from "@/features/admin/components/admin-modal";
 import { clientAdminFetch, isPermissionDenied } from "@/lib/auth/client-admin-fetch";
 import { useAdminPath } from "@/hooks/useAdminPath";
@@ -310,13 +312,9 @@ export function ClubMembersTab({ tabs }: { tabs: ReactNode }) {
               </tbody>
             </table>
           </div>
-          {filtered.length > shown && (
-            <div className="flex justify-center">
-              <Button type="button" variant="outline" onClick={() => setShown((n) => n + PAGE)} data-members-more>
-                {t("admin.clubMembers.more")}
-              </Button>
-            </div>
-          )}
+          {/* "Show more (N)": stats are loaded only for the rows on screen, PAGE at a time. */}
+          <ShowMoreButton hidden={filtered.length - shown} onClick={() => setShown((n) => n + PAGE)} data-members-more />
+
         </>
       )}
 
@@ -417,6 +415,8 @@ function MemberDetail({
       >
         <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-beige-dark/20 bg-cream px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] dark:bg-[#1a1412]">
           <div className="min-w-0">
+            {/* Full screen on a phone: "← Back"; on a computer (side panel) the ✕ closes it. */}
+            <BackButton onBack={onClose} className="-ms-1 md:hidden" />
             <p className="flex items-center gap-2 font-display text-lg font-bold text-dark-brown">
               <span className="truncate">{member.name || "—"}</span>
               <StatusBadge status={member.status} />
@@ -425,7 +425,7 @@ function MemberDetail({
               <span dir="ltr">{member.email}</span> · {t("admin.clubMembers.since").replace("{date}", dateText(member.joinedAt))}
             </p>
           </div>
-          <button type="button" onClick={onClose} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-beige/50" aria-label={t("admin.clubMembers.close")} data-member-close>
+          <button type="button" onClick={onClose} className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-beige/50 md:flex" aria-label={t("admin.clubMembers.close")} data-member-close>
             <X className="h-5 w-5" />
           </button>
         </div>

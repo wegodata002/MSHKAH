@@ -26,6 +26,8 @@ import {
   AdminModalTitle,
 } from "@/features/admin/components/admin-modal";
 import { Badge } from "@/components/ui/badge";
+import { ShowMoreButton, useShowMore } from "@/components/ui/show-more";
+import { ADMIN_LIST_STEP } from "./components/admin-list-steps";
 import { getInitials, formatDateShort, displayPrice } from "@/lib/utils";
 import { useT } from "@/components/providers/locale-provider";
 import { AdminPageHeader } from "./components/admin-page-header";
@@ -52,6 +54,7 @@ export function CustomersAdmin() {
   const visibleCustomers = onlyMembers
     ? customers.filter((customer) => Boolean(customerIsMember(customer)))
     : customers;
+  const moreCustomers = useShowMore(visibleCustomers, ADMIN_LIST_STEP, onlyMembers);
 
   const statusLabel = (status: OrderStatus) => t(`admin.status.${status}`);
 
@@ -169,7 +172,7 @@ export function CustomersAdmin() {
                 </tr>
               </thead>
               <tbody>
-                {visibleCustomers.map((customer, i) => (
+                {moreCustomers.visible.map((customer, i) => (
                   <motion.tr
                     key={customer.id}
                     initial={{ opacity: 0 }}
@@ -225,6 +228,7 @@ export function CustomersAdmin() {
               </tbody>
             </table>
           </div>
+          <ShowMoreButton hidden={moreCustomers.hidden} onClick={moreCustomers.showMore} className="my-3" />
         </div>
       )}
 

@@ -22,6 +22,7 @@ import { fromMinor, toMinor } from "@/lib/loyalty/points-math";
 import { CoffeeCupsCard, MemberDiscountsCard, WelcomeGiftCard } from "@/features/admin/club-gift-settings";
 import { welcomeGiftError } from "@/lib/loyalty/gift";
 import { COFFEE_CUPS_LIMITS } from "@/lib/loyalty/coffee";
+import { UnsavedChangesBar, useUnsavedChangesGuard } from "./components/unsaved-changes-bar";
 
 /**
  * Admin club panel. Three cards:
@@ -106,6 +107,8 @@ function ClubSettingsPanel({ tabs }: { tabs: ReactNode }) {
     if (!settings || !draft) return false;
     return JSON.stringify(settings) !== JSON.stringify(draft);
   }, [settings, draft]);
+  // Leaving with unsaved changes (link, tab close, browser Back) asks first.
+  useUnsavedChangesGuard(dirty);
 
   const paused = draft ? pausedCapabilities(draft) : [];
   // Welcome gift and coffee card: out of range = can't save (the server refuses it too).
@@ -396,6 +399,17 @@ function ClubSettingsPanel({ tabs }: { tabs: ReactNode }) {
           <p className="mt-2 text-xs text-red-700">{t("admin.club.testEmail.failed").replace("{code}", testStatus)}</p>
         ) : null}
       </AdminCard>
+
+      <UnsavedChangesBar
+        visible={dirty}
+        saving={saving}
+        onSave={() => void save()}
+        onDiscard={() => {
+          setDraft(settings);
+          setSaveError(false);
+        }}
+        saveDisabled={invalid}
+      />
     </div>
   );
 }

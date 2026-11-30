@@ -41,24 +41,34 @@ export const DEFAULT_VISIBLE_COLUMNS: InventoryColumnId[] = [
 ];
 
 export const DEFAULT_COLUMN_WIDTH: Record<InventoryColumnId, number> = {
-  product: 220,
-  category: 130,
-  source: 180,
-  supplier: 140,
-  opening: 96,
-  incoming: 96,
-  consumption: 96,
-  current: 110,
-  unit: 128,
-  lastPrice: 120,
-  best: 150,
-  status: 120,
+  product: 200,
+  category: 120,
+  source: 150,
+  supplier: 130,
+  opening: 80,
+  incoming: 80,
+  consumption: 84,
+  current: 96,
+  unit: 104,
+  lastPrice: 104,
+  best: 130,
+  status: 110,
   actions: 64,
-  priceInc: 120,
-  paid: 120,
-  conversion: 140,
-  notes: 160,
+  priceInc: 110,
+  paid: 110,
+  conversion: 130,
+  notes: 150,
 };
+
+/** Horizontal padding of every cell (px-2 on each side): part of the column's real width. */
+export const CELL_PADDING_X = 16;
+/** The checkbox column (sticky at the start). */
+export const CHECKBOX_COLUMN_WIDTH = 40;
+
+/** Below this width (tablet, small laptop) the less important columns start hidden. */
+export const NARROW_TABLE_MAX_WIDTH = 1279.98;
+/** Hidden by default on a narrow screen; each can be shown again from "Columns". */
+export const NARROW_DEFAULT_HIDDEN: InventoryColumnId[] = ["category", "source", "supplier", "opening", "best"];
 
 const DENSITY_HEIGHT: Record<InventoryDensity, number> = {
   compact: 32,
@@ -71,11 +81,15 @@ export type InventoryViewPrefs = {
   density: InventoryDensity;
   rowHeight: number;
   hidden: InventoryColumnId[];
+  /** Hidden columns on a narrow screen (below 1280px), kept apart so the desktop choice is not lost. */
+  hiddenNarrow: InventoryColumnId[];
   widths: Partial<Record<InventoryColumnId, number>>;
 };
 
+const BASE_HIDDEN: InventoryColumnId[] = ["priceInc", "paid", "conversion", "notes"];
+
 export function defaultInventoryView(): InventoryViewPrefs {
-  return { mode: "normal", density: "regular", rowHeight: DENSITY_HEIGHT.regular, hidden: ["priceInc", "paid", "conversion", "notes"], widths: {} };
+  return { mode: "normal", density: "regular", rowHeight: DENSITY_HEIGHT.regular, hidden: [...BASE_HIDDEN], hiddenNarrow: [...BASE_HIDDEN, ...NARROW_DEFAULT_HIDDEN], widths: {} };
 }
 
 export function columnWidth(prefs: InventoryViewPrefs, id: InventoryColumnId): number {
@@ -97,9 +111,23 @@ export function densityHeight(density: InventoryDensity): number {
   return DENSITY_HEIGHT[density];
 }
 
-export function visibleInventoryColumns(prefs: InventoryViewPrefs): InventoryColumnId[] {
-  const hidden = new Set(prefs.hidden);
+export function visibleInventoryColumns(prefs: InventoryViewPrefs, narrow = false): InventoryColumnId[] {
+  const hidden = new Set(narrow ? prefs.hiddenNarrow : prefs.hidden);
   return INVENTORY_COLUMNS.filter((id) => id === "product" || id === "actions" || !hidden.has(id));
+}
+
+/** A column's real width on screen: its content width plus the cell padding. */
+export function columnOuterWidth(prefs: InventoryViewPrefs, id: InventoryColumnId): number {
+  return columnWidth(prefs, id) + CELL_PADDING_X;
+}
+
+/**
+ * The table's width: the checkbox column plus every visible column WITH its padding. (The sum of
+ * the content widths alone made the table ~16px per column too narrow: the browser squeezed the
+ * columns and the fixed-width content spilled into the next column, under the sticky product.)
+ */
+export function inventoryTableWidth(prefs: InventoryViewPrefs, columns: readonly InventoryColumnId[]): number {
+  return CHECKBOX_COLUMN_WIDTH + columns.reduce((sum, id) => sum + columnOuterWidth(prefs, id), 0);
 }
 
 export function resizeInventoryColumn(prefs: InventoryViewPrefs, id: InventoryColumnId, width: number): InventoryViewPrefs {
@@ -113,9 +141,13 @@ export function parseInventoryView(raw: string | null): InventoryViewPrefs {
     const parsed = JSON.parse(raw) as Partial<InventoryViewPrefs>;
     const mode = parsed.mode === "wide" || parsed.mode === "full" ? parsed.mode : "normal";
     const density = parsed.density === "compact" || parsed.density === "comfortable" ? parsed.density : "regular";
-    const hidden = Array.isArray(parsed.hidden)
-      ? parsed.hidden.filter((id): id is InventoryColumnId => INVENTORY_COLUMNS.includes(id as InventoryColumnId) && id !== "product" && id !== "actions")
-      : base.hidden;
+    const cleanHidden = (list: unknown): InventoryColumnId[] | null =>
+      Array.isArray(list)
+        ? list.filter((id): id is InventoryColumnId => INVENTORY_COLUMNS.includes(id as InventoryColumnId) && id !== "product" && id !== "actions")
+        : null;
+    const hidden = cleanHidden(parsed.hidden) ?? base.hidden;
+    // Saved before the narrow list existed: the desktop choice plus the narrow defaults.
+    const hiddenNarrow = cleanHidden(parsed.hiddenNarrow) ?? [...new Set([...hidden, ...NARROW_DEFAULT_HIDDEN])];
     const widths: InventoryViewPrefs["widths"] = {};
     if (parsed.widths && typeof parsed.widths === "object") {
       for (const id of INVENTORY_COLUMNS) {
@@ -128,6 +160,7 @@ export function parseInventoryView(raw: string | null): InventoryViewPrefs {
       density,
       rowHeight: clampRowHeight(typeof parsed.rowHeight === "number" ? parsed.rowHeight : DENSITY_HEIGHT[density]),
       hidden,
+      hiddenNarrow,
       widths,
     };
   } catch {

@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AdminPageHeader } from "@/features/admin/components/admin-page-header";
+import { ShowMoreButton, useShowMore } from "@/components/ui/show-more";
+import { ADMIN_LIST_STEP } from "@/features/admin/components/admin-list-steps";
 import { AdminModal, AdminModalBody, AdminModalFooter, AdminModalHeader, AdminModalTitle } from "@/features/admin/components/admin-modal";
 import { clientAdminFetch } from "@/lib/auth/client-admin-fetch";
 import { couponDisplayName, couponStatus, type CouponInput, type CouponStatus, type StoreCoupon } from "@/lib/coupons/store-coupons";
@@ -99,6 +101,7 @@ export function CouponsAdmin() {
       ),
     [items, filter, query, now]
   );
+  const moreCoupons = useShowMore(shown, ADMIN_LIST_STEP, `${filter}|${query}`);
 
   const errorText = (code?: string) => t(code && ERROR_KEYS.has(code) ? `admin.coupons.error.${code}` : "admin.coupons.error.generic");
 
@@ -238,7 +241,7 @@ export function CouponsAdmin() {
         <>
           {/* Phone: cards. */}
           <ul className="space-y-3 md:hidden" data-coupon-cards>
-            {shown.map((item) => (
+            {moreCoupons.visible.map((item) => (
               <li key={item.code} className="rounded-2xl bg-warm-white p-4 shadow-soft dark:bg-white/5" data-coupon={item.code}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -275,7 +278,7 @@ export function CouponsAdmin() {
                 </tr>
               </thead>
               <tbody>
-                {shown.map((item) => (
+                {moreCoupons.visible.map((item) => (
                   <tr key={item.code} className="border-b border-beige-dark/10 last:border-0" data-coupon={item.code}>
                     <td className="px-3 py-2.5 font-mono font-bold" dir="ltr">{item.code}</td>
                     <td className="px-3 py-2.5">{couponDisplayName(item.name, locale)}</td>
@@ -297,6 +300,7 @@ export function CouponsAdmin() {
               </tbody>
             </table>
           </div>
+          <ShowMoreButton hidden={moreCoupons.hidden} onClick={moreCoupons.showMore} className="my-3" />
         </>
       )}
 

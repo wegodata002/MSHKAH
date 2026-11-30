@@ -24,6 +24,7 @@ import {
 } from "@/lib/info-pages/content";
 import { AdminToastStack, createToast, type AdminToast } from "@/features/admin/components/admin-toast";
 import { AdminPageHeader } from "./components/admin-page-header";
+import { UnsavedChangesBar, useUnsavedChangesGuard } from "./components/unsaved-changes-bar";
 import { cn, formatDate } from "@/lib/utils";
 import type { Locale } from "@/lib/i18n/types";
 
@@ -76,6 +77,9 @@ export function InfoPagesAdmin() {
   const page = pages?.[pageId];
   const draft = edits[pageId] ?? page?.draft ?? null;
   const dirty = Boolean(edits[pageId]);
+  // Any page with unsaved edits (they are kept while switching pages): leaving asks first.
+  const anyDirty = Object.values(edits).some(Boolean);
+  useUnsavedChangesGuard(anyDirty);
   const text = draft?.[lang];
   const placeholders = text ? placeholdersIn(text) : [];
   const check = draft ? checkPublish(pageId, tidyCopy(pageId, draft)) : null;
@@ -292,6 +296,12 @@ export function InfoPagesAdmin() {
           </div>
         </div>
       )}
+      <UnsavedChangesBar
+        visible={dirty}
+        saving={busy === "save"}
+        onSave={() => void run("save")}
+        onDiscard={() => setEdits((current) => ({ ...current, [pageId]: undefined }))}
+      />
       <AdminToastStack toasts={toasts} onDismiss={(id) => setToasts((current) => current.filter((toast) => toast.id !== id))} />
     </div>
   );

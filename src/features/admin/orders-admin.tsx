@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, BadgeCheck, ChefHat, Inbox, PackageCheck, Search, Timer, Wallet } from "lucide-react";
-import Link from "next/link";
+import { BadgeCheck, ChefHat, Inbox, PackageCheck, Search, Timer, Wallet } from "lucide-react";
+import { BackLink } from "@/components/layout/back-link";
 import { useAdminPath } from "@/hooks/useAdminPath";
 import { useOrders } from "@/hooks/useOrders";
 import { useClubMembers } from "@/hooks/useClubMembers";
@@ -385,10 +385,7 @@ export function OrdersAdmin() {
   return (
     <div>
       {fromClub && (
-        <Link href={`${adminPath("club")}?tab=members`} className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-turquoise" data-back-to-members>
-          <ArrowRight className="h-4 w-4 ltr:rotate-180" />
-          {t("admin.clubMembers.back")}
-        </Link>
+        <BackLink href={`${adminPath("club")}?tab=members`} label={t("admin.clubMembers.back")} className="mb-3" />
       )}
       <AdminPageHeader
         title={t("admin.orders.title")}

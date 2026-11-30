@@ -124,7 +124,7 @@ export default function CheckoutPage() {
     items, subtotal, discount, total,
     clearCart, couponCode, applyCoupon, removeCoupon, removeItem,
     couponName, couponBelowMinimum, couponMinOrder, lastCouponMinOrder,
-    bundleLines, updateBundleQuantity, removeBundle, freeDeliveryFrom, hasEndedBundle, openCart,
+    bundleLines, updateBundleQuantity, removeBundle, freeDeliveryFrom, hasEndedBundle,
   } = useCart();
   const [couponInput, setCouponInput] = useState("");
   const [couponError, setCouponError] = useState<string | null>(null);
@@ -562,8 +562,8 @@ export default function CheckoutPage() {
             </motion.div>
           ) : (
             <motion.div key="form" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-              {/* Mid-order: back to the menu with the cart open, not an empty menu. */}
-              <BackLink href="/catalog" mode="href" label={t("checkout.backToMenu")} onNavigate={openCart} className="mb-2" />
+              {/* Back to the previous page of the site (else the menu). The cart opens only when the customer taps it. */}
+              <BackLink href="/catalog" label={t("checkout.backToMenu")} className="mb-2" />
               <h1 className="font-display text-3xl font-bold text-dark-brown">{t("checkout.title")}</h1>
 
               <form onSubmit={handleSubmit} className="mt-8 grid gap-8 lg:grid-cols-5">

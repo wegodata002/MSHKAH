@@ -11,6 +11,7 @@ import { subscribeToAssistantConfig, updateAssistantConfig } from "@/services/as
 import { getLocalizedName } from "@/lib/i18n/localized-content";
 import { isPublicMenuProduct } from "@/lib/menu/category-tree";
 import { displayPrice } from "@/lib/utils";
+import { UnsavedChangesBar, useUnsavedChangesGuard } from "@/features/admin/components/unsaved-changes-bar";
 
 /**
  * Admin → Offers → Recommended: the products of the Offers page's "Recommended" part, in the order
@@ -77,6 +78,9 @@ export function RecommendedOffers() {
     dirty.current = false;
     setStatus({ tone: "ok", text: t("admin.offersHub.saved") });
   };
+
+  // Leaving with an unsaved list (another tab, a link, tab close, browser Back) asks first.
+  useUnsavedChangesGuard(changed);
 
   if (saved === null) return <Loader2 className="h-5 w-5 animate-spin text-turquoise" />;
 
@@ -146,6 +150,17 @@ export function RecommendedOffers() {
           </span>
         )}
       </div>
+
+      <UnsavedChangesBar
+        visible={changed}
+        saving={saving}
+        onSave={() => void save()}
+        onDiscard={() => {
+          dirty.current = false;
+          setStatus(null);
+          setIds(saved);
+        }}
+      />
     </div>
   );
 }

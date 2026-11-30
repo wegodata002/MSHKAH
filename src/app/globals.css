@@ -84,39 +84,55 @@
     min-height: 100dvh;
   }
 
-  /* One scrollbar for the whole site and the admin, light and dark. The standard properties
-     (Chrome 121+, Firefox) win over the ::-webkit-scrollbar rules, which remain for Safari.
+  /* One scrollbar for the whole site and the admin, light and dark: an opaque, clearly visible
+     thumb (light: dark brown-grey on cream, ~3.5:1; dark: light grey on near-black, ~8:1) that
+     darkens / lightens on hover.
+     Chrome and Safari use the ::-webkit-scrollbar rules (10px, hover). The standard
+     scrollbar-color is given ONLY where those rules don't exist (Firefox): in Chrome 121+ setting
+     it would switch the webkit rules off, and with them the hover colour and the width.
      .hide-scrollbar (utilities layer) still hides it where needed. */
   :root {
-    --scrollbar-thumb: rgba(61, 43, 36, 0.32);
-    --scrollbar-thumb-hover: rgba(61, 43, 36, 0.5);
+    --scrollbar-thumb: #8c7b70;
+    --scrollbar-thumb-hover: #5a4038;
+    --scrollbar-track: rgba(61, 43, 36, 0.06);
   }
 
   .dark {
-    --scrollbar-thumb: rgba(248, 243, 237, 0.26);
-    --scrollbar-thumb-hover: rgba(248, 243, 237, 0.42);
+    --scrollbar-thumb: #b8aea6;
+    --scrollbar-thumb-hover: #e5ded8;
+    --scrollbar-track: rgba(248, 243, 237, 0.06);
   }
 
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: var(--scrollbar-thumb) transparent;
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    }
   }
 
   ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 10px;
+    height: 10px;
   }
 
   ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+
+  ::-webkit-scrollbar-corner {
     background: transparent;
   }
 
   ::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
     border-radius: 9999px;
     background-color: var(--scrollbar-thumb);
+    background-clip: padding-box;
   }
 
-  ::-webkit-scrollbar-thumb:hover {
+  ::-webkit-scrollbar-thumb:hover,
+  ::-webkit-scrollbar-thumb:active {
+    border-width: 1px;
     background-color: var(--scrollbar-thumb-hover);
   }
 }
@@ -288,12 +304,14 @@ html.dark .mobile-bottom-nav {
   font-size: 16px;
 }
 
-[data-admin] main table {
+[data-admin] main table,
+table[data-admin-table] {
   border-collapse: separate;
   border-spacing: 0;
 }
 
-[data-admin] main table thead th {
+[data-admin] main table thead th,
+table[data-admin-table] thead th {
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 0;
@@ -302,12 +320,14 @@ html.dark .mobile-bottom-nav {
   color: var(--color-dark-brown);
 }
 
-[data-admin] main table tbody td {
+[data-admin] main table tbody td,
+table[data-admin-table] tbody td {
   font-size: 16px;
   vertical-align: middle;
 }
 
-[data-admin] main table tbody tr:nth-child(even) {
+[data-admin] main table tbody tr:nth-child(even),
+table[data-admin-table] tbody tr:nth-child(even) {
   background: color-mix(in srgb, var(--color-beige) 45%, transparent);
 }
 
@@ -517,8 +537,9 @@ body:has([data-site-footer]) {
   --color-beige: #EDE4D8;
   --color-beige-dark: #D4C4B0;
   --color-glass: rgba(255, 254, 251, 0.72);
-  --scrollbar-thumb: rgba(61, 43, 36, 0.32);
-  --scrollbar-thumb-hover: rgba(61, 43, 36, 0.5);
+  --scrollbar-thumb: #8c7b70;
+  --scrollbar-thumb-hover: #5a4038;
+  --scrollbar-track: rgba(61, 43, 36, 0.06);
   color-scheme: light;
   color: var(--color-dark-brown);
 }
@@ -526,3 +547,23 @@ body:has([data-site-footer]) {
 html.dark:has([data-admin]) .theme-light-island .text-red-600 { color: var(--color-red-600); }
 html.dark:has([data-admin]) .theme-light-island .text-emerald-700 { color: var(--color-emerald-700); }
 html.dark:has([data-admin]) .theme-light-island .text-amber-700 { color: var(--color-amber-700); }
+
+/* Striped rows: the sticky cells (checkbox, product) are opaque, so they get the same stripe
+   mixed into the surface — otherwise they showed as white blocks in every other row. */
+table[data-admin-table] tbody tr:nth-child(even) > .sticky {
+  background-color: color-mix(in srgb, var(--color-beige) 45%, var(--color-warm-white));
+}
+
+/* The sticky product column: a line and a soft shadow on its end edge (left in Hebrew / Arabic,
+   right in English), so the columns that scroll under it read as "under", never cut. */
+.inventory-sticky-edge {
+  --sticky-edge-line: color-mix(in srgb, var(--color-beige-dark) 70%, transparent);
+  --sticky-edge-shadow: rgba(61, 43, 36, 0.22);
+  box-shadow: 1px 0 0 0 var(--sticky-edge-line), 8px 0 10px -8px var(--sticky-edge-shadow);
+}
+.inventory-sticky-edge:dir(rtl) {
+  box-shadow: -1px 0 0 0 var(--sticky-edge-line), -8px 0 10px -8px var(--sticky-edge-shadow);
+}
+.dark .inventory-sticky-edge {
+  --sticky-edge-shadow: rgba(0, 0, 0, 0.6);
+}

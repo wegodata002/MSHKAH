@@ -16,7 +16,8 @@ type InventoryViewContextValue = {
   setMode: (mode: InventoryViewMode) => void;
   setDensity: (density: InventoryDensity) => void;
   setRowHeight: (height: number) => void;
-  toggleColumn: (id: InventoryViewPrefs["hidden"][number]) => void;
+  /** Shows / hides a column; on a narrow screen (below 1280px) the narrow list changes. */
+  toggleColumn: (id: InventoryViewPrefs["hidden"][number], narrow?: boolean) => void;
   setColumnWidth: (id: keyof InventoryViewPrefs["widths"], width: number) => void;
   resetColumns: () => void;
   active: boolean;
@@ -103,10 +104,11 @@ export function InventoryViewProvider({ children }: { children: ReactNode }) {
     },
     setDensity: (density) => setPrefs((current) => ({ ...current, density, rowHeight: densityHeight(density) })),
     setRowHeight: (height) => setPrefs((current) => ({ ...current, rowHeight: height })),
-    toggleColumn: (id) => setPrefs((current) => ({
-      ...current,
-      hidden: current.hidden.includes(id) ? current.hidden.filter((item) => item !== id) : [...current.hidden, id],
-    })),
+    toggleColumn: (id, narrow = false) => setPrefs((current) => {
+      const key = narrow ? "hiddenNarrow" : "hidden";
+      const list = current[key];
+      return { ...current, [key]: list.includes(id) ? list.filter((item) => item !== id) : [...list, id] };
+    }),
     setColumnWidth: (id, width) => setPrefs((current) => ({ ...current, widths: { ...current.widths, [id]: width } })),
     resetColumns: () => setPrefs((current) => ({ ...defaultInventoryView(), mode: current.mode })),
     active,

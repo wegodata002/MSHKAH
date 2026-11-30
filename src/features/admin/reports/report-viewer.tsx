@@ -18,6 +18,7 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer";
 import { useT } from "@/components/providers/locale-provider";
+import { BackButton } from "@/components/layout/back-link";
 import { AdminEmptyState } from "@/features/admin/components/admin-empty-state";
 import { BRAND } from "@/lib/brand";
 import { downloadReportExcel } from "@/lib/reports/excel";
@@ -114,7 +115,7 @@ export function ReportViewer({
     <div className="space-y-4">
       <div className="report-no-print flex flex-wrap items-center justify-between gap-2">
         <div>
-          <button type="button" className="text-sm text-turquoise" onClick={onClose}>{t("common.back")}</button>
+          <BackButton onBack={onClose} className="-ms-1" />
           <h2 className="font-display text-2xl font-semibold text-dark-brown">{title}</h2>
         </div>
         <div className="hidden flex-wrap items-center gap-2 md:flex">

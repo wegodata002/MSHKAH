@@ -43,6 +43,7 @@ import {
 import { useT } from "@/components/providers/locale-provider";
 import { useAdminPath } from "@/hooks/useAdminPath";
 import { AdminPageHeader } from "./components/admin-page-header";
+import { UnsavedChangesBar, useUnsavedChangesGuard } from "./components/unsaved-changes-bar";
 import { normalizeModifierGroupInput } from "@/lib/validation/modifier-normalize";
 import type { ModifierGroup, ProductModifierGroup } from "@/types/modifiers";
 import { cn } from "@/lib/utils";
@@ -271,6 +272,19 @@ export function ProductBuilderAdmin() {
     }
   };
 
+  // Leaving with unsaved links (link, tab close, browser Back) asks first; so does picking another product.
+  useUnsavedChangesGuard(dirty);
+  const pickProduct = (id: string) => {
+    if (id === productId) return;
+    if (dirty && !window.confirm(t("admin.unsaved.switchConfirm"))) return;
+    setProductId(id);
+  };
+  const discard = () => {
+    dirtyRef.current = false;
+    setDirty(false);
+    setDraftLinks(persistedLinks);
+  };
+
   const loading = productsLoading || groupsLoading || linksLoading;
   if (loading) {
     return (
@@ -312,7 +326,7 @@ export function ProductBuilderAdmin() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setProductId(item.id)}
+                  onClick={() => pickProduct(item.id)}
                   className={cn(
                     "flex w-full items-center gap-3 rounded-2xl border p-2.5 text-start transition-colors",
                     productId === item.id
@@ -689,6 +703,8 @@ export function ProductBuilderAdmin() {
           )}
         </AdminModalBody>
       </AdminModal>
+
+      <UnsavedChangesBar visible={dirty} saving={saving} onSave={() => void save()} onDiscard={discard} />
 
       <AdminToastStack
         toasts={toasts}
