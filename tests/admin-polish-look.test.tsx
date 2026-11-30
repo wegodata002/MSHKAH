@@ -123,11 +123,13 @@ describe("✕ in the reading-end corner", () => {
   it("every positioned ✕ in the admin is on the end side", () => {
     const hits = ADMIN_FILES.flatMap((f) => {
       const lines = read(f).split(/\r?\n/);
-      return lines.flatMap((line, i) =>
-        line.includes("<X className") && /absolute[^"]*\b(?:start-|left-|right-)\d/.test(lines.slice(Math.max(0, i - 8), i + 1).join(" "))
-          ? [`${rel(f)}:${i + 1}`]
-          : []
-      );
+      return lines.flatMap((line, i) => {
+        if (!line.includes("<X className")) return [];
+        // The ✕'s own button: the nearest className above it (an icon at the field's start, like 🔍,
+        // may sit just before it and is not the ✕).
+        const own = lines.slice(Math.max(0, i - 8), i).reverse().find((l) => l.includes("className="));
+        return own && /absolute[^"]*\b(?:start-|left-|right-)\d/.test(own) ? [`${rel(f)}:${i + 1}`] : [];
+      });
     });
     expect(hits).toEqual([]);
   });

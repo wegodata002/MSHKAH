@@ -9,6 +9,9 @@ import {
   onSnapshot,
   query,
   orderBy,
+  startAt,
+  endAt,
+  limit,
   serverTimestamp,
   type Unsubscribe,
   type DocumentData,
@@ -175,6 +178,26 @@ export async function getOrderById(id: string): Promise<Order | undefined> {
       "ORDER_READ_FAILED"
     );
   }
+}
+
+/**
+ * Admin search: orders whose number starts with `prefix` ("104" → 104, 1040, 1042…), at most
+ * `max`. One small read (range on the order number, no listener) instead of loading every order.
+ */
+export async function findOrdersByNumberPrefix(prefix: string, max = 5): Promise<Order[]> {
+  const p = prefix.trim();
+  if (!p) return [];
+  const db = getDb();
+  const snapshot = await getDocs(
+    query(
+      collection(db, COLLECTIONS.orders),
+      orderBy("orderNumber"),
+      startAt(p),
+      endAt(`${p}\uf8ff`),
+      limit(max)
+    )
+  );
+  return snapshot.docs.map((d) => mapOrder(docToOrder(d.id, d.data())));
 }
 
 export async function getOrdersByCustomer(customerId: string): Promise<Order[]> {

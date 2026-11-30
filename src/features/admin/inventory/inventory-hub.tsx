@@ -69,19 +69,24 @@ type InventoryPane = "products" | "ledger" | "alerts" | "categories";
 type PurchasePane = "invoices" | "suppliers" | "compare";
 type PosPane = "excel" | "z" | "history";
 
-export function InventorySection(props: InventoryHubProps & { pane: InventoryPane }) {
+export function InventorySection(props: InventoryHubProps & {
+  pane: InventoryPane;
+  /** From the admin search: the search filled in and the item whose details open. */
+  initialSearch?: string;
+  initialDetailsId?: string;
+}) {
   const t = useT();
   if (props.pane === "categories") {
     return <IngredientCategoriesPanel ingredients={props.ingredients} movements={props.movements} onToast={props.onToast} />;
   }
   const adminPath = useAdminPath();
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(props.initialSearch ?? "");
   const [missingOnly, setMissingOnly] = useState(false);
   const [lowStockOnly, setLowStockOnly] = useState(false);
   const [category, setCategory] = useState("");
   const [supplierId, setSupplierId] = useState("");
   const [ledgerId, setLedgerId] = useState<string | null>(null);
-  const [detailsId, setDetailsId] = useState<string | null>(null);
+  const [detailsId, setDetailsId] = useState<string | null>(props.initialDetailsId ?? null);
   const [issueId, setIssueId] = useState<string | null | "all">(null);
   const [purchaseImport, setPurchaseImport] = useState(false);
   const [sourceKind, setSourceKind] = useState<"" | ProductSourceKind>("");

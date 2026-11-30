@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeepLinkParams } from "@/hooks/useDeepLinkParams";
 import Image from "next/image";
 import { motion } from "framer-motion";
 import { Plus, Pencil, Trash2, Loader2, Eye, ListOrdered } from "lucide-react";
@@ -141,6 +142,23 @@ export function CategoriesAdmin() {
     setError(null);
     setOpen(true);
   };
+
+  // From the admin search: ?edit=<id> opens that category's editor once the categories have loaded.
+  const deepLink = useDeepLinkParams(["edit"]);
+  const deepLinkUsed = useRef(false);
+  useEffect(() => {
+    if (!deepLink || deepLinkUsed.current) return;
+    if (!deepLink.edit) {
+      deepLinkUsed.current = true;
+      return;
+    }
+    if (loading) return;
+    deepLinkUsed.current = true;
+    const category = categories.find((c) => c.id === deepLink.edit);
+    if (category) openEdit(category);
+    // openEdit is recreated every render; the ref makes this run once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deepLink, loading, categories]);
 
   const onSubmit = form.handleSubmit(async (data) => {
     setSaving(true);

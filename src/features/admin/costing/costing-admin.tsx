@@ -129,6 +129,8 @@ export function CostingAdmin() {
 
   const [hub, setHub] = useState<Hub>("finance");
   const [tab, setTab] = useState<Tab>("invoices");
+  /** From the admin search: open Inventory with this search / item details. */
+  const [inventoryLink, setInventoryLink] = useState<{ q?: string; item?: string } | null>(null);
   const [focusInvoiceId, setFocusInvoiceId] = useState<string | null>(null);
   const [focusInvoiceLineId, setFocusInvoiceLineId] = useState<string | null>(null);
   const [startInvoiceIntake, setStartInvoiceIntake] = useState(false);
@@ -172,6 +174,17 @@ export function CostingAdmin() {
     if (hubParam === "finance" || params.get("capture") === "1") {
       setHub("finance");
       setTab(tabParam === "breakeven" ? "breakeven" : "invoices");
+    }
+    // From the admin search (raw materials): ?hub=inventory&tab=products[&q=…&item=<id>]; the
+    // inventory list reads q / item itself.
+    if (hubParam === "inventory") {
+      setHub("inventory");
+      setTab("products");
+      setInventoryLink({ q: params.get("q") ?? undefined, item: params.get("item") ?? undefined });
+      params.delete("q");
+      params.delete("item");
+      const rest = params.toString();
+      window.history.replaceState(window.history.state, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
     }
     if (params.get("capture") === "1") {
       setStartInvoiceIntake(true);
@@ -558,6 +571,8 @@ export function CostingAdmin() {
       {(tab === "products" || tab === "ledger" || tab === "alerts" || tab === "categories") && (
         <InventorySection
           {...hubProps}
+          initialSearch={inventoryLink?.q}
+          initialDetailsId={inventoryLink?.item}
           pane={tab === "products" ? "products" : tab === "ledger" ? "ledger" : tab === "alerts" ? "alerts" : "categories"}
         />
       )}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeepLinkParams } from "@/hooks/useDeepLinkParams";
 import { BadgeCheck, ChefHat, Inbox, PackageCheck, Search, Timer, Wallet } from "lucide-react";
 import { BackLink } from "@/components/layout/back-link";
 import { useAdminPath } from "@/hooks/useAdminPath";
@@ -106,6 +107,12 @@ export function OrdersAdmin() {
   const knownOrderIds = useRef<Set<string>>(new Set());
   const realtimeReady = useRef(false);
   const updatesInFlight = useRef<Set<string>>(new Set());
+
+  // From the admin search ("All results"): ?q=… fills the search.
+  const deepLink = useDeepLinkParams(["q"]);
+  useEffect(() => {
+    if (deepLink?.q) setSearchInput(deepLink.q);
+  }, [deepLink]);
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(searchInput.trim().toLocaleLowerCase()), 275);
