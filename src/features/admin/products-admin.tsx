@@ -35,6 +35,8 @@ import { AdminPageHeader } from "./components/admin-page-header";
 import { ProductFormDialog } from "./product-form/product-form-dialog";
 import { AdminToastStack, createToast, type AdminToast } from "./components/admin-toast";
 import { useSettings } from "@/hooks/useSettings";
+import { ShowMoreButton, useShowMore } from "@/components/ui/show-more";
+import { ADMIN_LIST_STEP } from "./components/admin-list-steps";
 import type { Product } from "@/types";
 
 type ViewMode = "grid" | "table" | "reorder";
@@ -166,6 +168,7 @@ export function ProductsAdmin() {
         return result; // manual order (as loaded, by sortOrder)
     }
   }, [products, search, categoryFilterIds, statusFilter, sortBy, locale]);
+  const moreProducts = useShowMore(filtered, ADMIN_LIST_STEP, `${search}|${categoryFilter}|${statusFilter}|${sortBy}|${view}`);
 
   const toggleSelect = (id: string) => {
     setSelected((prev) => {
@@ -470,7 +473,7 @@ export function ProductsAdmin() {
             title={t("admin.products.addProductCard")}
             description={t("admin.products.addProductHint")}
           />
-          {filtered.map((product, i) => (
+          {moreProducts.visible.map((product, i) => (
             <motion.div
               key={product.id}
               initial={{ opacity: 0, y: 12 }}
@@ -577,7 +580,7 @@ export function ProductsAdmin() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((product) => (
+              {moreProducts.visible.map((product) => (
                 <tr key={product.id} className="border-b border-beige-dark/10 hover:bg-beige/20 dark:hover:bg-white/5">
                   <td className="px-4 py-3">
                     <button onClick={() => toggleSelect(product.id)}>
@@ -628,6 +631,7 @@ export function ProductsAdmin() {
           </table>
         </div>
       )}
+      {view !== "reorder" ? <ShowMoreButton hidden={moreProducts.hidden} onClick={moreProducts.showMore} className="my-3" /> : null}
 
       <ProductFormDialog
         open={open}

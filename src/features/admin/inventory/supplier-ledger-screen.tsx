@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/components/providers/locale-provider";
+import { BackButton } from "@/components/layout/back-link";
 import { unitLabelKey } from "@/features/admin/costing/costing-shared";
 import { displayIls } from "@/lib/costing/money";
 import {
@@ -46,9 +47,10 @@ export function SidePanel({ title, onClose, children }: { title: string; onClose
     <div className="fixed inset-0 z-[1000]">
       <button type="button" className="absolute inset-0 bg-espresso/40" aria-label={t("admin.supplier.close")} onClick={onClose} />
       <aside className="absolute inset-y-0 end-0 flex w-full max-w-md flex-col overflow-y-auto bg-warm-white shadow-xl">
-        <div className="sticky top-0 flex items-center justify-between gap-3 border-b border-beige-dark/15 bg-warm-white px-4 py-3">
+        <div className="sticky top-0 z-10 border-b border-beige-dark/15 bg-warm-white px-4 py-2">
+          {/* Full screen on a phone: "← Back" at the top, like every inner screen. */}
+          <BackButton onBack={onClose} className="-ms-1" />
           <h2 className="text-base font-semibold text-dark-brown">{title}</h2>
-          <button type="button" className="text-sm text-turquoise" onClick={onClose}>{t("admin.supplier.close")}</button>
         </div>
         <div className="space-y-3 px-4 py-4">{children}</div>
       </aside>

@@ -209,19 +209,28 @@ describe("Back", () => {
     expect(back).not.toHaveBeenCalled();
   });
 
-  it("checkout: back to the menu with the cart open, always (never history)", () => {
+  it("checkout: “Back to menu” goes back (previous page of the site, else the menu) and never opens the cart", () => {
     Object.defineProperty(document, "referrer", { value: `${window.location.origin}/offers`, configurable: true });
     vi.spyOn(window.history, "length", "get").mockReturnValue(3);
     const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
-    const openCart = vi.fn();
-    render(<BackLink href="/catalog" mode="href" label="חזרה לתפריט" onNavigate={openCart} />);
+    render(<BackLink href="/catalog" label="חזרה לתפריט" />);
     const link = screen.getByText("חזרה לתפריט").closest("a")!;
     expect(link.getAttribute("href")).toBe("/catalog");
     fireEvent.click(link);
-    expect(openCart).toHaveBeenCalledTimes(1);
-    expect(back).not.toHaveBeenCalled();
+    expect(back).toHaveBeenCalledTimes(1);
+
     const src = read("src/app/checkout/page.tsx");
-    expect(src).toMatch(/<BackLink href="\/catalog" mode="href" label=\{t\("checkout\.backToMenu"\)\} onNavigate=\{openCart\}/);
+    expect(src).toContain('<BackLink href="/catalog" label={t("checkout.backToMenu")} className="mb-2" />');
+    // The cart opens only when the customer taps it: checkout never calls openCart.
+    expect(src).not.toMatch(/openCart/);
+  });
+
+  it("checkout: opened directly (no previous page of the site) → the menu, cart closed", () => {
+    Object.defineProperty(document, "referrer", { value: "https://google.com/", configurable: true });
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
+    render(<BackLink href="/catalog" label="חזרה לתפריט" />);
+    fireEvent.click(screen.getByText("חזרה לתפריט"));
+    expect(back).not.toHaveBeenCalled();
   });
 
   it("is on every inner page", () => {

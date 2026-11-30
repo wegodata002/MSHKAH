@@ -42,6 +42,8 @@ import {
 } from "@/components/ui/select";
 import { ROLES, type UserRole } from "@/lib/auth/roles";
 import { AdminPageHeader } from "./components/admin-page-header";
+import { ShowMoreButton, useShowMore } from "@/components/ui/show-more";
+import { ADMIN_LIST_STEP } from "./components/admin-list-steps";
 import { cn } from "@/lib/utils";
 
 interface AdminUser {
@@ -191,6 +193,7 @@ export function UsersAdmin() {
       return matchesSearch && (roleFilter === "all" || user.role === roleFilter);
     });
   }, [roleFilter, search, users]);
+  const moreUsers = useShowMore(filteredUsers, ADMIN_LIST_STEP, `${search}|${roleFilter}`);
 
   const openCreate = () => {
     setForm({ ...EMPTY_FORM });
@@ -437,7 +440,7 @@ export function UsersAdmin() {
               <thead><tr className="border-b border-beige-dark/15 bg-beige/20 text-start text-xs text-coffee/55">
                 <th className="px-4 py-3">{t("admin.users.user")}</th><th className="px-4 py-3">{t("admin.email")}</th><th className="px-4 py-3">{t("admin.users.role")}</th><th className="px-4 py-3">{t("admin.table.status")}</th><th className="px-4 py-3">{t("admin.users.lastLogin")}</th><th className="px-4 py-3">{t("admin.table.actions")}</th>
               </tr></thead>
-              <tbody>{filteredUsers.map((user) => {
+              <tbody>{moreUsers.visible.map((user) => {
                 const isCurrent = user.id === currentUser.uid;
                 return <tr key={user.id} className="border-b border-beige-dark/10 last:border-0 hover:bg-beige/15">
                   <td className="px-4 py-3"><div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-full bg-turquoise/10 text-xs font-bold text-turquoise">{initials(user)}</span><div><p className="text-sm font-semibold">{user.displayName || "—"}</p>{isCurrent && <p className="text-[11px] text-turquoise">{t("admin.users.currentUser")}</p>}</div></div></td>
@@ -452,7 +455,7 @@ export function UsersAdmin() {
           </div>
 
           <div className="grid gap-3 md:hidden">
-            {filteredUsers.map((user) => {
+            {moreUsers.visible.map((user) => {
               const isCurrent = user.id === currentUser.uid;
               return <article key={user.id} className="rounded-2xl border border-beige-dark/15 bg-warm-white p-4 shadow-soft">
                 <div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-turquoise/10 text-xs font-bold text-turquoise">{initials(user)}</span><div className="min-w-0 flex-1"><p className="font-semibold">{user.displayName || "—"}</p><p className="truncate text-sm text-coffee/55">{user.email}</p>{isCurrent && <p className="text-xs text-turquoise">{t("admin.users.currentUser")}</p>}</div><Actions user={user} /></div>
@@ -460,6 +463,7 @@ export function UsersAdmin() {
               </article>;
             })}
           </div>
+          <ShowMoreButton hidden={moreUsers.hidden} onClick={moreUsers.showMore} className="my-3" />
         </>
       )}
 

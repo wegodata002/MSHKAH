@@ -61,3 +61,26 @@ export function BackLink({ href, label, mode = "history", onNavigate, className 
     </Link>
   );
 }
+
+/**
+ * "← Back" as a button, for inner screens that are not a separate address (a side panel, a
+ * report on screen, a member card on the phone). Same look and arrow as {@link BackLink}: right in
+ * Hebrew / Arabic, left in English.
+ */
+export function BackButton({ onBack, label, className }: { onBack: () => void; label?: string; className?: string }) {
+  const t = useT();
+  return (
+    <button
+      type="button"
+      onClick={onBack}
+      className={cn(
+        "inline-flex min-h-10 items-center gap-1.5 rounded-full text-sm font-medium text-turquoise transition-colors hover:text-turquoise-light",
+        className
+      )}
+      data-back-button
+    >
+      <ArrowRight className="h-4 w-4 shrink-0 ltr:rotate-180" strokeWidth={1.75} aria-hidden />
+      {label ?? t("common.back")}
+    </button>
+  );
+}

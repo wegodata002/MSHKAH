@@ -140,12 +140,16 @@ describe("✕ in the reading-end corner", () => {
 });
 
 describe("one scrollbar style for the site and the admin", () => {
-  it("globals.css styles it once, with light and dark colours", () => {
+  it("globals.css styles it once: opaque, clearly visible in light and dark, changes on hover", () => {
     const css = read("src/app/globals.css");
-    expect(css).toContain("scrollbar-color: var(--scrollbar-thumb) transparent;");
-    expect(css).toMatch(/:root \{\s*--scrollbar-thumb: rgba\(61, 43, 36/);
-    expect(css).toMatch(/\.dark \{\s*--scrollbar-thumb: rgba\(248, 243, 237/);
-    expect(css).toContain("::-webkit-scrollbar-thumb:hover");
+    // Light: dark brown-grey on cream; dark: light grey on near-black (was 32% / 26% see-through).
+    expect(css).toMatch(/:root \{\s*--scrollbar-thumb: #8c7b70;\s*--scrollbar-thumb-hover: #5a4038;/);
+    expect(css).toMatch(/\.dark \{\s*--scrollbar-thumb: #b8aea6;\s*--scrollbar-thumb-hover: #e5ded8;/);
+    // The standard properties only where ::-webkit-scrollbar doesn't exist (Firefox): in Chrome they
+    // would switch the webkit rules off, and with them the hover colour and the 10px width.
+    expect(css).toMatch(/@supports not selector\(::-webkit-scrollbar\) \{\s*\* \{\s*scrollbar-width: thin;\s*scrollbar-color: var\(--scrollbar-thumb\) var\(--scrollbar-track\);/);
+    expect(css).toMatch(/::-webkit-scrollbar \{\s*width: 10px;\s*height: 10px;/);
+    expect(css).toMatch(/::-webkit-scrollbar-thumb:hover,\s*::-webkit-scrollbar-thumb:active \{[^}]*background-color: var\(--scrollbar-thumb-hover\);/);
     // One global rule (".hide-scrollbar::-webkit-scrollbar" hides it on purpose and is not counted).
     expect(css.match(/^\s*::-webkit-scrollbar \{/gm)?.length).toBe(1);
   });

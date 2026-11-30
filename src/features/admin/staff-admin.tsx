@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AdminPageHeader } from "@/features/admin/components/admin-page-header";
+import { ShowMoreButton, useShowMore } from "@/components/ui/show-more";
+import { ADMIN_LIST_STEP } from "@/features/admin/components/admin-list-steps";
 import { StaffDevicesSection } from "@/features/admin/staff-devices-section";
 import { StaffFilters } from "@/features/admin/staff-filters";
 import { DEFAULT_STAFF_FILTER, filterStaff, staffCounts, type StaffFilter } from "@/lib/staff/filter";
@@ -104,6 +106,7 @@ export function StaffAdmin() {
   const couriers = useMemo(() => (staff ?? []).filter((m) => m.role === "courier"), [staff]);
   const oldWaiters = useMemo(() => (staff ?? []).filter((m) => m.role === "waiter"), [staff]);
   const shown = useMemo(() => filterStaff(couriers, filter), [couriers, filter]);
+  const moreStaff = useShowMore(shown, ADMIN_LIST_STEP, JSON.stringify(filter));
   const counts = useMemo(() => staffCounts(couriers, filter.query), [couriers, filter.query]);
 
   // Dialog form.
@@ -257,7 +260,7 @@ export function StaffAdmin() {
             </div>
           )}
           <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" data-staff-list>
-            {shown.map((member) => (
+            {moreStaff.visible.map((member) => (
               <li
                 key={member.id}
                 className={cn("rounded-2xl border border-beige-dark/15 bg-warm-white p-4 shadow-soft dark:bg-white/5", !member.active && "opacity-60")}
@@ -307,6 +310,7 @@ export function StaffAdmin() {
               </li>
             ))}
           </ul>
+          <ShowMoreButton hidden={moreStaff.hidden} onClick={moreStaff.showMore} className="my-3" />
         </>
       )}
 

@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AdminPageHeader } from "@/features/admin/components/admin-page-header";
+import { ShowMoreButton, useShowMore } from "@/components/ui/show-more";
+import { ADMIN_LIST_STEP } from "@/features/admin/components/admin-list-steps";
 import { AdminModal, AdminModalBody, AdminModalFooter, AdminModalHeader, AdminModalTitle } from "@/features/admin/components/admin-modal";
 import { useAllProducts } from "@/hooks/useProducts";
 import { clientAdminFetch, isPermissionDenied } from "@/lib/auth/client-admin-fetch";
@@ -94,6 +96,7 @@ export function SalesAdmin() {
     return c;
   }, [items]);
   const shown = (items ?? []).filter((s) => filter === "all" || s.status === filter);
+  const moreSales = useShowMore(shown, ADMIN_LIST_STEP, filter);
 
   const errorText = (error: SaleError | { code?: string } | undefined): string => {
     const code = error?.code ?? "";
@@ -239,8 +242,9 @@ export function SalesAdmin() {
       ) : shown.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-beige-dark/40 p-6 text-center text-sm text-coffee/60" data-sales-empty>{t("admin.sales.empty")}</p>
       ) : (
+        <>
         <ul className="space-y-3" data-sales-list>
-          {shown.map((s) => (
+          {moreSales.visible.map((s) => (
             <li key={s.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-warm-white p-4 shadow-soft dark:bg-white/5" data-sale={s.id} data-sale-status={s.status}>
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -277,6 +281,8 @@ export function SalesAdmin() {
             </li>
           ))}
         </ul>
+        <ShowMoreButton hidden={moreSales.hidden} onClick={moreSales.showMore} className="my-3" />
+        </>
       )}
 
       <AdminModal open={!!editing} onOpenChange={(next) => !saving && !next && setEditing(null)} size="md">

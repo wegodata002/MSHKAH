@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { useT } from "@/components/providers/locale-provider";
 import { cn } from "@/lib/utils";
@@ -17,7 +17,12 @@ export function useShowMore<T>(items: readonly T[], step: number, resetKey?: unk
 }
 
 /** "Show more (N)" — N = how many are still hidden. Renders nothing when none are. */
-export function ShowMoreButton({ hidden, onClick, className }: { hidden: number; onClick: () => void; className?: string }) {
+export function ShowMoreButton({
+  hidden,
+  onClick,
+  className,
+  ...rest
+}: { hidden: number; onClick: () => void; className?: string } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "className" | "type" | "hidden">) {
   const t = useT();
   if (hidden <= 0) return null;
   return (
@@ -29,6 +34,7 @@ export function ShowMoreButton({ hidden, onClick, className }: { hidden: number;
         className
       )}
       data-show-more
+      {...rest}
     >
       {t("common.showMore").replace("{count}", String(hidden))}
       <ChevronDown className="h-4 w-4" strokeWidth={2} aria-hidden />

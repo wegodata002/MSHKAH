@@ -44,6 +44,47 @@ export function useUnsavedChangesGuard(dirty: boolean, message?: string) {
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
   }, [dirty, confirmText]);
+
+  // The browser's Back button. A popstate can't be cancelled, so while there are changes one extra
+  // history entry of THIS page (same address, same router state + a marker) sits on top: Back
+  // lands on the same page, we ask, and either put the marker back (stay) or go back once more
+  // (leave). Once saved / discarded the marker is dropped. Never on unmount: a link that was
+  // confirmed is already navigating.
+  const armed = useRef(false);
+  useEffect(() => {
+    if (!dirty) {
+      if (armed.current) {
+        armed.current = false;
+        if (isGuardState(window.history.state)) window.history.back();
+      }
+      return;
+    }
+    if (!armed.current) {
+      window.history.pushState(withGuard(window.history.state), "", window.location.href);
+      armed.current = true;
+    }
+    const onPopState = (event: PopStateEvent) => {
+      if (!armed.current || isGuardState(event.state)) return;
+      if (window.confirm(confirmText)) {
+        armed.current = false;
+        window.history.back();
+      } else {
+        window.history.pushState(withGuard(window.history.state), "", window.location.href);
+      }
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [dirty, confirmText]);
+}
+
+const GUARD_KEY = "__mishkatUnsavedGuard";
+
+function withGuard(state: unknown): Record<string, unknown> {
+  return { ...(state && typeof state === "object" ? (state as Record<string, unknown>) : {}), [GUARD_KEY]: true };
+}
+
+function isGuardState(state: unknown): boolean {
+  return Boolean(state && typeof state === "object" && (state as Record<string, unknown>)[GUARD_KEY]);
 }
 
 /**
@@ -58,6 +99,7 @@ export function UnsavedChangesBar({
   onDiscard,
   label,
   saveLabel,
+  saveDisabled = false,
 }: {
   visible: boolean;
   saving: boolean;
@@ -66,6 +108,8 @@ export function UnsavedChangesBar({
   onDiscard?: () => void;
   label?: string;
   saveLabel?: string;
+  /** Save stays off while the values are invalid (same rule as the page's own Save button). */
+  saveDisabled?: boolean;
 }) {
   const t = useT();
   const barRef = useRef<HTMLDivElement>(null);
@@ -77,11 +121,12 @@ export function UnsavedChangesBar({
     const root = document.documentElement;
     const update = () => root.style.setProperty("--admin-unsaved-top", `${Math.max(0, Math.round(window.innerHeight - el.getBoundingClientRect().top))}px`);
     update();
-    const observer = new ResizeObserver(update);
-    observer.observe(el);
+    // No ResizeObserver (old browser, tests): the window resize listener alone.
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    observer?.observe(el);
     window.addEventListener("resize", update);
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
       window.removeEventListener("resize", update);
       root.style.removeProperty("--admin-unsaved-top");
     };
@@ -107,12 +152,12 @@ export function UnsavedChangesBar({
           </span>
           <div className="flex shrink-0 items-center gap-2">
             {onDiscard ? (
-              <Button variant="ghost" onClick={onDiscard} disabled={saving}>
+              <Button variant="ghost" onClick={onDiscard} disabled={saving} data-unsaved-discard>
                 <RotateCcw className="h-4 w-4" />
                 {t("admin.unsaved.discard")}
               </Button>
             ) : null}
-            <Button onClick={onSave} disabled={saving}>
+            <Button onClick={onSave} disabled={saving || saveDisabled} data-unsaved-save>
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
               {saving ? t("admin.productForm.saving") : (saveLabel ?? t("admin.unsaved.save"))}
             </Button>

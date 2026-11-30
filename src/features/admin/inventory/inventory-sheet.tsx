@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { Maximize2, Minimize2, MoreHorizontal } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { ChevronDown, Download, Maximize2, Minimize2, MoreHorizontal, SlidersHorizontal } from "lucide-react";
+import { ShowMoreButton, useShowMore } from "@/components/ui/show-more";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AdminModal, AdminModalBody, AdminModalHeader, AdminModalTitle } from "@/features/admin/components/admin-modal";
@@ -15,7 +17,18 @@ import type { CostingIngredient, PurchaseUnit } from "@/lib/costing/types";
 import { stockInDisplayUnit } from "@/lib/inventory/issue";
 import { planInventoryAdjustment, type ShownUnitPrice } from "@/lib/inventory/last-price";
 import { queryStockSheet, type StockSheetSort } from "@/lib/inventory/stock-sheet";
-import { INVENTORY_COLUMNS, clampColumnWidth, clampRowHeight, columnWidth, visibleInventoryColumns, type InventoryColumnId } from "@/lib/inventory/inventory-view";
+import {
+  CHECKBOX_COLUMN_WIDTH,
+  INVENTORY_COLUMNS,
+  NARROW_TABLE_MAX_WIDTH,
+  clampColumnWidth,
+  clampRowHeight,
+  columnOuterWidth,
+  columnWidth,
+  inventoryTableWidth,
+  visibleInventoryColumns,
+  type InventoryColumnId,
+} from "@/lib/inventory/inventory-view";
 import { useInventoryView } from "@/features/admin/inventory-view-context";
 import { fetchReport, saveBlob } from "@/features/admin/reports/export-menu";
 import { cn } from "@/lib/utils";
@@ -45,6 +58,9 @@ export type InventorySheetRow = {
 type Editor =
   | { kind: "opening" | "adjust" | "price"; row: InventorySheetRow }
   | null;
+
+/** Rows shown before "Show more (N)". */
+export const INVENTORY_PAGE_SIZE = 50;
 
 const CELL_FIELDS = ["name", "category", "supplier", "notes"] as const;
 
@@ -86,7 +102,10 @@ export function InventorySheet({
   const t = useT();
   const view = useInventoryView();
   const full = view.prefs.mode === "full";
-  const columns = visibleInventoryColumns(view.prefs);
+  const narrow = useNarrowTable();
+  const columns = visibleInventoryColumns(view.prefs, narrow);
+  const [portalReady, setPortalReady] = useState(false);
+  useEffect(() => setPortalReady(true), []);
   useEffect(() => {
     view.setActive(true);
     return () => view.setActive(false);
@@ -122,6 +141,13 @@ export function InventorySheet({
     }));
     return queryStockSheet(keyed, { zero, negative, missingPrice, discrepancy, sort }).map((item) => item.row);
   }, [rows, zero, negative, missingPrice, discrepancy, sort]);
+
+  // "Show more (N)": 50 rows at a time; starts over when the search, a filter or the sort changes.
+  const { visible: shown, hidden: hiddenRows, showMore: showMoreRows } = useShowMore(
+    queried,
+    INVENTORY_PAGE_SIZE,
+    `${search}|${category}|${supplierId}|${zero}|${negative}|${missingPrice}|${discrepancy}|${sort}`
+  );
 
   useEffect(() => {
     if (!menu) return;
@@ -253,9 +279,19 @@ export function InventorySheet({
     return <MenuButton row={row} onOpen={setMenu} />;
   }
 
-  return (
-    <div className={cn("flex min-h-0 flex-col gap-3", full && "fixed inset-0 z-[80] overflow-hidden bg-cream p-3 dark:bg-[#120e0c]")}>
-      <div className="sticky top-0 z-30 flex shrink-0 flex-wrap items-center gap-2 bg-cream/95 py-1 dark:bg-[#120e0c]/95">
+  const quickFilters = [zero, negative, missingPrice, discrepancy].filter(Boolean).length;
+  const hiddenNow = narrow ? view.prefs.hiddenNarrow : view.prefs.hidden;
+
+  const sheet = (
+    <div
+      data-inventory-sheet
+      data-inventory-full={full ? "" : undefined}
+      // Full screen is portalled to <body> (below): inside the animated <main> a "fixed" layer is
+      // positioned against <main>, not the screen, and the admin header showed through.
+      className={cn("flex min-h-0 flex-col gap-3", full && "fixed inset-0 z-[110] overflow-hidden bg-cream p-3")}
+    >
+      {/* One row, tablet included: full screen, search, filters, New product, then "View" and "Export". */}
+      <div data-inventory-toolbar className="sticky top-0 z-30 flex shrink-0 flex-wrap items-center gap-2 bg-cream py-1 md:flex-nowrap">
         {/* One icon toggles full screen: expand ↔ shrink (replaces "Enter full screen" + "Full screen"). */}
         <Button
           type="button"
@@ -270,60 +306,89 @@ export function InventorySheet({
         >
           {full ? <Minimize2 className="h-4 w-4" aria-hidden /> : <Maximize2 className="h-4 w-4" aria-hidden />}
         </Button>
-        <Button type="button" variant={view.prefs.mode === "normal" ? "turquoise" : "outline"} onClick={() => view.setMode("normal")}>{t("admin.inventory.view.normal")}</Button>
-        <Button type="button" variant={view.prefs.mode === "wide" ? "turquoise" : "outline"} onClick={() => view.setMode("wide")}>{t("admin.inventory.view.wide")}</Button>
-        {onSearch ? <Input value={search} onChange={(event) => onSearch(event.target.value)} placeholder={t("admin.inventory.searchAlsoAlias")} className="h-9 max-w-xs" /> : null}
+        {onSearch ? (
+          <Input
+            value={search}
+            onChange={(event) => onSearch(event.target.value)}
+            placeholder={t("admin.inventory.searchAlsoAlias")}
+            aria-label={t("admin.inventory.searchAlsoAlias")}
+            className="h-9 min-w-0 flex-1 basis-32 md:max-w-xs"
+            data-inventory-search
+          />
+        ) : null}
         {onCategory ? (
-          <select className="h-9 rounded-xl border px-2 text-sm" value={category} onChange={(event) => onCategory(event.target.value)}>
+          <select className="h-9 w-28 shrink-0 rounded-xl border bg-warm-white px-2 text-sm xl:w-40" value={category} onChange={(event) => onCategory(event.target.value)} aria-label={t("admin.costing.category")}>
             <option value="">{t("admin.costing.category")}</option>
             {categories.map((item) => <option key={item} value={item}>{item}</option>)}
           </select>
         ) : null}
         {onSupplier ? (
-          <select className="h-9 rounded-xl border px-2 text-sm" value={supplierId} onChange={(event) => onSupplier(event.target.value)}>
+          <select className="h-9 w-28 shrink-0 rounded-xl border bg-warm-white px-2 text-sm xl:w-40" value={supplierId} onChange={(event) => onSupplier(event.target.value)} aria-label={t("admin.costing.supplier")}>
             <option value="">{t("admin.costing.supplier")}</option>
             {suppliers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         ) : null}
-        {onAddProduct ? <Button type="button" variant="turquoise" className="h-9" onClick={onAddProduct}>{t("admin.inventory.newProduct")}</Button> : null}
-        <Button type="button" variant="outline" className="h-9" onClick={() => {
-          const row = selected.length === 1 ? queried.find((item) => item.item.id === selected[0]) : undefined;
-          if (!row) {
-            onToast(t("admin.inventory.view.pickOne"));
-            return;
-          }
-          onEditProduct(row.item);
-        }}>{t("admin.inventory.view.quick")}</Button>
-        <select className="h-9 rounded-xl border px-2 text-sm" value={view.prefs.density} onChange={(event) => view.setDensity(event.target.value as "compact" | "regular" | "comfortable")}>
-          <option value="compact">{t("admin.inventory.view.compact")}</option>
-          <option value="regular">{t("admin.inventory.view.regular")}</option>
-          <option value="comfortable">{t("admin.inventory.view.comfortable")}</option>
-        </select>
-        <Button type="button" variant="outline" className="h-9" onClick={() => view.setRowHeight(clampRowHeight(view.prefs.rowHeight - 4))}>{t("admin.inventory.view.shorter")}</Button>
-        <Button type="button" variant="outline" className="h-9" onClick={() => view.setRowHeight(clampRowHeight(view.prefs.rowHeight + 4))}>{t("admin.inventory.view.taller")}</Button>
-        <Button type="button" variant="outline" className="h-9" onClick={() => setColumnsOpen((value) => !value)}>{t("admin.inventory.view.columns")}</Button>
-        <Button type="button" variant="outline" className="h-9" onClick={view.resetColumns}>{t("admin.inventory.view.reset")}</Button>
-        <Button type="button" variant="outline" className="h-9" onClick={() => void exportVisible("xlsx")}>{t("admin.export.excel")}</Button>
-        <Button type="button" variant="outline" className="h-9" onClick={() => void exportVisible("pdf")}>{t("admin.export.pdf")}</Button>
-      <div className="flex flex-wrap items-center gap-2">
-        <FilterButton active={zero} onClick={() => setZero((value) => !value)}>{t("admin.inventory.sheet.zero")}</FilterButton>
-        <FilterButton active={negative} onClick={() => setNegative((value) => !value)}>{t("admin.inventory.sheet.negative")}</FilterButton>
-        <FilterButton active={missingPrice} onClick={() => setMissingPrice((value) => !value)}>{t("admin.inventory.sheet.noPrice")}</FilterButton>
-        <FilterButton active={discrepancy} onClick={() => setDiscrepancy((value) => !value)}>{t("admin.inventory.sheet.gap")}</FilterButton>
-        <select className="h-9 rounded-xl border px-2 text-sm" value={sort} onChange={(event) => setSort(event.target.value as StockSheetSort)}>
-          <option value="name">{t("admin.inventory.sheet.sortName")}</option>
-          <option value="qty">{t("admin.inventory.sheet.sortQty")}</option>
-          <option value="price">{t("admin.inventory.sheet.sortPrice")}</option>
-          <option value="date">{t("admin.inventory.sheet.sortDate")}</option>
-        </select>
-        <span className="text-sm text-coffee/60">{t("admin.inventory.sheet.count").replace("{count}", String(queried.length))}</span>
-      </div>
+        {onAddProduct ? <Button type="button" variant="turquoise" className="h-9 shrink-0" onClick={onAddProduct}>{t("admin.inventory.newProduct")}</Button> : null}
+
+        <ToolbarMenu label={t("admin.inventory.view.menu")} icon={<SlidersHorizontal className="h-4 w-4" aria-hidden />} badge={quickFilters} menuId="view">
+          {(close) => (
+            <>
+              <MenuSection title={t("admin.inventory.view.show")}>
+                <div className="flex flex-wrap gap-2">
+                  <FilterButton active={zero} onClick={() => setZero((value) => !value)}>{t("admin.inventory.sheet.zero")}</FilterButton>
+                  <FilterButton active={negative} onClick={() => setNegative((value) => !value)}>{t("admin.inventory.sheet.negative")}</FilterButton>
+                  <FilterButton active={missingPrice} onClick={() => setMissingPrice((value) => !value)}>{t("admin.inventory.sheet.noPrice")}</FilterButton>
+                  <FilterButton active={discrepancy} onClick={() => setDiscrepancy((value) => !value)}>{t("admin.inventory.sheet.gap")}</FilterButton>
+                </div>
+              </MenuSection>
+              <MenuSection title={t("admin.inventory.view.sort")}>
+                <select className="h-9 w-full rounded-xl border bg-warm-white px-2 text-sm" value={sort} onChange={(event) => setSort(event.target.value as StockSheetSort)}>
+                  <option value="name">{t("admin.inventory.sheet.sortName")}</option>
+                  <option value="qty">{t("admin.inventory.sheet.sortQty")}</option>
+                  <option value="price">{t("admin.inventory.sheet.sortPrice")}</option>
+                  <option value="date">{t("admin.inventory.sheet.sortDate")}</option>
+                </select>
+              </MenuSection>
+              <MenuSection title={t("admin.inventory.view.layout")}>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" className="h-9" variant={view.prefs.mode === "normal" ? "turquoise" : "outline"} onClick={() => view.setMode("normal")}>{t("admin.inventory.view.normal")}</Button>
+                  <Button type="button" className="h-9" variant={view.prefs.mode === "wide" ? "turquoise" : "outline"} onClick={() => view.setMode("wide")}>{t("admin.inventory.view.wide")}</Button>
+                </div>
+                <select className="h-9 w-full rounded-xl border bg-warm-white px-2 text-sm" value={view.prefs.density} onChange={(event) => view.setDensity(event.target.value as "compact" | "regular" | "comfortable")} aria-label={t("admin.inventory.view.density")}>
+                  <option value="compact">{t("admin.inventory.view.compact")}</option>
+                  <option value="regular">{t("admin.inventory.view.regular")}</option>
+                  <option value="comfortable">{t("admin.inventory.view.comfortable")}</option>
+                </select>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" className="h-9" onClick={() => view.setRowHeight(clampRowHeight(view.prefs.rowHeight - 4))}>{t("admin.inventory.view.shorter")}</Button>
+                  <Button type="button" variant="outline" className="h-9" onClick={() => view.setRowHeight(clampRowHeight(view.prefs.rowHeight + 4))}>{t("admin.inventory.view.taller")}</Button>
+                </div>
+              </MenuSection>
+              <MenuSection title={t("admin.inventory.view.columns")}>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" className="h-9" onClick={() => { setColumnsOpen((value) => !value); close(); }}>{t("admin.inventory.view.columns")}</Button>
+                  <Button type="button" variant="outline" className="h-9" onClick={() => { view.resetColumns(); close(); }}>{t("admin.inventory.view.reset")}</Button>
+                </div>
+              </MenuSection>
+            </>
+          )}
+        </ToolbarMenu>
+        <ToolbarMenu label={t("admin.inventory.view.export")} icon={<Download className="h-4 w-4" aria-hidden />} menuId="export">
+          {(close) => (
+            <div className="grid gap-1">
+              <MenuItem label={t("admin.export.excel")} onClick={() => { close(); void exportVisible("xlsx"); }} />
+              <MenuItem label={t("admin.export.pdf")} onClick={() => { close(); void exportVisible("pdf"); }} />
+            </div>
+          )}
+        </ToolbarMenu>
+        <span className="hidden whitespace-nowrap text-sm text-coffee/60 xl:inline">{t("admin.inventory.sheet.count").replace("{count}", String(queried.length))}</span>
       </div>
       {columnsOpen ? (
-        <div className="flex flex-wrap gap-2 rounded-2xl border border-beige-dark/20 bg-warm-white p-3">
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-beige-dark/20 bg-warm-white p-3" data-inventory-columns>
+          {narrow ? <p className="w-full text-xs text-coffee/60">{t("admin.inventory.view.narrowColumns")}</p> : null}
           {columnsPicker.map((id) => (
             <label key={id} className="flex items-center gap-1 text-sm">
-              <input type="checkbox" checked={!view.prefs.hidden.includes(id)} onChange={() => view.toggleColumn(id)} />
+              <input type="checkbox" checked={!hiddenNow.includes(id)} onChange={() => view.toggleColumn(id, narrow)} />
               {columnTitle(id, t)}
             </label>
           ))}
@@ -332,6 +397,14 @@ export function InventorySheet({
 
       {selected.length > 0 && (
         <div className="grid gap-2 rounded-2xl border border-beige-dark/20 bg-beige/30 p-3 md:grid-cols-6">
+          <Button type="button" variant="outline" className="md:col-span-6 md:justify-self-start" disabled={selected.length !== 1} onClick={() => {
+            const row = selected.length === 1 ? queried.find((item) => item.item.id === selected[0]) : undefined;
+            if (!row) {
+              onToast(t("admin.inventory.view.pickOne"));
+              return;
+            }
+            onEditProduct(row.item);
+          }}>{t("admin.inventory.view.quick")}</Button>
           <Input value={bulkCategory} placeholder={t("admin.costing.category")} onChange={(event) => setBulkCategory(event.target.value)} list="inventory-sheet-categories" />
           <select className="h-10 rounded-xl border px-2 text-sm" value={bulkSupplier} onChange={(event) => setBulkSupplier(event.target.value)}>
             <option value="">{t("admin.costing.supplier")}</option>
@@ -349,7 +422,7 @@ export function InventorySheet({
       </datalist>
 
       <div className={cn("min-h-0 space-y-2 overflow-auto md:hidden", full && "flex-1")}>
-        {queried.map((row) => (
+        {shown.map((row) => (
           <article key={row.item.id} className="space-y-2 rounded-2xl border border-beige-dark/20 bg-warm-white p-3">
             <div className="flex items-start justify-between gap-2">
               <NameCell row={row} open={cell?.id === row.item.id && cell.field === "name"} onClose={() => setCell(null)} onOpen={() => setCell({ id: row.item.id, field: "name" })} onTab={() => tabFrom(row.item.id, "name")} onSave={saveName} />
@@ -368,31 +441,43 @@ export function InventorySheet({
             <Field label={t("admin.inventory.sheet.notes")}><NotesCell row={row} open={cell?.id === row.item.id && cell.field === "notes"} onClose={() => setCell(null)} onOpen={() => setCell({ id: row.item.id, field: "notes" })} onSave={(notes) => void patchOne(row, { notes })} /></Field>
           </article>
         ))}
+        <ShowMoreButton hidden={hiddenRows} onClick={showMoreRows} className="my-2" />
       </div>
 
       <div className={cn("hidden min-h-0 md:flex md:flex-col", full && "flex-1")}>
-        <div className={cn("min-h-0 overflow-auto overscroll-contain rounded-2xl border border-beige-dark/20", full ? "flex-1" : "max-h-[calc(100dvh-13rem)]")}>
-        <table className="border-separate border-spacing-0 text-sm" style={{ width: 40 + columns.reduce((sum, id) => sum + columnWidth(view.prefs, id), 0) }}>
+        <div className={cn("min-h-0 overflow-auto overscroll-contain rounded-2xl border border-beige-dark/20", full ? "flex-1" : "max-h-[calc(100dvh-13rem)]")} data-inventory-scroll>
+        {/* table-layout: fixed + <colgroup>: every column is exactly its width (content + padding),
+            so nothing spills into the next column; long text ends in "…" with the full text on hover. */}
+        <table
+          className="table-fixed border-separate border-spacing-0 text-sm"
+          style={{ width: inventoryTableWidth(view.prefs, columns) }}
+          data-admin-table
+          data-inventory-table
+        >
+          <colgroup>
+            <col style={{ width: CHECKBOX_COLUMN_WIDTH }} />
+            {columns.map((id) => <col key={id} style={{ width: columnOuterWidth(view.prefs, id) }} data-col={id} />)}
+          </colgroup>
           <thead className="text-coffee/70">
             <tr>
-              <Head className="sticky start-0 top-0 z-40 w-10 bg-beige">{""}</Head>
+              <Head className="sticky start-0 top-0 z-40 bg-beige">{""}</Head>
               {columns.map((id) => (
-                <Head key={id} align={numericColumn(id) ? "end" : "start"} className={id === "product" ? "sticky start-10 top-0 z-40 bg-beige" : ""}>
-                  <span className="block truncate" style={{ width: columnWidth(view.prefs, id) }}>{columnTitle(id, t)}</span>
+                <Head key={id} align={numericColumn(id) ? "end" : "start"} className={id === "product" ? "inventory-sticky-edge sticky start-10 top-0 z-40 bg-beige" : ""}>
+                  <span className="block w-full truncate" title={columnTitle(id, t)}>{columnTitle(id, t)}</span>
                   <span className="absolute inset-y-0 end-0 w-1.5 cursor-col-resize touch-none" onPointerDown={(event) => startResize(id, event)} />
                 </Head>
               ))}
             </tr>
           </thead>
           <tbody>
-            {queried.map((row) => (
+            {shown.map((row) => (
               <tr key={row.item.id} style={{ height: view.prefs.rowHeight }}>
                 <Body className="sticky start-0 z-10 bg-warm-white">
-                  <input type="checkbox" checked={selected.includes(row.item.id)} onChange={() => setSelected((current) => current.includes(row.item.id) ? current.filter((id) => id !== row.item.id) : [...current, row.item.id])} />
+                  <input type="checkbox" checked={selected.includes(row.item.id)} onChange={() => setSelected((current) => current.includes(row.item.id) ? current.filter((id) => id !== row.item.id) : [...current, row.item.id])} aria-label={row.item.name} />
                 </Body>
                 {columns.map((id) => (
-                  <Body key={id} align={numericColumn(id) ? "end" : "start"} className={id === "product" ? "sticky start-10 z-10 bg-warm-white" : ""}>
-                    <div className="truncate" style={{ width: columnWidth(view.prefs, id) }}>{renderColumn(id, row)}</div>
+                  <Body key={id} align={numericColumn(id) ? "end" : "start"} className={id === "product" ? "inventory-sticky-edge sticky start-10 z-10 bg-warm-white" : ""}>
+                    <div className="w-full min-w-0 truncate" title={columnText(id, row)} data-cell={id}>{renderColumn(id, row)}</div>
                   </Body>
                 ))}
               </tr>
@@ -400,6 +485,7 @@ export function InventorySheet({
           </tbody>
         </table>
         </div>
+        <ShowMoreButton hidden={hiddenRows} onClick={showMoreRows} className="mt-2" />
       </div>
 
       {menu && menuRow ? (
@@ -430,6 +516,105 @@ export function InventorySheet({
       ) : null}
     </div>
   );
+
+  // Full screen above everything (admin header, side menu, bottom bar): a layer on <body>.
+  return full && portalReady ? createPortal(sheet, document.body) : sheet;
+}
+
+/** Below 1280px (tablet, small laptop) the table starts with fewer columns. */
+function useNarrowTable(): boolean {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia(`(max-width: ${NARROW_TABLE_MAX_WIDTH}px)`);
+    const update = () => setNarrow(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return narrow;
+}
+
+/** A toolbar button that opens a small panel (View / Export). Closes on outside click and Esc. */
+function ToolbarMenu({
+  label,
+  icon,
+  badge = 0,
+  menuId,
+  children,
+}: {
+  label: string;
+  icon: ReactNode;
+  badge?: number;
+  menuId: string;
+  children: (close: () => void) => ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: PointerEvent) => {
+      if (!ref.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      // Esc closes the menu only (not full screen as well).
+      event.stopPropagation();
+      setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey, true);
+    };
+  }, [open]);
+  return (
+    <div ref={ref} className="relative shrink-0" data-inventory-menu={menuId}>
+      <Button
+        type="button"
+        variant={open ? "turquoise" : "outline"}
+        className="h-9 gap-1.5 px-2.5 xl:px-3"
+        aria-expanded={open}
+        aria-label={label}
+        title={label}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {icon}
+        <span className="hidden xl:inline">{label}</span>
+        {badge > 0 ? <span className="min-w-5 rounded-full bg-turquoise px-1.5 text-[11px] font-bold leading-5 text-ivory">{badge}</span> : null}
+        <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+      </Button>
+      {open ? (
+        <div
+          role="dialog"
+          aria-label={label}
+          className="absolute end-0 top-full z-50 mt-1 max-h-[70vh] w-72 space-y-3 overflow-auto rounded-2xl border border-beige-dark/20 bg-warm-white p-3 text-start shadow-elevated"
+        >
+          {children(() => setOpen(false))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function MenuSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="space-y-2">
+      <p className="text-xs font-semibold text-coffee/60">{title}</p>
+      {children}
+    </section>
+  );
+}
+
+/** Plain text of a cell, for the hover tooltip when it is cut with "…". */
+function columnText(id: InventoryColumnId, row: InventorySheetRow): string | undefined {
+  if (id === "product") return row.item.name;
+  if (id === "category") return row.item.category || undefined;
+  if (id === "source") return row.sourceText || undefined;
+  if (id === "supplier") return row.supplierName || undefined;
+  if (id === "best") return row.bestText || undefined;
+  if (id === "notes") return row.item.notes || undefined;
+  return undefined;
 }
 
 function StockEditor({
