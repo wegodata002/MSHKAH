@@ -4,8 +4,9 @@ export const PWA_APP_NAME = "Mishkat Cafe";
 
 export const PWA_SHORT_NAME = "Mishkat";
 
+/** The installed app has one name (the logo's); its description is in the three languages. */
 export const PWA_DESCRIPTION =
-  "Mishkat Cafe | مشكاة كافيه — menu, orders, and pickup.";
+  "משקאת — תפריט, הזמנות ואיסוף · مشكاة — قائمة، طلبات واستلام · MISHKAT CAFE — menu, orders and pickup";
 
 /** Customer menu home — same as storefront catalog */
 export const PWA_START_URL = "/";

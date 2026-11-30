@@ -256,3 +256,12 @@ export function adminExternalHref(
   }
   return portalUrl(adminPath(segment, "portal"));
 }
+
+/**
+ * menu.mishkatcafe.dev opened the old view-only screen (/menu-display). It now sends every page to
+ * the current menu on the store (/catalog), keeping the query (?table=…): old printed QR codes and
+ * links keep working. /menu-display itself stays on the main domain.
+ */
+export function menuHostRedirectUrl(search = ""): string {
+  return `${getPublicStoreOrigin()}/catalog${search}`;
+}

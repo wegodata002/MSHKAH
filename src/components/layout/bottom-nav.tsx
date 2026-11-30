@@ -41,7 +41,7 @@ export function BottomNav() {
   const nav = (
     <nav
       data-mobile-bottom-nav=""
-      aria-label="Mobile"
+      aria-label={t("nav.mobile")}
       className="mobile-bottom-nav lg:hidden"
     >
       <div className="mobile-bottom-nav__inner">

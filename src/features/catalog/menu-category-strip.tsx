@@ -193,7 +193,7 @@ export function MenuCategoryStrip({ selectedId, onSelect }: MenuCategoryStripPro
       <div className="py-1">
         <HorizontalScroller
           activeKey={selectedId}
-          aria-label="Categories"
+          aria-label={t("catalog.categories")}
           fadeFromClassName="from-cream"
         >
           {rootCategories.map((cat, index) => (
@@ -215,7 +215,7 @@ export function MenuCategoryStrip({ selectedId, onSelect }: MenuCategoryStripPro
   return (
     <div className="space-y-2 py-1">
       <nav
-        aria-label="Categories"
+        aria-label={t("catalog.categories")}
         className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4"
       >
         {pills}

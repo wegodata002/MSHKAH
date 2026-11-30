@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BRAND, getStoreImageSrc } from "@/lib/brand";
 import { normalizeImageUrl } from "@/lib/menu/placeholders";
-import { useT } from "@/components/providers/locale-provider";
+import { useLocale, useT } from "@/components/providers/locale-provider";
+import { localizedField } from "@/lib/settings/localized";
 import { useSettings } from "@/hooks/useSettings";
 import { useBanners } from "@/hooks/useProducts";
 import { BannerHero } from "@/features/catalog/banner-hero";
@@ -16,6 +17,9 @@ import { BannerHero } from "@/features/catalog/banner-hero";
 export function HeroBanner() {
   const t = useT();
   const { settings, loading: settingsLoading } = useSettings();
+  const { locale } = useLocale();
+  // The store name in the page language (Settings → Business; missing language → Hebrew).
+  const storeName = localizedField(settings?.storeName, settings?.storeNameI18n, locale) || BRAND.name;
   const { banners, loading: bannersLoading } = useBanners();
   const [bannerIndex, setBannerIndex] = useState(0);
 
@@ -92,7 +96,7 @@ export function HeroBanner() {
               {t("hero.badge")}
             </p>
             <h1 className="heading-display text-dark-brown">
-              {settings?.storeName ?? BRAND.name}
+              {storeName}
             </h1>
             <p className="text-body mt-4 max-w-md text-base leading-relaxed md:text-lg">
               {t("brand.taglineAlt")}
@@ -121,7 +125,7 @@ export function HeroBanner() {
           >
             <Image
               src={imageSrc}
-              alt={settings?.storeName ?? BRAND.name}
+              alt={storeName}
               fill
               unoptimized={imageSrc.includes("firebasestorage")}
               priority

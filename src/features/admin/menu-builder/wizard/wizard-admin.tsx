@@ -43,6 +43,10 @@ const STEPS: { id: WizardStep; label: string }[] = [
 
 const FALLBACK_SETTINGS: AppSettings = {
   storeName: BRAND.name,
+  storeNameI18n: {},
+  addressI18n: {},
+  hoursNote: {},
+  about: {},
   logoUrl: BRAND.logo,
   storeImageUrl: BRAND.store,
   adminLoginImageUrl: "",

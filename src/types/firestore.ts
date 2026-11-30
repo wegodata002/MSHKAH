@@ -285,12 +285,16 @@ export interface FirestoreUser {
 
 export interface FirestoreSettings {
   storeName: string;
+  /** Arabic / English store name; `storeName` is the Hebrew. */
+  storeNameI18n?: { ar?: string; en?: string };
   logoUrl: string;
   storeImageUrl: string;
   /** Admin login page picture (Settings → Branding); empty = the store image. */
   adminLoginImageUrl?: string;
   phone: string;
   address: string;
+  /** Arabic / English address; `address` is the Hebrew. */
+  addressI18n?: { ar?: string; en?: string };
   /** Legacy free text, kept in sync with openingHours for older readers. */
   hours: string;
   /** Weekly schedule: { sun..sat: { open, from: "HH:MM", to: "HH:MM" } }. */
@@ -303,6 +307,10 @@ export interface FirestoreSettings {
     accent: string;
     background: string;
   };
+  /** Short description of the business (footer), one field per language. */
+  about?: { he?: string; ar?: string; en?: string };
+  /** Optional note under the opening hours (e.g. "Closed on holidays"), one field per language. */
+  hoursNote?: { he?: string; ar?: string; en?: string };
   seo?: { title: string; description: string };
   social?: { instagram: string; facebook: string; whatsapp: string };
   mapsUrl?: string;

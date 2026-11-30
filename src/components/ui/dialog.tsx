@@ -1,7 +1,10 @@
+"use client";
+
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useOptionalT } from "@/components/providers/locale-provider";
 
 /**
  * Single z-index hierarchy for overlays:
@@ -84,10 +87,13 @@ const DialogContent = React.forwardRef<
   React.ComponentRef<typeof DialogPrimitive.Content>,
   DialogContentProps
 >(({ className, overlayClassName, layout = "center", hideCloseButton = false, children, style, ...props }, ref) => {
+  const t = useOptionalT();
+  // Screen-reader text in the page language (English "Close" outside the providers).
+  const closeLabel = t ? t("common.close") : "Close";
   const closeButton = hideCloseButton ? null : (
     <DialogPrimitive.Close className="absolute end-4 top-4 z-10 rounded-lg p-1 text-coffee/60 transition-colors hover:bg-beige/60 hover:text-dark-brown focus:outline-none">
       <X className="h-4 w-4" />
-      <span className="sr-only">Close</span>
+      <span className="sr-only">{closeLabel}</span>
     </DialogPrimitive.Close>
   );
 

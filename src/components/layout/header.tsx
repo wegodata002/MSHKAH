@@ -95,7 +95,7 @@ export function SiteHeader() {
         </div>
 
         {/* Center navigation */}
-        <nav className="hidden flex-1 items-center justify-center gap-1 lg:flex" aria-label="Main">
+        <nav className="hidden flex-1 items-center justify-center gap-1 lg:flex" aria-label={t("nav.main")}>
           {NAV_LINKS.map((link) => {
             const isActive =
               "neverActive" in link
