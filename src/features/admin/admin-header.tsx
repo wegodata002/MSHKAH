@@ -12,20 +12,18 @@ import {
   LogOut,
   User,
   Plus,
-  Search,
   Menu,
   ClipboardPlus,
 } from "lucide-react";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { useAuth } from "@/components/providers/auth-provider";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Logo } from "@/components/brand/logo";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import { useT } from "@/components/providers/locale-provider";
 import { getAdminPageTitleKey } from "./admin-nav-config";
-import { adminInput } from "./components/admin-styles";
 import { useAdminPath } from "@/hooks/useAdminPath";
+import { AdminSearch } from "./search/admin-search";
 
 interface AdminHeaderProps {
   onMenuClick?: () => void;
@@ -72,12 +70,8 @@ export function AdminHeader({ onMenuClick }: AdminHeaderProps) {
           </h1>
         </div>
 
-        <div className="hidden max-w-sm flex-1 lg:block">
-          <div className="relative">
-            <Search className="absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 text-coffee/40" />
-            <Input placeholder={t("admin.search")} className={`${adminInput} ps-9`} />
-          </div>
-        </div>
+        {/* Search: the field on desktop (list under it), a 🔍 button → full screen on phone / tablet. */}
+        <AdminSearch />
 
         <div className="hidden items-center gap-2 xl:flex">
           <Link href={`${adminPath("products")}?new=1`}>

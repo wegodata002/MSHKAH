@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeepLinkParams } from "@/hooks/useDeepLinkParams";
+import { matchScore, onlyDigits } from "@/lib/admin-search/search";
 import { motion } from "framer-motion";
-import { Plus, Pencil, Trash2, Loader2, User, ShoppingBag, Heart, StickyNote } from "lucide-react";
+import { Plus, Pencil, Trash2, Loader2, User, ShoppingBag, Heart, StickyNote, Search } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useCustomers } from "@/hooks/useCustomers";
@@ -46,15 +48,33 @@ export function CustomersAdmin() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [onlyMembers, setOnlyMembers] = useState(false);
+  const [search, setSearch] = useState("");
 
   const customerIsMember = (customer: Customer) => memberLinks[customer.id];
   /** Club → Members, with this member's details open. */
   const memberHref = (memberId: string) => `${adminPath("club")}?tab=members&member=${encodeURIComponent(memberId)}`;
 
-  const visibleCustomers = onlyMembers
-    ? customers.filter((customer) => Boolean(customerIsMember(customer)))
-    : customers;
-  const moreCustomers = useShowMore(visibleCustomers, ADMIN_LIST_STEP, onlyMembers);
+  // Search by name, email or phone (any 3+ digits), like the admin's top search.
+  const visibleCustomers = customers
+    .filter((customer) => !onlyMembers || Boolean(customerIsMember(customer)))
+    .filter((customer) => !search.trim() || matchScore(search, { texts: [customer.name, customer.email].filter(Boolean) as string[], digits: [onlyDigits(customer.phone)] }) !== null);
+  const moreCustomers = useShowMore(visibleCustomers, ADMIN_LIST_STEP, `${onlyMembers}|${search}`);
+
+  // From the admin search: ?q=… fills the search; ?customer=<id> opens that customer's card.
+  const deepLink = useDeepLinkParams(["q", "customer"]);
+  const deepLinkUsed = useRef(false);
+  useEffect(() => {
+    if (!deepLink || deepLinkUsed.current) return;
+    if (deepLink.q) setSearch(deepLink.q);
+    if (!deepLink.customer) {
+      deepLinkUsed.current = true;
+      return;
+    }
+    if (loading) return;
+    deepLinkUsed.current = true;
+    const customer = customers.find((c) => c.id === deepLink.customer);
+    if (customer) setProfile(customer);
+  }, [deepLink, loading, customers]);
 
   const statusLabel = (status: OrderStatus) => t(`admin.status.${status}`);
 
@@ -120,7 +140,18 @@ export function CustomersAdmin() {
         title={t("admin.customers.title")}
         subtitle={t("admin.customers.subtitle")}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 text-coffee/40" aria-hidden />
+              <Input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={t("admin.customers.searchPlaceholder")}
+                aria-label={t("admin.customers.searchPlaceholder")}
+                className="h-10 w-56 ps-9"
+                data-customers-search
+              />
+            </div>
             <label className="flex items-center gap-1.5 rounded-xl border border-beige-dark/30 bg-warm-white px-2.5 py-1.5 text-xs text-coffee/80 dark:bg-white/5">
               <input
                 type="checkbox"

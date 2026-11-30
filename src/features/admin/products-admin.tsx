@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
+import { useDeepLinkParams } from "@/hooks/useDeepLinkParams";
 import { useRouter, usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -100,6 +101,26 @@ export function ProductsAdmin() {
     setOpen(true);
     router.replace(pathname, { scroll: false });
   }, [router, pathname]);
+
+  // From the admin search: ?q=… fills the search; ?edit=<id> opens that product's editor once the
+  // products have loaded.
+  const deepLink = useDeepLinkParams(["q", "edit"]);
+  const deepLinkUsed = useRef(false);
+  useEffect(() => {
+    if (!deepLink || deepLinkUsed.current) return;
+    if (deepLink.q) setSearch(deepLink.q);
+    if (!deepLink.edit) {
+      deepLinkUsed.current = true;
+      return;
+    }
+    if (loading) return;
+    deepLinkUsed.current = true;
+    const product = products.find((p) => p.id === deepLink.edit);
+    if (product) {
+      setEditing(product);
+      setOpen(true);
+    }
+  }, [deepLink, loading, products]);
 
   const copySuffix = ` (${t("admin.action.copy")})`;
 
