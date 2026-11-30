@@ -30,7 +30,7 @@ import { Input } from "@/components/ui/input";
 import { useT, useLocale } from "@/components/providers/locale-provider";
 import { AdminCard } from "@/features/admin/components/admin-card";
 import { adminTableHeader, adminTableRow } from "@/features/admin/components/admin-styles";
-import { formatIls, formatPercent } from "@/lib/costing/money";
+import { displayIls, formatPercent } from "@/lib/costing/money";
 import {
   computeBreakEven,
   localIsoDate,
@@ -94,7 +94,7 @@ function rangeFor(period: Period, customFrom: string, customTo: string, monthKey
 }
 
 function money(value: number | null | undefined) {
-  return value == null ? "—" : formatIls(value);
+  return value == null ? "—" : displayIls(value);
 }
 
 function fill(template: string, vars: Record<string, string>) {
@@ -458,7 +458,7 @@ export function BreakEvenPanel({
             fixed.length
               ? fill(t("admin.breakeven.fixedSummary"), {
                   count: String(fixed.length),
-                  total: formatIls(
+                  total: displayIls(
                     fixed
                       .filter((item) => item.active)
                       .reduce((sum, item) => sum + monthlyEquivalent(item.amount, item.frequency, (demoInput?.settings ?? settings).operatingDays), 0)
@@ -681,7 +681,7 @@ function HeroCard({ result, monthLabel }: { result: BreakEvenResult; monthLabel:
             {t("admin.breakeven.hub.heroLabel")}
           </p>
           <p className={cn("mt-1 text-4xl font-semibold tabular-nums md:text-5xl", above ? "text-turquoise" : "text-dark-brown")}>
-            {canCompute ? formatIls(target!) : "—"}
+            {canCompute ? displayIls(target!) : "—"}
           </p>
           <p className="mt-1 text-xs text-coffee/60">
             {monthLabel ? `${monthLabel} · ` : ""}
@@ -896,11 +896,11 @@ function DemoDishTable({ dishes }: { dishes: DemoDish[] }) {
             {dishes.map((dish) => (
               <tr key={dish.id} className={adminTableRow}>
                 <td className="p-2 font-medium">{dish.name}</td>
-                <td className="p-2">{formatIls(dish.price)}</td>
-                <td className="p-2">{formatIls(dish.unitCost)}</td>
+                <td className="p-2">{displayIls(dish.price)}</td>
+                <td className="p-2">{displayIls(dish.unitCost)}</td>
                 <td className="p-2">{dish.quantity}</td>
-                <td className="p-2">{formatIls(dish.price * dish.quantity)}</td>
-                <td className="p-2">{formatIls((dish.price - dish.unitCost) * dish.quantity)}</td>
+                <td className="p-2">{displayIls(dish.price * dish.quantity)}</td>
+                <td className="p-2">{displayIls((dish.price - dish.unitCost) * dish.quantity)}</td>
               </tr>
             ))}
           </tbody>
@@ -908,10 +908,10 @@ function DemoDishTable({ dishes }: { dishes: DemoDish[] }) {
             <tr className="border-t border-beige-dark/20 font-medium">
               <td className="p-2">{t("admin.breakeven.total")}</td>
               <td />
-              <td className="p-2">{formatIls(cost)}</td>
+              <td className="p-2">{displayIls(cost)}</td>
               <td />
-              <td className="p-2">{formatIls(sales)}</td>
-              <td className="p-2">{formatIls(sales - cost)}</td>
+              <td className="p-2">{displayIls(sales)}</td>
+              <td className="p-2">{displayIls(sales - cost)}</td>
             </tr>
           </tfoot>
         </table>
@@ -1008,7 +1008,7 @@ function AnchoredPanel({
       ref={panelRef}
       style={style}
       data-anchored-menu=""
-      className="overflow-y-auto overscroll-contain rounded-xl border border-beige-dark/25 bg-white py-1 shadow-soft"
+      className="overflow-y-auto overscroll-contain rounded-xl border border-beige-dark/25 bg-warm-white py-1 shadow-soft"
     >
       {children}
     </div>,
@@ -1102,7 +1102,7 @@ function FieldList<T extends string>({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
-        className="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-beige-dark/40 bg-white px-3 text-start text-sm text-dark-brown"
+        className="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-beige-dark/40 bg-warm-white px-3 text-start text-sm text-dark-brown"
         onClick={() => setOpen((current) => !current)}
         onKeyDown={onTriggerKey}
       >
@@ -1428,7 +1428,7 @@ function FixedCostsCard({
             {items.map((item) => (
               <tr key={item.id} className={adminTableRow}>
                 <td className="p-2 font-medium">{item.name}</td>
-                <td className="p-2">{formatIls(item.amount)}</td>
+                <td className="p-2">{displayIls(item.amount)}</td>
                 <td className="p-2 text-xs text-coffee/60">{item.category ? t(`admin.breakeven.fixed.${item.category}`) : "—"}</td>
                 <td className="p-2 text-xs">{t(`admin.breakeven.freq.${item.frequency}`)}</td>
                 <td className="p-2 text-xs">
@@ -1472,7 +1472,7 @@ function FixedCostsCard({
           <tfoot>
             <tr className="border-t border-beige-dark/20 font-medium">
               <td className="p-2">{t("admin.breakeven.total")}</td>
-              <td className="p-2">{items.length ? formatIls(total) : "—"}</td>
+              <td className="p-2">{items.length ? displayIls(total) : "—"}</td>
               <td colSpan={6} />
             </tr>
           </tfoot>
@@ -1591,7 +1591,7 @@ function ProductMarginCard({
                   <Fragment key={row.productId}>
                     <tr className={adminTableRow}>
                       <td className="p-2 font-medium">{row.name}</td>
-                      <td className="p-2 tabular-nums">{formatIls(row.sellingPrice)}</td>
+                      <td className="p-2 tabular-nums">{displayIls(row.sellingPrice)}</td>
                       <td className="p-2 tabular-nums">
                         {row.costMissing ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900">

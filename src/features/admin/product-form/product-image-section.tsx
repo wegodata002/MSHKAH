@@ -65,7 +65,7 @@ export function ProductImageSection({
   return (
     <div className="mx-auto max-w-md space-y-4">
       <div>
-        <h3 className="text-sm font-semibold text-dark-brown dark:text-warm-white">
+        <h3 className="text-sm font-semibold text-dark-brown">
           {t("admin.productForm.productImageTitle")}
         </h3>
         <p className="mt-1 text-xs text-coffee/50">{t("admin.productForm.productImageHint")}</p>
@@ -81,8 +81,8 @@ export function ProductImageSection({
           <div className="relative aspect-square w-full">
             <Image src={imageUrl} alt="" fill unoptimized={imageUrl.includes("firebasestorage")} className="object-cover" sizes="400px" priority />
             {uploading && (
-              <div className="absolute inset-0 flex items-center justify-center bg-dark-brown/40">
-                <Loader2 className="h-10 w-10 animate-spin text-warm-white" />
+              <div className="absolute inset-0 flex items-center justify-center bg-espresso/40">
+                <Loader2 className="h-10 w-10 animate-spin text-ivory" />
               </div>
             )}
           </div>

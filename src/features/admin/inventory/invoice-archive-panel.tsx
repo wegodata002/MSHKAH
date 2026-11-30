@@ -24,7 +24,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/components/providers/locale-provider";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import { archiveStatus, invoiceArchiveQuery } from "@/lib/inventory/invoice-archive";
 import { buildInvoiceDocument } from "@/lib/inventory/invoice-document";
 import { headerGross } from "@/lib/inventory/invoice-finance";
@@ -511,7 +511,7 @@ export function InvoiceArchivePanel({
                       <td className="px-3 py-3 whitespace-nowrap font-medium">{invoice.invoiceNumber || "—"}</td>
                       <td className="px-3 py-3">{invoice.supplierName || "—"}</td>
                       <td className="px-3 py-3 whitespace-nowrap text-end tabular-nums font-semibold">
-                        {gross != null ? formatIls(gross) : "—"}
+                        {gross != null ? displayIls(gross) : "—"}
                       </td>
                       <td className="px-3 py-3"><StatusPill status={status} t={t} /></td>
                       <td className="px-3 py-3"><StockPill state={stock} t={t} /></td>
@@ -546,7 +546,7 @@ export function InvoiceArchivePanel({
                         {t("admin.inventory.invoiceNumber")}: {invoice.invoiceNumber || "—"}
                       </p>
                     </div>
-                    <p className="text-base font-semibold tabular-nums">{gross != null ? formatIls(gross) : "—"}</p>
+                    <p className="text-base font-semibold tabular-nums">{gross != null ? displayIls(gross) : "—"}</p>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-2">
                     <StatusPill status={status} t={t} />
@@ -590,7 +590,7 @@ export function InvoiceArchivePanel({
         />
       ) : null}
       {pdfPreview ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-dark-brown/50 p-4" onClick={closePdfPreview}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-espresso/50 p-4" onClick={closePdfPreview}>
           <div className="flex h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-warm-white shadow-elevated" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-center justify-between gap-3 border-b border-beige-dark/20 px-4 py-3">
               <p className="truncate text-sm font-semibold text-dark-brown">{pdfPreview.name}</p>

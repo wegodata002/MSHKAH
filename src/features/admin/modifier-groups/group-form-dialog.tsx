@@ -64,7 +64,7 @@ function BigSwitch({
           : "border-beige-dark/25 bg-beige/20 dark:border-white/10 dark:bg-white/5"
       )}
     >
-      <span className="text-sm font-medium dark:text-warm-white">
+      <span className="text-sm font-medium">
         {checked ? labelOn : labelOff}
       </span>
       <span
@@ -75,7 +75,7 @@ function BigSwitch({
       >
         <span
           className={cn(
-            "absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all",
+            "absolute top-0.5 h-6 w-6 rounded-full bg-warm-white shadow transition-all",
             checked ? "start-5" : "start-0.5"
           )}
         />
@@ -107,7 +107,7 @@ function Stepper({
       >
         <Minus className="h-4 w-4" />
       </Button>
-      <span className="min-w-[2.5rem] text-center text-lg font-bold tabular-nums dark:text-warm-white">
+      <span className="min-w-[2.5rem] text-center text-lg font-bold tabular-nums">
         {value}
       </span>
       <Button
@@ -287,7 +287,7 @@ export function GroupFormDialog({
                     )}
                   >
                     <span className="text-2xl">{type === "single" ? "⭕" : "☑️"}</span>
-                    <p className="mt-2 text-sm font-semibold dark:text-warm-white">
+                    <p className="mt-2 text-sm font-semibold">
                       {type === "single"
                         ? t("admin.modifiers.selectionSingle")
                         : t("admin.modifiers.selectionMultiple")}

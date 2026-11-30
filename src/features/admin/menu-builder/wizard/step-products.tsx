@@ -62,7 +62,7 @@ export function StepProducts({
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder="ابحث عن منتج..."
-        className="mt-4 w-full rounded-2xl border border-beige-dark/15 bg-white px-4 py-3 text-sm outline-none focus:border-[#E8A87C]"
+        className="mt-4 w-full rounded-2xl border border-beige-dark/15 bg-warm-white px-4 py-3 text-sm outline-none focus:border-[#E8A87C]"
       />
 
       <div className="mt-5 space-y-4">
@@ -70,7 +70,7 @@ export function StepProducts({
           if (!cat) return null;
           const selectedCount = items.filter((p) => !excluded.has(p.id)).length;
           return (
-            <section key={cat.id} className="rounded-2xl border border-beige-dark/15 bg-white p-4 shadow-sm">
+            <section key={cat.id} className="rounded-2xl border border-beige-dark/15 bg-warm-white p-4 shadow-sm">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="font-bold text-dark-brown">{getLocalizedName(cat, locale)}</h3>
@@ -94,7 +94,7 @@ export function StepProducts({
                         on ? "border-[#E8A87C]/40 bg-[#FFF5F0]" : "border-beige-dark/10 bg-beige/20 opacity-60"
                       )}
                     >
-                      <span className={cn("grid h-6 w-6 place-items-center rounded-full border", on ? "border-[#E8A87C] bg-[#E8A87C] text-white" : "border-beige-dark/30")}>
+                      <span className={cn("grid h-6 w-6 place-items-center rounded-full border", on ? "border-[#E8A87C] bg-[#E8A87C] text-espresso" : "border-beige-dark/30")}>
                         {on && <Check className="h-3.5 w-3.5" />}
                       </span>
                       <div className="h-10 w-10 overflow-hidden rounded-lg bg-beige/50">

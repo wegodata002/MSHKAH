@@ -65,7 +65,7 @@ function Switch({
       >
         <span
           className={cn(
-            "absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all",
+            "absolute top-1 h-5 w-5 rounded-full bg-warm-white shadow transition-all",
             checked ? "start-6" : "start-1"
           )}
         />
@@ -90,7 +90,7 @@ function Card({
     <section className="rounded-[20px] border border-beige-dark/15 bg-warm-white p-5 shadow-soft sm:p-6">
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-display text-lg font-bold text-dark-brown dark:text-warm-white">{title}</h2>
+          <h2 className="font-display text-lg font-bold text-dark-brown">{title}</h2>
           {description && <p className="mt-1 text-sm text-coffee/50">{description}</p>}
         </div>
         {actions}

@@ -10,7 +10,7 @@ import { useAllProducts } from "@/hooks/useProducts";
 import { subscribeToAssistantConfig, updateAssistantConfig } from "@/services/assistantService";
 import { getLocalizedName } from "@/lib/i18n/localized-content";
 import { isPublicMenuProduct } from "@/lib/menu/category-tree";
-import { formatPrice } from "@/lib/utils";
+import { displayPrice } from "@/lib/utils";
 
 /**
  * Admin → Offers → Recommended: the products of the Offers page's "Recommended" part, in the order
@@ -99,7 +99,7 @@ export function RecommendedOffers() {
                 <span className="w-5 text-center text-xs font-bold text-coffee/45">{ids.indexOf(id) + 1}</span>
                 {dragHandle}
                 <span className="min-w-0 flex-1 truncate text-sm">{name(id)}</span>
-                {product && <span className="text-xs text-coffee/55" dir="ltr">{formatPrice(product.price)}</span>}
+                {product && <span className="text-xs text-coffee/55" dir="ltr">{displayPrice(product.price)}</span>}
                 {product && !product.available && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] text-amber-900">{t("admin.status.unavailable")}</span>}
                 <button
                   type="button"
@@ -127,7 +127,7 @@ export function RecommendedOffers() {
               <button type="button" onClick={() => update([...ids, p.id])} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-start text-sm hover:bg-beige/30" data-recommended-add={p.id}>
                 <span className="text-turquoise">+</span>
                 <span className="min-w-0 flex-1 truncate">{getLocalizedName(p, locale)}</span>
-                <span className="text-xs text-coffee/50" dir="ltr">{formatPrice(p.price)}</span>
+                <span className="text-xs text-coffee/50" dir="ltr">{displayPrice(p.price)}</span>
               </button>
             </li>
           ))}

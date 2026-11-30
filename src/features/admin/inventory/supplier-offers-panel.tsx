@@ -14,7 +14,7 @@ import {
   AdminModalTitle,
 } from "@/features/admin/components/admin-modal";
 import { useT } from "@/components/providers/locale-provider";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import { unitLabelKey } from "@/features/admin/costing/costing-shared";
 import { MeasureUnitSelect } from "@/features/admin/measure-unit-select";
 import type { CostingIngredient, PurchaseUnit } from "@/lib/costing/types";
@@ -96,12 +96,12 @@ export function SupplierOffersPanel({
                         </span>
                       )}
                     </td>
-                    <td className="py-2 text-end">{quote != null ? formatIls(quote) : "—"}</td>
+                    <td className="py-2 text-end">{quote != null ? displayIls(quote) : "—"}</td>
                     <td className="py-2">{qty && unit ? `${qty}${t(unitLabelKey(unit))}` : "—"}</td>
                     <td className="py-2 text-end">
-                      {normalized != null && unit ? `${formatIls(normalized, 4)}/${t(unitLabelKey(unit))}` : "—"}
+                      {normalized != null && unit ? `${displayIls(normalized, 4)}/${t(unitLabelKey(unit))}` : "—"}
                     </td>
-                    <td className="py-2 text-end">{lastPaid != null ? formatIls(lastPaid, 4) : "—"}</td>
+                    <td className="py-2 text-end">{lastPaid != null ? displayIls(lastPaid, 4) : "—"}</td>
                     <td className="py-2">{(offer.lastQuotedAt || offer.lastPurchaseDate || "—").slice(5)}</td>
                     <td className="py-2">
                       <div className="flex flex-wrap gap-1">
@@ -142,7 +142,7 @@ export function SupplierOffersPanel({
             .sort((a, b) => b.purchaseDate.localeCompare(a.purchaseDate) || b.createdAt.localeCompare(a.createdAt))
             .map((row) => (
               <p key={row.id}>
-                {row.purchaseDate} · {formatIls(row.unitCost, 4)} · {row.source === "PURCHASE_INVOICE" ? t("admin.inventory.sourceInvoice") : t("admin.inventory.sourceManual")}
+                {row.purchaseDate} · {displayIls(row.unitCost, 4)} · {row.source === "PURCHASE_INVOICE" ? t("admin.inventory.sourceInvoice") : t("admin.inventory.sourceManual")}
               </p>
             ))}
           <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => setHistoryFor(null)}>

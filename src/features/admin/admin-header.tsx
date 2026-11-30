@@ -62,12 +62,12 @@ export function AdminHeader({ onMenuClick }: AdminHeaderProps) {
         <div className="hidden min-w-0 items-center gap-3 sm:flex">
           <Logo size="sm" href={adminPath("")} className="h-10 w-auto" />
           <div className="min-w-0 border-s border-beige-dark/20 ps-3 dark:border-white/10">
-            <p className="truncate text-[10px] text-coffee/50 dark:text-warm-white/50">{t("admin.subtitle")}</p>
+            <p className="truncate text-[10px] text-coffee/50">{t("admin.subtitle")}</p>
           </div>
         </div>
 
         <div className="min-w-0 flex-1 lg:hidden">
-          <h1 className="truncate font-display text-base font-bold text-dark-brown dark:text-warm-white">
+          <h1 className="truncate font-display text-base font-bold text-dark-brown">
             {pageTitle}
           </h1>
         </div>
@@ -132,10 +132,10 @@ export function AdminHeader({ onMenuClick }: AdminHeaderProps) {
                 transition={{ duration: 0.15 }}
                 className="absolute end-0 mt-2 w-72 rounded-2xl border border-beige-dark/20 bg-warm-white p-4 shadow-elevated dark:border-white/10 dark:bg-[#1a1412]"
               >
-                <p className="text-sm font-semibold text-dark-brown dark:text-warm-white">
+                <p className="text-sm font-semibold text-dark-brown">
                   {t("admin.notifications")}
                 </p>
-                <p className="mt-2 text-xs text-coffee/50 dark:text-warm-white/50">
+                <p className="mt-2 text-xs text-coffee/50">
                   {t("admin.noNotifications")}
                 </p>
               </motion.div>
@@ -151,10 +151,10 @@ export function AdminHeader({ onMenuClick }: AdminHeaderProps) {
             }}
             className="flex h-10 items-center gap-2 rounded-xl border border-beige-dark/30 px-2 transition-colors hover:bg-beige/40 dark:border-white/10 dark:hover:bg-white/10"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-coffee text-xs font-bold text-warm-white dark:bg-turquoise">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-coffee text-xs font-bold text-ivory dark:bg-turquoise">
               {user?.displayName?.charAt(0) ?? "א"}
             </div>
-            <span className="hidden max-w-[120px] truncate text-sm font-medium md:block dark:text-warm-white">
+            <span className="hidden max-w-[120px] truncate text-sm font-medium md:block">
               {user?.displayName}
             </span>
             <ChevronDown className="hidden h-4 w-4 text-coffee/50 md:block" />
@@ -169,7 +169,7 @@ export function AdminHeader({ onMenuClick }: AdminHeaderProps) {
                 className="absolute end-0 mt-2 w-56 rounded-2xl border border-beige-dark/20 bg-warm-white py-2 shadow-elevated dark:border-white/10 dark:bg-[#1a1412]"
               >
                 <div className="border-b border-beige-dark/20 px-4 py-3 dark:border-white/10">
-                  <p className="text-sm font-semibold dark:text-warm-white">{user?.displayName}</p>
+                  <p className="text-sm font-semibold">{user?.displayName}</p>
                   <p className="truncate text-xs text-coffee/50">{user?.email}</p>
                   <span className="mt-1 inline-block rounded-full bg-turquoise/10 px-2 py-0.5 text-[10px] font-medium text-turquoise">
                     {roleLabel}

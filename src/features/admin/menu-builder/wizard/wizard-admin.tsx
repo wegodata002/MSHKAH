@@ -257,11 +257,11 @@ export function PdfMenuWizard() {
   const previewPage = built.pages[draft.showCover ? 1 : 0] ?? built.pages[0];
 
   return (
-    <div className="-mx-4 -my-6 flex min-h-[calc(100vh-8rem)] flex-col bg-[#FFF8F3] md:-mx-6 md:-my-8" dir="rtl">
+    <div className="-mx-4 -my-6 theme-light-island flex min-h-[calc(100vh-8rem)] flex-col bg-[#FFF8F3] md:-mx-6 md:-my-8" dir="rtl">
       <header className="border-b border-beige-dark/15 bg-white/80 px-4 py-4 backdrop-blur-sm sm:px-6">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold text-[#E07A5F]">قائمة PDF</p>
+            <p className="text-xs font-semibold text-[#A8472A]">قائمة PDF</p>
             <h1 className="text-xl font-bold text-dark-brown">أنشئ قائمتك في خطوات بسيطة</h1>
           </div>
           <span className={cn("text-xs font-medium text-coffee/45 transition-opacity", savedFlash ? "opacity-100" : "opacity-0")}>
@@ -279,10 +279,10 @@ export function PdfMenuWizard() {
                   onClick={() => (done || active ? goTo(step.id) : undefined)}
                   className={cn(
                     "flex w-full items-center gap-2 rounded-full px-2 py-1.5 text-xs font-semibold sm:px-3",
-                    active ? "bg-[#E8A87C] text-white" : done ? "bg-[#FFF0E8] text-[#9B4B5A]" : "bg-beige/40 text-coffee/40"
+                    active ? "bg-[#E8A87C] text-espresso" : done ? "bg-[#FFF0E8] text-[#9B4B5A]" : "bg-beige/40 text-coffee/40"
                   )}
                 >
-                  <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px]", active ? "bg-white/20" : "bg-white/70")}>
+                  <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px]", active ? "bg-espresso/10" : "bg-white/70")}>
                     {done ? <Check className="h-3.5 w-3.5" /> : step.id}
                   </span>
                   <span className="truncate">{step.label}</span>
@@ -376,7 +376,7 @@ export function PdfMenuWizard() {
 
         {showSidePreview && previewPage && draft.currentStep !== 5 && (
           <aside className="hidden lg:block">
-            <div className="sticky top-4 overflow-hidden rounded-2xl border border-beige-dark/15 bg-white p-3 shadow-sm">
+            <div className="sticky top-4 overflow-hidden rounded-2xl border border-beige-dark/15 bg-warm-white p-3 shadow-sm">
               <p className="mb-2 text-center text-xs font-semibold text-coffee/50">معاينة مباشرة</p>
               <A4Stage>
                 <MenuPageRenderer page={previewPage} menuTemplate={built.menuTemplate} mode="preview" />
@@ -401,7 +401,7 @@ export function PdfMenuWizard() {
               type="button"
               onClick={nextStep}
               disabled={!canContinue}
-              className="h-11 min-w-[140px] rounded-2xl bg-[#E8A87C] px-6 text-sm font-bold text-white shadow-sm hover:bg-[#de9a6c] disabled:opacity-40"
+              className="h-11 min-w-[140px] rounded-2xl bg-[#E8A87C] px-6 text-sm font-bold text-espresso shadow-sm hover:bg-[#de9a6c] disabled:opacity-40"
             >
               متابعة
             </button>
@@ -410,7 +410,7 @@ export function PdfMenuWizard() {
               type="button"
               onClick={handleExport}
               disabled={exporting || built.pages.length === 0}
-              className="h-11 min-w-[140px] rounded-2xl bg-[#E8A87C] px-6 text-sm font-bold text-white shadow-sm hover:bg-[#de9a6c] disabled:opacity-40"
+              className="h-11 min-w-[140px] rounded-2xl bg-[#E8A87C] px-6 text-sm font-bold text-espresso shadow-sm hover:bg-[#de9a6c] disabled:opacity-40"
             >
               {exporting ? "جارٍ إنشاء ملف PDF..." : "تصدير PDF"}
             </button>

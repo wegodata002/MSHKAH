@@ -82,7 +82,7 @@ export function ImageUpload({
   return (
     <div className={cn("space-y-2", className)}>
       {zoomed && value ? <ImageLightbox src={value} onClose={() => setZoomed(false)} /> : null}
-      <p className="text-sm font-medium text-dark-brown dark:text-warm-white">{resolvedLabel}</p>
+      <p className="text-sm font-medium text-dark-brown">{resolvedLabel}</p>
 
       {value ? (
         <div
@@ -104,7 +104,7 @@ export function ImageUpload({
             onClick={() => setZoomed(true)}
             aria-label={t("admin.upload.enlarge")}
             title={t("admin.upload.enlarge")}
-            className="absolute top-2 start-2 flex h-8 w-8 items-center justify-center rounded-full bg-dark-brown/70 text-warm-white hover:bg-dark-brown"
+            className="absolute top-2 start-2 flex h-8 w-8 items-center justify-center rounded-full bg-espresso/70 text-ivory hover:bg-espresso"
           >
             <Maximize2 className="h-4 w-4" />
           </button>
@@ -112,7 +112,7 @@ export function ImageUpload({
             <button
               type="button"
               onClick={handleRemove}
-              className="absolute top-2 end-2 flex h-8 w-8 items-center justify-center rounded-full bg-dark-brown/70 text-warm-white"
+              className="absolute top-2 end-2 flex h-8 w-8 items-center justify-center rounded-full bg-espresso/70 text-ivory"
             >
               <X className="h-4 w-4" />
             </button>
@@ -146,7 +146,7 @@ export function ImageUpload({
           ) : (
             <Upload className={cn("text-coffee/40", compact ? "h-5 w-5" : "h-8 w-8")} />
           )}
-          <span className="text-sm text-coffee/60 dark:text-warm-white/60">
+          <span className="text-sm text-coffee/60">
             {uploading ? t("admin.upload.uploading") : t("admin.upload.clickToUpload")}
           </span>
           {!uploading && !compact && <span className="text-xs text-coffee/40">JPG / PNG / WEBP</span>}

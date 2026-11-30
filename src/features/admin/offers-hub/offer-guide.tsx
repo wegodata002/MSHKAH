@@ -35,7 +35,7 @@ export function OfferGuide({ onOpen }: { onOpen: (tab: OffersHubTab) => void }) 
   ];
   return (
     <section className="relative rounded-2xl border border-turquoise/25 bg-turquoise/5 p-4 pe-12" data-offer-guide>
-      <h2 className="text-sm font-bold text-dark-brown dark:text-warm-white">{t("admin.offersHub.guide.title")}</h2>
+      <h2 className="text-sm font-bold text-dark-brown">{t("admin.offersHub.guide.title")}</h2>
       <ul className="mt-2 grid gap-1.5 md:grid-cols-3">
         {rows.map((row) => (
           <li key={row.tab}>

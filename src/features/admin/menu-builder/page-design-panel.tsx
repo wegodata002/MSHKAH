@@ -14,7 +14,7 @@ export function PageDesignPanel({ page, onChange }: PageDesignPanelProps) {
 
   return (
     <div className="space-y-3">
-      <div className="rounded-2xl border border-beige-dark/15 bg-white p-4 shadow-sm">
+      <div className="rounded-2xl border border-beige-dark/15 bg-warm-white p-4 shadow-sm">
         <h4 className="text-xs font-bold uppercase tracking-wider text-coffee/40">تصميم الصفحة</h4>
         <p className="mt-1 text-[11px] text-coffee/50">
           القالب: {def.nameAr}
@@ -24,7 +24,7 @@ export function PageDesignPanel({ page, onChange }: PageDesignPanelProps) {
         </p>
       </div>
 
-      <div className="rounded-2xl border border-beige-dark/15 bg-white p-4 shadow-sm">
+      <div className="rounded-2xl border border-beige-dark/15 bg-warm-white p-4 shadow-sm">
         <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-coffee/40">ألوان</h4>
         <div className="space-y-2.5">
           <ColorRow label="خلفية" value={s.backgroundColor} onChange={(v) => onChange({ backgroundColor: v })} />
@@ -34,7 +34,7 @@ export function PageDesignPanel({ page, onChange }: PageDesignPanelProps) {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-beige-dark/15 bg-white p-4 shadow-sm">
+      <div className="rounded-2xl border border-beige-dark/15 bg-warm-white p-4 shadow-sm">
         <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-coffee/40">مقاسات</h4>
         <div className="space-y-2">
           <SelectRow
@@ -70,7 +70,7 @@ export function PageDesignPanel({ page, onChange }: PageDesignPanelProps) {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-beige-dark/15 bg-white p-4 shadow-sm">
+      <div className="rounded-2xl border border-beige-dark/15 bg-warm-white p-4 shadow-sm">
         <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-coffee/40">صورة الخلفية</h4>
         <input
           type="text"
@@ -115,7 +115,7 @@ function SelectRow({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="rounded-lg border border-beige-dark/20 bg-white px-2 py-1 text-xs text-dark-brown"
+        className="rounded-lg border border-beige-dark/20 bg-warm-white px-2 py-1 text-xs text-dark-brown"
       >
         {options.map((opt) => (
           <option key={opt.value} value={opt.value}>{opt.label}</option>

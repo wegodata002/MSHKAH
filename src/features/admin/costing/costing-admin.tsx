@@ -26,7 +26,7 @@ import { AdminToastStack, createToast, type AdminToast } from "@/features/admin/
 import { adminCard } from "@/features/admin/components/admin-styles";
 import { useProducts, useAllCategories } from "@/hooks/useProducts";
 import { canViewCosting } from "@/lib/auth/roles";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import { lineRecipeCost, liveCostPreview } from "@/lib/costing/units";
 import {
   attentionRows,
@@ -68,7 +68,7 @@ import {
 import { getLocalizedDescription, getLocalizedName, getProductDisplayName } from "@/lib/i18n/localized-content";
 import type { ReportKind } from "@/lib/reports/export/types";
 import type { Product } from "@/types";
-import { formatPrice } from "@/lib/utils";
+import { displayPrice } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import type { ModifierOption, ProductModifierGroup } from "@/types/modifiers";
 import { StatusDot, perUnitKey, unitLabelKey } from "./costing-shared";
@@ -900,7 +900,7 @@ function DashboardTab({
               />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{getProductDisplayName(row.product, locale)}</p>
-                <p className="text-sm text-coffee/55">{formatPrice(row.sellingPrice)}</p>
+                <p className="text-sm text-coffee/55">{displayPrice(row.sellingPrice)}</p>
               </div>
               <div className="text-end">
                 <p className="text-sm font-semibold">
@@ -915,9 +915,9 @@ function DashboardTab({
         {selected ? (
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-              <Kpi label={t("admin.costing.sellingPrice")} value={formatIls(selected.sellingPrice)} />
-              <Kpi label={t("admin.costing.ingredientCost")} value={selected.recipe ? formatIls(selected.ingredientCost) : "—"} />
-              <Kpi label={t("admin.costing.grossProfit")} value={selected.grossProfit == null ? "—" : formatIls(selected.grossProfit)} />
+              <Kpi label={t("admin.costing.sellingPrice")} value={displayIls(selected.sellingPrice)} />
+              <Kpi label={t("admin.costing.ingredientCost")} value={selected.recipe ? displayIls(selected.ingredientCost) : "—"} />
+              <Kpi label={t("admin.costing.grossProfit")} value={selected.grossProfit == null ? "—" : displayIls(selected.grossProfit)} />
               <Kpi label={t("admin.costing.foodCost")} value={selected.foodCost == null ? "—" : `${selected.foodCost.toFixed(1)}%`} />
               <Kpi label={t("admin.costing.grossMargin")} value={selected.grossMargin == null ? "—" : `${selected.grossMargin.toFixed(1)}%`} />
             </div>
@@ -932,9 +932,9 @@ function DashboardTab({
               if (cm.costMissing) return null;
               return (
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                  <Kpi label={t("admin.breakeven.foodCost")} value={cm.foodCost == null ? "—" : formatIls(cm.foodCost)} />
-                  <Kpi label={t("admin.breakeven.extraVariable")} value={cm.extraVariable == null ? "—" : formatIls(cm.extraVariable)} />
-                  <Kpi label={t("admin.breakeven.contribution")} value={cm.contribution == null ? "—" : formatIls(cm.contribution)} />
+                  <Kpi label={t("admin.breakeven.foodCost")} value={cm.foodCost == null ? "—" : displayIls(cm.foodCost)} />
+                  <Kpi label={t("admin.breakeven.extraVariable")} value={cm.extraVariable == null ? "—" : displayIls(cm.extraVariable)} />
+                  <Kpi label={t("admin.breakeven.contribution")} value={cm.contribution == null ? "—" : displayIls(cm.contribution)} />
                   <Kpi label={t("admin.breakeven.cmRatio")} value={cm.contributionRatio == null ? "—" : `${(cm.contributionRatio * 100).toFixed(1)}%`} />
                 </div>
               );
@@ -968,7 +968,7 @@ function DashboardTab({
                         <div key={item.option.id} className="flex flex-wrap justify-between gap-2 rounded-xl bg-beige/30 px-3 py-2">
                           <span>{getLocalizedName(item.option, locale)}</span>
                           <span>
-                            {t("admin.costing.extraPrice")} {formatIls(item.price)} · {t("admin.costing.extraCost")} {formatIls(item.cost)} · {t("admin.costing.extraProfit")} {formatIls(item.profit)}
+                            {t("admin.costing.extraPrice")} {displayIls(item.price)} · {t("admin.costing.extraCost")} {displayIls(item.cost)} · {t("admin.costing.extraProfit")} {displayIls(item.profit)}
                           </span>
                         </div>
                       ))}
@@ -978,18 +978,18 @@ function DashboardTab({
                 {full && (
                   <AdminCard title={t("admin.costing.fullCost")}>
                     <div className="space-y-1 text-sm">
-                      <Line label={t("admin.costing.ingredientCost")} value={formatIls(full.ingredientCost)} />
+                      <Line label={t("admin.costing.ingredientCost")} value={displayIls(full.ingredientCost)} />
                       {full.extras.map((extra) => (
-                        <Line key={extra.name} label={extraLabel(t, extra.name)} value={formatIls(extra.amount)} />
+                        <Line key={extra.name} label={extraLabel(t, extra.name)} value={displayIls(extra.amount)} />
                       ))}
-                      <Line label={t("admin.costing.fullCost")} value={formatIls(full.total)} strong />
+                      <Line label={t("admin.costing.fullCost")} value={displayIls(full.total)} strong />
                     </div>
                   </AdminCard>
                 )}
                 <div className="grid gap-4 md:grid-cols-2">
                   <AdminCard title={t("admin.costing.recommended")}>
                     <p className="font-display text-3xl font-bold text-turquoise">
-                      {selected.recommended == null ? "—" : formatIls(selected.recommended)}
+                      {selected.recommended == null ? "—" : displayIls(selected.recommended)}
                     </p>
                     <p className="mt-2 text-sm text-coffee/55">
                       {t("admin.costing.recommendedHint").replace(
@@ -999,7 +999,7 @@ function DashboardTab({
                     </p>
                     <div className="mt-4 rounded-xl bg-beige/40 p-3 text-sm">
                       <p>
-                        {t("admin.costing.currentPrice")}: {formatIls(selected.sellingPrice)}
+                        {t("admin.costing.currentPrice")}: {displayIls(selected.sellingPrice)}
                       </p>
                       <p className="mt-1 text-coffee/55">{t("admin.costing.noAutoPrice")}</p>
                     </div>
@@ -1138,7 +1138,7 @@ function RecipeLines({
                   <td className="py-2 text-coffee/60">
                     {line.quantity} {t(unitLabelKey(line.unit))}
                   </td>
-                  <td className="py-2 text-end font-medium">{formatIls(cost)}</td>
+                  <td className="py-2 text-end font-medium">{displayIls(cost)}</td>
                 </tr>
               );
             })}
@@ -1157,10 +1157,10 @@ function RecipeLines({
               </p>
               {ingredient && (
                 <p className="text-xs text-coffee/45">
-                  {formatIls(ingredient.costPerBaseUnit, 4)} {t(perUnitKey(ingredient.baseUnit))}
+                  {displayIls(ingredient.costPerBaseUnit, 4)} {t(perUnitKey(ingredient.baseUnit))}
                 </p>
               )}
-              <p className="mt-1 font-semibold">{formatIls(cost)}</p>
+              <p className="mt-1 font-semibold">{displayIls(cost)}</p>
             </div>
           );
         })}
@@ -1203,10 +1203,10 @@ function RecipesTab({
             <img src={row.product.image || "/logo-transparent.png"} alt="" className="mb-3 h-32 w-full rounded-xl object-cover" />
             <p className="font-semibold">{getProductDisplayName(row.product, locale)}</p>
             <p className="text-xs text-coffee/50">{categoryName(categories as never, row.product.categoryId, locale)}</p>
-            <p className="mt-1 text-sm">{formatPrice(row.sellingPrice)}</p>
+            <p className="mt-1 text-sm">{displayPrice(row.sellingPrice)}</p>
             <p className="mt-2 text-sm text-coffee/65">
               {row.recipe
-                ? `${t("admin.costing.ingredientsCount").replace("{count}", String(row.lineCount))} · ${formatIls(row.ingredientCost)}`
+                ? `${t("admin.costing.ingredientsCount").replace("{count}", String(row.lineCount))} · ${displayIls(row.ingredientCost)}`
                 : t("admin.costing.noRecipe")}
             </p>
           </button>
@@ -1290,7 +1290,7 @@ function IngredientsTab({
               <dl className="mt-3 space-y-1 text-sm">
                 <div className="flex justify-between gap-3">
                   <dt className="text-coffee/55">{t("admin.costing.paidPrice")}</dt>
-                  <dd>{formatIls(item.purchasePrice)}</dd>
+                  <dd>{displayIls(item.purchasePrice)}</dd>
                 </div>
                 <div className="flex justify-between gap-3">
                   <dt className="text-coffee/55">{t("admin.costing.howMuchBought")}</dt>
@@ -1305,11 +1305,11 @@ function IngredientsTab({
                 return (
                   <div className="mt-3 rounded-xl bg-turquoise/8 px-3 py-2 text-sm font-medium text-turquoise">
                     <p>
-                      {formatIls(preview.purchaseUnitCost)} / {t(unitLabelKey(preview.purchaseUnit))}
+                      {displayIls(preview.purchaseUnitCost)} / {t(unitLabelKey(preview.purchaseUnit))}
                     </p>
                     {preview.showBase && (
                       <p>
-                        {formatIls(preview.baseUnitCost, 4)} / {t(unitLabelKey(preview.baseUnit))}
+                        {displayIls(preview.baseUnitCost, 4)} / {t(unitLabelKey(preview.baseUnit))}
                       </p>
                     )}
                   </div>
@@ -1374,7 +1374,7 @@ function HistoryTab({
             <div key={item.id} className="rounded-xl bg-beige/30 p-3 text-sm">
               <p className="font-medium">{names.get(item.ingredientId) ?? item.ingredientId}</p>
               <p className="text-coffee/60">
-                {new Date(item.changedAt).toLocaleDateString()} · {formatIls(item.previousPrice)} → {formatIls(item.newPrice)}
+                {new Date(item.changedAt).toLocaleDateString()} · {displayIls(item.previousPrice)} → {displayIls(item.newPrice)}
               </p>
             </div>
           ))}

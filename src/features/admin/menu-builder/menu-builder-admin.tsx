@@ -429,7 +429,7 @@ export function MenuBuilderAdmin() {
             key={tab}
             type="button"
             onClick={() => setActiveTab(tab)}
-            className={cn("flex-1 rounded-lg py-2 text-xs font-semibold", activeTab === tab ? "bg-white text-dark-brown shadow-sm" : "text-coffee/60")}
+            className={cn("flex-1 rounded-lg py-2 text-xs font-semibold", activeTab === tab ? "bg-warm-white text-dark-brown shadow-sm" : "text-coffee/60")}
           >
             {tab === "categories" ? "الفئات" : tab === "design" ? "التصميم" : "المعاينة"}
           </button>
@@ -459,14 +459,14 @@ export function MenuBuilderAdmin() {
             <button
               type="button"
               onClick={() => setCenterMode("preview")}
-              className={cn("flex-1 rounded-lg py-1.5 text-xs font-semibold", centerMode === "preview" ? "bg-white shadow-sm" : "text-coffee/60")}
+              className={cn("flex-1 rounded-lg py-1.5 text-xs font-semibold", centerMode === "preview" ? "bg-warm-white shadow-sm" : "text-coffee/60")}
             >
               المعاينة
             </button>
             <button
               type="button"
               onClick={() => setCenterMode("organizer")}
-              className={cn("flex-1 rounded-lg py-1.5 text-xs font-semibold", centerMode === "organizer" ? "bg-white shadow-sm" : "text-coffee/60")}
+              className={cn("flex-1 rounded-lg py-1.5 text-xs font-semibold", centerMode === "organizer" ? "bg-warm-white shadow-sm" : "text-coffee/60")}
             >
               <span className="inline-flex items-center gap-1"><LayoutGrid className="h-3 w-3" /> ترتيب الصفحات</span>
             </button>

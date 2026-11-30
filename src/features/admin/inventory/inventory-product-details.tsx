@@ -11,7 +11,7 @@ import {
 } from "@/features/admin/components/admin-modal";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useT } from "@/components/providers/locale-provider";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import { unitLabelKey } from "@/features/admin/costing/costing-shared";
 import type { CostingIngredient, DishRecipe } from "@/lib/costing/types";
 import { canReverseMovement, stockInDisplayUnit } from "@/lib/inventory/issue";
@@ -133,9 +133,9 @@ export function InventoryProductDetails({
               <p>{t("admin.inventory.lastPaid")}:</p>
               {shownPrice?.excludingVat != null ? (
                 <>
-                  <p>{t("admin.inventory.priceExVat")}: {formatIls(shownPrice.excludingVat)}</p>
+                  <p>{t("admin.inventory.priceExVat")}: {displayIls(shownPrice.excludingVat)}</p>
                   {shownPrice.includingVat != null ? (
-                    <p>{t("admin.inventory.priceIncVat")}: {formatIls(shownPrice.includingVat)}</p>
+                    <p>{t("admin.inventory.priceIncVat")}: {displayIls(shownPrice.includingVat)}</p>
                   ) : null}
                   <p className="text-coffee/60">
                     {suppliers.find((item) => item.id === (shownPrice.invoiceId ? records.find((row) => row.invoiceId === shownPrice.invoiceId)?.supplierId : last?.supplierId))?.name || "—"}
@@ -247,8 +247,8 @@ export function InventoryProductDetails({
                       )}
                     </p>
                     {alias && <p className="text-coffee/60">{t("admin.inventory.supplierAlias")}: {alias.supplierProductName}</p>}
-                    <p>{t("admin.inventory.listPrice")}: {quote != null && unit ? `${formatIls(quote, 4)}/${t(unitLabelKey(product.baseUnit))}` : "—"}</p>
-                    <p>{t("admin.inventory.lastPaid")}: {paid != null ? formatIls(paid, 4) : "—"}</p>
+                    <p>{t("admin.inventory.listPrice")}: {quote != null && unit ? `${displayIls(quote, 4)}/${t(unitLabelKey(product.baseUnit))}` : "—"}</p>
+                    <p>{t("admin.inventory.lastPaid")}: {paid != null ? displayIls(paid, 4) : "—"}</p>
                     <p className="text-coffee/55">{t("admin.inventory.date")}: {offer.lastQuotedAt || offer.lastPurchaseDate || "—"}</p>
                   </div>
                 );
@@ -306,8 +306,8 @@ export function InventoryProductDetails({
                     {(() => {
                       const prices = shownRecordUnitPrices(row, records.filter((item) => item.productId === product.id));
                       return prices.excludingVat != null
-                        ? `${t("admin.inventory.priceExVat")} ${formatIls(prices.excludingVat)}${prices.includingVat != null ? ` · ${t("admin.inventory.priceIncVat")} ${formatIls(prices.includingVat)}` : ""}`
-                        : formatIls(row.unitCost, 4);
+                        ? `${t("admin.inventory.priceExVat")} ${displayIls(prices.excludingVat)}${prices.includingVat != null ? ` · ${t("admin.inventory.priceIncVat")} ${displayIls(prices.includingVat)}` : ""}`
+                        : displayIls(row.unitCost, 4);
                     })()}
                   </span>
                 </div>

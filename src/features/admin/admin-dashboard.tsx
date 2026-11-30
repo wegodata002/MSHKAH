@@ -28,7 +28,7 @@ import { useProducts } from "@/hooks/useProducts";
 import { useCustomers } from "@/hooks/useCustomers";
 import { useOrders } from "@/hooks/useOrders";
 import { useAllCategories } from "@/hooks/useProducts";
-import { formatPrice } from "@/lib/utils";
+import { displayPrice } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/components/providers/locale-provider";
 import { useAuth } from "@/components/providers/auth-provider";
@@ -122,21 +122,21 @@ export function AdminDashboard() {
   const statsCards = [
     {
       label: t("admin.totalRevenue"),
-      value: formatPrice(metrics.totalRevenue),
+      value: displayPrice(metrics.totalRevenue),
       icon: Activity,
-      colorClass: "text-gold",
+      colorClass: "text-[#8A6327] dark:text-gold",
       bgClass: "bg-gold/10",
     },
     {
       label: t("admin.dashboard.todaySales"),
-      value: formatPrice(metrics.todaySales),
+      value: displayPrice(metrics.todaySales),
       icon: Calendar,
       colorClass: "text-turquoise",
       bgClass: "bg-turquoise/10",
     },
     {
       label: t("admin.dashboard.monthSales"),
-      value: formatPrice(metrics.monthSales),
+      value: displayPrice(metrics.monthSales),
       icon: TrendingUp,
       colorClass: "text-coffee",
       bgClass: "bg-coffee/10",
@@ -176,7 +176,7 @@ export function AdminDashboard() {
       <AdminPageHeader
         title={t("admin.dashboard.title")}
         actions={
-          <Link href={`${adminPath("costing")}?capture=1`} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-turquoise px-5 text-base font-semibold text-warm-white">
+          <Link href={`${adminPath("costing")}?capture=1`} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-turquoise px-5 text-base font-semibold text-ivory">
             <Camera className="h-5 w-5" />
             {t("admin.inventory.smart.camera")}
           </Link>
@@ -196,7 +196,7 @@ export function AdminDashboard() {
       <DashboardReportsWidget />
 
       <div className="space-y-3">
-        <h2 className="text-lg font-semibold text-dark-brown dark:text-warm-white">{t("admin.qr.title")}</h2>
+        <h2 className="text-lg font-semibold text-dark-brown">{t("admin.qr.title")}</h2>
         {/* The waiters' QR: Admin only (the server refuses anyone else too). */}
         <QrLinksGrid withWaiters={isAdmin} waitersReplace={false} />
       </div>
@@ -217,7 +217,7 @@ export function AdminDashboard() {
                   </defs>
                   <XAxis dataKey="day" tick={{ fontSize: 11 }} stroke="#3D2B2440" />
                   <YAxis tick={{ fontSize: 11 }} stroke="#3D2B2440" />
-                  <Tooltip formatter={(v) => formatPrice(Number(v))} />
+                  <Tooltip formatter={(v) => displayPrice(Number(v))} />
                   <Area
                     type="monotone"
                     dataKey="sales"
@@ -310,13 +310,13 @@ export function AdminDashboard() {
                 className="flex items-center justify-between rounded-xl border border-beige-dark/10 bg-beige/20 px-4 py-3 transition-colors hover:bg-beige/40 dark:border-white/5 dark:bg-white/5 dark:hover:bg-white/10"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-dark-brown dark:text-warm-white">
+                  <p className="truncate text-sm font-medium text-dark-brown">
                     {order.orderNumber}
                   </p>
                   <p className="truncate text-xs text-coffee/50">{order.customerName}</p>
                 </div>
                 <div className="shrink-0 text-end">
-                  <p className="text-sm font-bold text-coffee dark:text-warm-white">{formatPrice(order.total)}</p>
+                  <p className="text-sm font-bold text-coffee">{displayPrice(order.total)}</p>
                   <p className="text-[10px] text-coffee/50">{statusLabel(order.status)}</p>
                 </div>
               </div>

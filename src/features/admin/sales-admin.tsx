@@ -14,7 +14,7 @@ import { clientAdminFetch, isPermissionDenied } from "@/lib/auth/client-admin-fe
 import { getLocalizedName } from "@/lib/i18n/localized-content";
 import { applySale, isoToIsraelLocal, israelLocalToIso, saleUntilText, type SaleKind } from "@/lib/sales/sale-price";
 import type { SaleError, SaleRecord, SaleStatus } from "@/lib/sales/admin";
-import { cn, formatPrice } from "@/lib/utils";
+import { cn, displayPrice } from "@/lib/utils";
 import type { Product } from "@/types";
 import { FreeDeliveryFields } from "@/features/admin/free-delivery-fields";
 
@@ -43,7 +43,7 @@ function emptyForm(): Form {
 
 /** "−20%", "−₪5" or "₪10" for the list. */
 function discountText(sale: Pick<SaleRecord, "kind" | "value">): string {
-  return sale.kind === "percent" ? `‎${sale.value}%` : sale.kind === "amount" ? `‎−${formatPrice(sale.value)}` : formatPrice(sale.value);
+  return sale.kind === "percent" ? `‎${sale.value}%` : sale.kind === "amount" ? `‎−${displayPrice(sale.value)}` : displayPrice(sale.value);
 }
 
 /**
@@ -219,7 +219,7 @@ export function SalesAdmin() {
             type="button"
             aria-pressed={filter === f}
             onClick={() => setFilter(f)}
-            className={cn("h-9 rounded-full border px-3 text-sm font-semibold", filter === f ? "border-turquoise bg-turquoise text-warm-white" : "border-beige-dark/40 bg-warm-white text-coffee/70")}
+            className={cn("h-9 rounded-full border px-3 text-sm font-semibold", filter === f ? "border-turquoise bg-turquoise text-ivory" : "border-beige-dark/40 bg-warm-white text-coffee/70")}
             data-sales-filter={f}
           >
             {t(`admin.sales.filter.${f}`)} · {counts[f]}
@@ -244,12 +244,12 @@ export function SalesAdmin() {
             <li key={s.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-warm-white p-4 shadow-soft dark:bg-white/5" data-sale={s.id} data-sale-status={s.status}>
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="font-semibold text-dark-brown dark:text-warm-white">{s.name[locale] || s.name.he}</p>
+                  <p className="font-semibold text-dark-brown">{s.name[locale] || s.name.he}</p>
                   <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", STATUS_STYLE[s.status])}>{t(`admin.sales.status.${s.status}`)}</span>
                   <span className="rounded-full bg-[#FBE7E3] px-2 py-0.5 text-[11px] font-bold text-[#9A2B1A]">{t(`admin.sales.kind.${s.kind}`)} · {discountText(s)}</span>
                   {s.freeDelivery && (
                     <span className="rounded-full bg-turquoise/10 px-2 py-0.5 text-[11px] font-semibold text-turquoise" data-sale-free-delivery>
-                      🚚 {s.freeDeliveryMin ? t("offers.freeDeliveryFrom").replace("{min}", formatPrice(s.freeDeliveryMin)) : t("offers.freeDelivery")}
+                      🚚 {s.freeDeliveryMin ? t("offers.freeDeliveryFrom").replace("{min}", displayPrice(s.freeDeliveryMin)) : t("offers.freeDelivery")}
                     </span>
                   )}
                 </div>
@@ -359,7 +359,7 @@ export function SalesAdmin() {
                         data-sale-pick={p.id}
                       >
                         <span>{getLocalizedName(p, locale)}</span>
-                        <span dir="ltr" className="text-coffee/60">{formatPrice(p.price)}</span>
+                        <span dir="ltr" className="text-coffee/60">{displayPrice(p.price)}</span>
                       </button>
                     </li>
                   ))}
@@ -373,13 +373,13 @@ export function SalesAdmin() {
                       <span className="flex shrink-0 items-center gap-2">
                         {row.lower ? (
                           <>
-                            <s dir="ltr" className="text-xs text-coffee/60">{formatPrice(row.regular)}</s>
-                            <b dir="ltr" className="text-[#B4331F]">{formatPrice(row.price)}</b>
+                            <s dir="ltr" className="text-xs text-coffee/60">{displayPrice(row.regular)}</s>
+                            <b dir="ltr" className="text-[#B4331F]">{displayPrice(row.price)}</b>
                           </>
                         ) : value > 0 ? (
                           <span className="text-xs text-amber-800">{t("admin.sales.notLower")}</span>
                         ) : (
-                          <span dir="ltr" className="text-xs text-coffee/60">{formatPrice(row.regular)}</span>
+                          <span dir="ltr" className="text-xs text-coffee/60">{displayPrice(row.regular)}</span>
                         )}
                         <button
                           type="button"

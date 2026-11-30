@@ -113,7 +113,7 @@ export function CategorySearchSelect({
                   selected && "bg-turquoise/10"
                 )}
               >
-                <span dir="rtl" className="font-medium dark:text-warm-white">
+                <span dir="rtl" className="font-medium">
                   {cat.name_he || cat.name_ar}
                 </span>
                 <span className="truncate text-xs text-coffee/50">{cat.name_en}</span>

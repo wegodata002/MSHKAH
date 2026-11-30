@@ -5,7 +5,7 @@ import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/components/providers/locale-provider";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import { getProductDisplayName } from "@/lib/i18n/localized-content";
 import type { Locale } from "@/lib/i18n/types";
 import type { PosSaleLine } from "@/lib/inventory/types";
@@ -138,12 +138,12 @@ export function PosExcelPreviewTable({
                   <td className="p-2" dir="ltr">{line.posCode || t("admin.pos.noBarcode")}</td>
                   <td className="p-2">{line.quantity}</td>
                   <td className="p-2">
-                    {line.computedUnitPrice != null ? formatIls(line.computedUnitPrice) : line.unitPrice == null ? "—" : formatIls(line.unitPrice)}
+                    {line.computedUnitPrice != null ? displayIls(line.computedUnitPrice) : line.unitPrice == null ? "—" : displayIls(line.unitPrice)}
                     {line.priceGap ? <p className="text-xs text-amber-800">{t("admin.pos.priceGap")}</p> : null}
                   </td>
-                  <td className="p-2">{line.reportedRevenue == null && line.netTotal == null ? "—" : formatIls(line.reportedRevenue ?? line.netTotal ?? 0)}</td>
-                  <td className="p-2">{line.posCost == null ? "—" : formatIls(line.posCost)}</td>
-                  <td className="p-2">{line.posProfit == null ? "—" : formatIls(line.posProfit)}</td>
+                  <td className="p-2">{line.reportedRevenue == null && line.netTotal == null ? "—" : displayIls(line.reportedRevenue ?? line.netTotal ?? 0)}</td>
+                  <td className="p-2">{line.posCost == null ? "—" : displayIls(line.posCost)}</td>
+                  <td className="p-2">{line.posProfit == null ? "—" : displayIls(line.posProfit)}</td>
                   <td className="p-2">
                     <select
                       className="h-9 w-full min-w-[9rem] rounded-lg border px-2"

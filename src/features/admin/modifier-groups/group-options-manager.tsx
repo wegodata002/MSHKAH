@@ -19,6 +19,7 @@ import {
   AdminModalTitle,
 } from "@/features/admin/components/admin-modal";
 import { useT } from "@/components/providers/locale-provider";
+import { displayPrice } from "@/lib/utils";
 import { normalizeModifierOptionInput } from "@/lib/validation/modifier-normalize";
 import type { ModifierGroup, ModifierOption } from "@/types/modifiers";
 import { createToast, type AdminToast } from "../components/admin-toast";
@@ -126,7 +127,7 @@ export function GroupOptionsManager({
       className="scroll-mt-24 px-5 py-6"
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="flex min-w-0 items-center gap-2 font-display text-lg font-bold dark:text-warm-white">
+        <h2 className="flex min-w-0 items-center gap-2 font-display text-lg font-bold">
           <span>{icon}</span>
           <span dir="rtl">{group.name_he}</span>
         </h2>
@@ -172,11 +173,11 @@ export function GroupOptionsManager({
               className="flex items-center justify-between gap-3 rounded-xl border border-beige-dark/15 bg-warm-white px-4 py-3 dark:border-white/10 dark:bg-[#1a1412]/60"
             >
               <div className="min-w-0">
-                <p className="font-medium dark:text-warm-white" dir="rtl">
+                <p className="font-medium" dir="rtl">
                   {opt.name_he}
                 </p>
                 {opt.priceDelta > 0 && (
-                  <p className="text-xs text-coffee/50">+₪{opt.priceDelta}</p>
+                  <p className="text-xs text-coffee/50">+{displayPrice(opt.priceDelta)}</p>
                 )}
               </div>
               <div className="flex shrink-0 gap-1">

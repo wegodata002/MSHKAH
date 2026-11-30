@@ -66,7 +66,7 @@ export function SalesPage() {
             onClick={() => choose(id)}
             className={cn(
               "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold",
-              tab === id ? "border-turquoise bg-turquoise text-warm-white" : "border-beige-dark/40 bg-warm-white text-coffee/70 dark:bg-white/5"
+              tab === id ? "border-turquoise bg-turquoise text-ivory" : "border-beige-dark/40 bg-warm-white text-coffee/70 dark:bg-white/5"
             )}
             data-sales-tab={id}
           >

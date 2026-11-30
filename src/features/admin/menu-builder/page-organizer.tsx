@@ -52,7 +52,7 @@ export function PageOrganizer({
             }}
             onClick={() => onSelectPage(page.id)}
             className={cn(
-              "cursor-pointer overflow-hidden rounded-xl border bg-white shadow-sm transition-all",
+              "cursor-pointer overflow-hidden rounded-xl border bg-warm-white shadow-sm transition-all",
               selected ? "border-turquoise ring-2 ring-turquoise/20" : "border-beige-dark/15 hover:border-turquoise/40"
             )}
           >

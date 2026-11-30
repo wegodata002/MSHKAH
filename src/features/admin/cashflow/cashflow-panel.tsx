@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { useT } from "@/components/providers/locale-provider";
 import { AdminCard } from "@/features/admin/components/admin-card";
 import { adminKpiCard, adminTableHeader, adminTableRow } from "@/features/admin/components/admin-styles";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import { purchaseInvoicesForCashFlow } from "@/lib/inventory/supplier-ledger";
 import type { PosZReport, PurchaseInvoice } from "@/lib/inventory/types";
 import {
@@ -427,10 +427,10 @@ export function CashFlowPanel({
         <p className="mt-1 text-base text-coffee/70">{t("admin.cashflow.lead")}</p>
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <Kpi label={t("admin.cashflow.actualBalance")} value={position.actual == null ? "—" : formatIls(position.actual)} />
-        <Kpi label={t("admin.cashflow.expectedIn")} value={formatIls(position.expectedIn)} />
-        <Kpi label={t("admin.cashflow.expectedOut")} value={formatIls(position.expectedOut)} />
-        <Kpi label={t("admin.cashflow.projected")} value={position.projected == null ? "—" : formatIls(position.projected)} />
+        <Kpi label={t("admin.cashflow.actualBalance")} value={position.actual == null ? "—" : displayIls(position.actual)} />
+        <Kpi label={t("admin.cashflow.expectedIn")} value={displayIls(position.expectedIn)} />
+        <Kpi label={t("admin.cashflow.expectedOut")} value={displayIls(position.expectedOut)} />
+        <Kpi label={t("admin.cashflow.projected")} value={position.projected == null ? "—" : displayIls(position.projected)} />
         <Kpi label={t("admin.cashflow.checksSoon")} value={String(soonChecks.length)} />
         <Kpi label={t("admin.cashflow.overdue")} value={String(flow.lines.filter((line) => line.status === "overdue").length)} />
       </div>
@@ -443,7 +443,7 @@ export function CashFlowPanel({
       )}
       <div className="flex gap-2 overflow-x-auto">
         {(["overview", "moves", "invoices", "checks", "z", "forecast"] as const).map((item) => (
-          <button key={item} type="button" onClick={() => setTab(item)} className={`shrink-0 rounded-full px-3 py-2 text-sm font-semibold ${tab === item ? "bg-turquoise text-warm-white" : "bg-warm-white text-coffee"}`}>
+          <button key={item} type="button" onClick={() => setTab(item)} className={`shrink-0 rounded-full px-3 py-2 text-sm font-semibold ${tab === item ? "bg-turquoise text-ivory" : "bg-warm-white text-coffee"}`}>
             {t(`admin.cashflow.tab.${item}`)}
           </button>
         ))}
@@ -454,10 +454,10 @@ export function CashFlowPanel({
           {days.map((day) => (
             <div key={day.date} className={`grid grid-cols-2 gap-2 rounded-2xl border px-3 py-3 text-sm lg:grid-cols-4 ${day.closing < 0 ? "border-red-300 bg-red-50" : "border-beige-dark/20 bg-warm-white"}`}>
               <p className="font-semibold">{day.date}</p>
-              <p>{t("admin.cashflow.dayOpen")}: {formatIls(day.opening)}</p>
-              <p className="text-emerald-700">{t("admin.cashflow.expectedIn")}: {formatIls(day.expectedIn)}</p>
-              <p className="text-red-700">{t("admin.cashflow.expectedOut")}: {formatIls(day.expectedOut)}</p>
-              <p className="font-bold">{t("admin.cashflow.dayClose")}: {formatIls(day.closing)}</p>
+              <p>{t("admin.cashflow.dayOpen")}: {displayIls(day.opening)}</p>
+              <p className="text-emerald-700">{t("admin.cashflow.expectedIn")}: {displayIls(day.expectedIn)}</p>
+              <p className="text-red-700">{t("admin.cashflow.expectedOut")}: {displayIls(day.expectedOut)}</p>
+              <p className="font-bold">{t("admin.cashflow.dayClose")}: {displayIls(day.closing)}</p>
             </div>
           ))}
         </div>
@@ -483,7 +483,7 @@ export function CashFlowPanel({
           <article key={line.id} className="rounded-2xl border border-beige-dark/20 bg-warm-white p-3">
             <p className="text-lg font-semibold">{line.counterparty || line.description}</p>
             <p className="text-sm text-coffee/70">{line.description}</p>
-            <p className="mt-1 text-xl font-bold tabular-nums">{line.outflow ? formatIls(line.outflow) : formatIls(line.inflow)}</p>
+            <p className="mt-1 text-xl font-bold tabular-nums">{line.outflow ? displayIls(line.outflow) : displayIls(line.inflow)}</p>
             <p className="text-sm">{line.date || "—"} · {statusLabel[line.status]}{line.forecast ? ` · ${t("admin.cashflow.notActual")}` : ""}</p>
             {line.source === "check" && line.entryId && line.forecast && (
               <div className="mt-2 flex gap-2">
@@ -530,7 +530,7 @@ export function CashFlowPanel({
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <div>
                   <p className="text-xs text-coffee/60">{t("admin.cashflow.opening")}</p>
-                  <p className="text-lg font-semibold tabular-nums">{formatIls(opening.amount)}</p>
+                  <p className="text-lg font-semibold tabular-nums">{displayIls(opening.amount)}</p>
                   <p className="text-xs text-coffee/55">{t("admin.cashflow.openingDate")}: {opening.date}</p>
                 </div>
                 <Button type="button" variant="outline" onClick={() => { setOpeningEditing(true); setOpeningError(null); setOpeningStatus("idle"); }}>
@@ -630,10 +630,10 @@ export function CashFlowPanel({
       </AdminCard>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Summary label={t("admin.cashflow.opening")} value={flow.openingSet ? formatIls(flow.opening ?? 0) : "—"} hint={flow.openingDate ?? ""} />
-        <Summary label={t("admin.cashflow.receipts")} value={formatIls(flow.inflows)} />
-        <Summary label={t("admin.cashflow.payments")} value={formatIls(flow.outflows)} />
-        <Summary label={t("admin.cashflow.closing")} value={flow.closing == null ? "—" : formatIls(flow.closing)} negative={flow.closing != null && flow.closing < 0} />
+        <Summary label={t("admin.cashflow.opening")} value={flow.openingSet ? displayIls(flow.opening ?? 0) : "—"} hint={flow.openingDate ?? ""} />
+        <Summary label={t("admin.cashflow.receipts")} value={displayIls(flow.inflows)} />
+        <Summary label={t("admin.cashflow.payments")} value={displayIls(flow.outflows)} />
+        <Summary label={t("admin.cashflow.closing")} value={flow.closing == null ? "—" : displayIls(flow.closing)} negative={flow.closing != null && flow.closing < 0} />
       </div>
       {!flow.openingSet ? (
         <p className="rounded-xl bg-beige/60 px-3 py-2 text-sm text-coffee/80">{t("admin.cashflow.noBalance")}</p>
@@ -681,13 +681,13 @@ export function CashFlowPanel({
             {flow.undated.map((line) => (
               <li key={line.id} className="rounded-lg bg-amber-50 px-3 py-2">
                 {line.description} · {line.missing === "gross" ? t("admin.cashflow.missingGross") : line.missing === "due-date" ? t("admin.cashflow.missingDue") : t("admin.cashflow.missingDate")}
-                {line.outflow > 0 ? ` · ${formatIls(line.outflow)}` : ""}
+                {line.outflow > 0 ? ` · ${displayIls(line.outflow)}` : ""}
               </li>
             ))}
             {flow.needsSettlement.map((line) => (
               <li key={line.id} className="grid grid-cols-1 gap-2 rounded-lg bg-amber-50 px-3 py-2 sm:grid-cols-5 sm:items-center">
                 <span className="sm:col-span-2">
-                  {line.description} · {formatIls(line.inflow)} · {t("admin.cashflow.missingSettlement")}
+                  {line.description} · {displayIls(line.inflow)} · {t("admin.cashflow.missingSettlement")}
                 </span>
                 <Input
                   type="date"
@@ -743,11 +743,11 @@ export function CashFlowPanel({
                   <td className="p-2">{line.date ?? "—"}</td>
                   <td className="p-2">{line.description}</td>
                   <td className="p-2">{line.counterparty || "—"}</td>
-                  <td className="p-2">{line.inflow ? formatIls(line.inflow) : "—"}</td>
-                  <td className="p-2">{line.outflow ? formatIls(line.outflow) : "—"}</td>
+                  <td className="p-2">{line.inflow ? displayIls(line.inflow) : "—"}</td>
+                  <td className="p-2">{line.outflow ? displayIls(line.outflow) : "—"}</td>
                   <td className={`p-2 ${line.status === "overdue" ? "font-medium text-red-700" : ""}`}>{statusLabel[line.status]}</td>
                   <td className={`p-2 ${line.balance != null && line.balance < 0 ? "font-medium text-red-700" : ""}`}>
-                    {line.balance == null ? "—" : formatIls(line.balance)}
+                    {line.balance == null ? "—" : displayIls(line.balance)}
                   </td>
                   <td className="p-2">
                     {line.forecast && (

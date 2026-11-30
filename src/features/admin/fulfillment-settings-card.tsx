@@ -100,7 +100,7 @@ function Toggle({
         onChange={(e) => onChange(e.target.checked)}
         className="h-4 w-4 rounded border-beige-dark text-turquoise focus:ring-turquoise"
       />
-      <span className="text-sm font-medium text-coffee dark:text-warm-white/90">{label}</span>
+      <span className="text-sm font-medium text-coffee">{label}</span>
     </label>
   );
 }
@@ -108,7 +108,7 @@ function Toggle({
 function Section({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
   return (
     <section className="space-y-4 rounded-2xl border border-beige-dark/15 p-4 dark:border-white/10">
-      <h3 className="flex items-center gap-2 text-base font-semibold text-dark-brown dark:text-warm-white">
+      <h3 className="flex items-center gap-2 text-base font-semibold text-dark-brown">
         {icon}
         {title}
       </h3>
@@ -152,7 +152,7 @@ function ZoneRow({
   return (
     <li className="space-y-3 rounded-xl bg-beige/20 p-3 dark:bg-white/5">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-semibold text-dark-brown dark:text-warm-white">{zoneTitle}</span>
+        <span className="text-sm font-semibold text-dark-brown">{zoneTitle}</span>
         <Button
           type="button"
           variant="ghost"
@@ -206,7 +206,7 @@ function ZoneRow({
             onChange={(minOrder) => onChange({ ...zone, minOrder })}
             className="mt-1"
           />
-          <p className="mt-1 text-xs text-coffee/55 dark:text-warm-white/50">
+          <p className="mt-1 text-xs text-coffee/55">
             {t("admin.fulfillment.delivery.minOrderHint")}
           </p>
         </div>
@@ -235,7 +235,7 @@ function TableRow({
   return (
     <li className="space-y-1">
       <div className="flex items-center gap-2">
-        <span className="min-w-[3.5rem] text-sm font-medium text-dark-brown dark:text-warm-white">{areaName}</span>
+        <span className="min-w-[3.5rem] text-sm font-medium text-dark-brown">{areaName}</span>
         <NumberField
           value={table.number}
           min={1}
@@ -282,8 +282,8 @@ function TableGroup({
 
   return (
     <div className="space-y-2 rounded-xl bg-beige/20 p-3 dark:bg-white/5">
-      <p className="text-sm font-semibold text-dark-brown dark:text-warm-white">
-        {title} <span className="font-normal text-coffee/55 dark:text-warm-white/50">({own.length})</span>
+      <p className="text-sm font-semibold text-dark-brown">
+        {title} <span className="font-normal text-coffee/55">({own.length})</span>
       </p>
       {own.length > 0 ? (
         <ul className="space-y-2">
@@ -357,7 +357,7 @@ export function FulfillmentSettingsCard({
 
   return (
     <AdminCard title={t("admin.fulfillment.title")} className="lg:col-span-2">
-      <p className="mb-4 text-sm text-coffee/65 dark:text-warm-white/60">{t("admin.fulfillment.laterNote")}</p>
+      <p className="mb-4 text-sm text-coffee/65">{t("admin.fulfillment.laterNote")}</p>
       <div className="grid items-start gap-4 xl:grid-cols-2">
         <div className="space-y-4">
           <Section icon={<Store className="h-5 w-5 text-turquoise" strokeWidth={1.75} />} title={t("admin.fulfillment.pickup.title")}>
@@ -400,7 +400,7 @@ export function FulfillmentSettingsCard({
                     </select>
                   </div>
                 </div>
-                <p className="text-xs text-coffee/55 dark:text-warm-white/50">{t("admin.fulfillment.pickup.hint")}</p>
+                <p className="text-xs text-coffee/55">{t("admin.fulfillment.pickup.hint")}</p>
               </>
             ) : null}
           </Section>
@@ -412,7 +412,7 @@ export function FulfillmentSettingsCard({
               label={t("admin.fulfillment.dineIn.enabled")}
             />
             <div className="space-y-2">
-              <p className="text-sm font-medium text-dark-brown dark:text-warm-white">{t("admin.fulfillment.dineIn.tables")}</p>
+              <p className="text-sm font-medium text-dark-brown">{t("admin.fulfillment.dineIn.tables")}</p>
               {/* The number is part of the table QR link (e.g. /t/inside-4). */}
               {dineIn.tables.length > 0 ? (
                 <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900" data-renumber-warning>
@@ -421,7 +421,7 @@ export function FulfillmentSettingsCard({
               ) : null}
               {dineIn.tables.length === 0 ? (
                 <div className="space-y-2">
-                  <p className="text-sm text-coffee/55 dark:text-warm-white/50">{t("admin.fulfillment.dineIn.noTables")}</p>
+                  <p className="text-sm text-coffee/55">{t("admin.fulfillment.dineIn.noTables")}</p>
                   <Button
                     type="button"
                     variant="outline"
@@ -464,9 +464,9 @@ export function FulfillmentSettingsCard({
           {!storePhone.trim() ? <Warning>{t("admin.fulfillment.delivery.noPhoneWarning")}</Warning> : null}
 
           <div className="space-y-2">
-            <p className="text-sm font-medium text-dark-brown dark:text-warm-white">{t("admin.fulfillment.delivery.zones")}</p>
+            <p className="text-sm font-medium text-dark-brown">{t("admin.fulfillment.delivery.zones")}</p>
             {delivery.zones.length === 0 ? (
-              <p className="text-sm text-coffee/55 dark:text-warm-white/50">{t("admin.fulfillment.delivery.noZones")}</p>
+              <p className="text-sm text-coffee/55">{t("admin.fulfillment.delivery.noZones")}</p>
             ) : (
               <ul className="space-y-3">
                 {delivery.zones.map((zone, index) => (
@@ -503,7 +503,7 @@ export function FulfillmentSettingsCard({
           </div>
 
           <fieldset className="space-y-2">
-            <legend className="text-sm font-medium text-dark-brown dark:text-warm-white">
+            <legend className="text-sm font-medium text-dark-brown">
               {t("admin.fulfillment.delivery.hours")}
             </legend>
             <div className="grid gap-2 sm:grid-cols-2">

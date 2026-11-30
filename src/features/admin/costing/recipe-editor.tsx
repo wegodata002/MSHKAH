@@ -13,7 +13,7 @@ import {
   AdminModalTitle,
 } from "@/features/admin/components/admin-modal";
 import { useT } from "@/components/providers/locale-provider";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import {
   asPurchaseUnit,
   convertRecipeQuantity,
@@ -371,7 +371,7 @@ export function RecipeEditorModal({
               }}
             />
           </div>
-          <p className="pt-6 text-end text-sm font-semibold md:pt-8">{formatIls(cost)}</p>
+          <p className="pt-6 text-end text-sm font-semibold md:pt-8">{displayIls(cost)}</p>
           <div className="flex justify-end gap-1 md:pt-6">
             <button
               type="button"
@@ -559,7 +559,7 @@ export function RecipeEditorModal({
                     </div>
                     <p className="mt-1 text-xs text-coffee/55">
                       {t("admin.costing.quantity")}: — · {t("admin.costing.recipeUnit")}: {item.purchaseUnit ?? "—"}
-                      {item.costPerBaseUnit != null ? ` · ${t("admin.costing.ingredientCost")}: ${formatIls(item.costPerBaseUnit, 4)}` : ""}
+                      {item.costPerBaseUnit != null ? ` · ${t("admin.costing.ingredientCost")}: ${displayIls(item.costPerBaseUnit, 4)}` : ""}
                     </p>
                     <div className="mt-2 flex flex-wrap gap-2">
                       {item.productId && (
@@ -600,7 +600,7 @@ export function RecipeEditorModal({
           )}
 
           <div className="rounded-2xl bg-beige/30 px-4 py-3 text-sm font-semibold">
-            {t("admin.costing.rawTotal")}: {formatIls(total)}
+            {t("admin.costing.rawTotal")}: {displayIls(total)}
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
@@ -810,7 +810,7 @@ function PriceUpdateBanner({
                   <div>
                     <p className="font-medium">{ingredient.name}</p>
                     <p className="text-xs text-coffee/60">
-                      {formatIls(suggestion.nextCostPerBase)} ·{" "}
+                      {displayIls(suggestion.nextCostPerBase)} ·{" "}
                       {suggestion.source.supplierName ?? t("admin.recipe.price.manualSource")}
                       {suggestion.source.purchaseDate ? ` · ${suggestion.source.purchaseDate}` : ""}
                     </p>

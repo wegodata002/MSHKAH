@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { useT } from "@/components/providers/locale-provider";
 import { AdminCard } from "@/features/admin/components/admin-card";
 import { InvoiceSourcePreview } from "@/features/admin/inventory/invoice-source-preview";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import { useAuthFetch } from "@/lib/auth/auth-fetch";
 import { readJsonSafe } from "@/lib/http/read-json-safe";
 import {
@@ -188,7 +188,7 @@ export function PosZPanel(props: InventoryHubProps) {
             <button
               key={item.id}
               type="button"
-              className={`rounded-full px-3 py-1.5 text-sm ${item.id === active?.id ? "bg-coffee text-white" : "bg-beige/50"}`}
+              className={`rounded-full px-3 py-1.5 text-sm ${item.id === active?.id ? "bg-espresso text-ivory dark:bg-turquoise" : "bg-beige/50"}`}
               onClick={() => setActiveId(item.id)}
             >
               {item.reportNumber || item.businessName || item.id.slice(0, 6)} ·{" "}
@@ -289,7 +289,7 @@ export function PosZPanel(props: InventoryHubProps) {
             <label className="mt-3 flex items-start gap-2 text-sm">
               <input type="checkbox" checked={overlapAck} onChange={(e) => setOverlapAck(e.target.checked)} />
               <span>
-                {t("admin.pos.websiteOverlap")} ({active.websiteOverlap?.orderCount} · {formatIls(active.websiteOverlap?.amount ?? 0)})
+                {t("admin.pos.websiteOverlap")} ({active.websiteOverlap?.orderCount} · {displayIls(active.websiteOverlap?.amount ?? 0)})
               </span>
             </label>
           )}
@@ -338,7 +338,7 @@ export function PosZPanel(props: InventoryHubProps) {
               onClick={async () => {
                 const amount = zAmountToPost(active);
                 const previewOk = window.confirm(
-                  `${t("admin.pos.confirmPost")}\n${active.periodFrom || active.businessDate || "—"} – ${active.periodTo || "—"}\n${amount == null ? "—" : formatIls(amount)}`
+                  `${t("admin.pos.confirmPost")}\n${active.periodFrom || active.businessDate || "—"} – ${active.periodTo || "—"}\n${amount == null ? "—" : displayIls(amount)}`
                 );
                 if (!previewOk) return;
                 setBusy("post");
@@ -441,7 +441,7 @@ function ExtractedEditor({
         <p className="mb-2 text-sm font-semibold">{t("admin.pos.extractedTable")}</p>
         <div className="overflow-x-auto rounded-2xl border border-beige-dark/15">
           <table className="w-full min-w-[32rem] text-sm">
-            <thead className="bg-beige/40 text-right">
+            <thead className="bg-beige/40 text-start">
               <tr>
                 <th className="px-3 py-2 font-medium">{t("admin.pos.sourceLabel")}</th>
                 <th className="px-3 py-2 font-medium">{t("admin.pos.detectedValue")}</th>

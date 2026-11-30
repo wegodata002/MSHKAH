@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/components/providers/locale-provider";
 import { clientAdminFetch } from "@/lib/auth/client-admin-fetch";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import type { CostingIngredient, PurchaseUnit } from "@/lib/costing/types";
 import { unitLabelKey } from "@/features/admin/costing/costing-shared";
 import { MeasureUnitSelect } from "@/features/admin/measure-unit-select";
@@ -92,7 +92,7 @@ export function InventoryRowCorrection({
         {mode === "quantity" ? `${current.toFixed(2)} ${t(unitLabelKey(product.purchaseUnit))}` : t("admin.inventory.editLastPrice")}
       </button>
       {open && (
-        <div className="mt-1 space-y-1 rounded-lg border border-beige-dark/20 bg-white p-2 text-[11px]">
+        <div className="mt-1 space-y-1 rounded-lg border border-beige-dark/20 bg-warm-white p-2 text-[11px]">
           {mode === "quantity" ? (
             <>
               <Input value={nextQty} className="h-8" onChange={(event) => setNextQty(event.target.value)} />
@@ -103,7 +103,7 @@ export function InventoryRowCorrection({
             </>
           ) : (
             <>
-              <p>{t("admin.inventory.priceExVat")}: {price?.excludingVat != null ? formatIls(price.excludingVat) : "—"} · {t("admin.inventory.priceIncVat")}: {price?.includingVat != null ? formatIls(price.includingVat) : "—"}</p>
+              <p>{t("admin.inventory.priceExVat")}: {price?.excludingVat != null ? displayIls(price.excludingVat) : "—"} · {t("admin.inventory.priceIncVat")}: {price?.includingVat != null ? displayIls(price.includingVat) : "—"}</p>
               <select className="h-8 w-full rounded-lg border px-2" value={basis} onChange={(event) => setBasis(event.target.value as typeof basis)}>
                 <option value="excluding">{t("admin.inventory.priceBasis.excluding")}</option>
                 <option value="including">{t("admin.inventory.priceBasis.including")}</option>

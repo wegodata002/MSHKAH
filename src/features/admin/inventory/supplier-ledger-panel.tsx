@@ -23,7 +23,7 @@ import {
 import { AdminCard } from "@/features/admin/components/admin-card";
 import { AdminModal, AdminModalBody, AdminModalHeader, AdminModalTitle } from "@/features/admin/components/admin-modal";
 import { unitLabelKey } from "@/features/admin/costing/costing-shared";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import { headerNet, headerVat } from "@/lib/inventory/invoice-finance";
 import { downloadLedgerPdf, downloadLedgerWorkbook } from "@/lib/inventory/supplier-ledger-export";
 import {
@@ -98,9 +98,9 @@ function invoiceSettlement(invoice: PurchaseInvoice, payments: SupplierPayment[]
 
 function moneyBalance(balance: number, t: (key: string) => string): string {
   const tone = balanceTone(balance);
-  if (tone === "credit") return `${t("admin.supplier.credit")}: ${formatIls(Math.abs(balance))}`;
+  if (tone === "credit") return `${t("admin.supplier.credit")}: ${displayIls(Math.abs(balance))}`;
   if (tone === "zero") return t("admin.supplier.settled");
-  return formatIls(balance);
+  return displayIls(balance);
 }
 
 function statusText(invoice: PurchaseInvoice, t: (key: string, fallback?: string) => string): string {
@@ -169,7 +169,7 @@ export function SupplierLedgerPanel(props: LedgerProps) {
                       <td className="break-words px-2 py-2 font-medium">{supplier.name}</td>
                       <td className="px-2 py-2">{supplier.phone || t("admin.supplier.phoneMissing")}</td>
                       <td className="px-2 py-2">{ready ? moneyBalance(ledger.balance, t) : t("admin.supplier.loading")}</td>
-                      <td className="px-2 py-2">{ready ? formatIls(ledger.overdue) : t("admin.supplier.loading")}</td>
+                      <td className="px-2 py-2">{ready ? displayIls(ledger.overdue) : t("admin.supplier.loading")}</td>
                       <td className="px-2 py-2">{last ? showDate(last) : t("admin.supplier.product.noPurchase")}</td>
                     </tr>
                   );
@@ -399,35 +399,35 @@ function SupplierCard(props: LedgerProps & {
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
         {(["month", "prev", "custom"] as const).map((item) => (
-          <button key={item} type="button" className={`rounded-full px-3 py-1.5 text-sm ${period === item ? "bg-turquoise text-white" : "bg-white text-coffee/80 shadow-sm"}`} onClick={() => setPeriod(item)}>
+          <button key={item} type="button" className={`rounded-full px-3 py-1.5 text-sm ${period === item ? "bg-turquoise text-white" : "bg-warm-white text-coffee/80 shadow-sm"}`} onClick={() => setPeriod(item)}>
             {t(`admin.supplier.period.${item}`)}
           </button>
         ))}
         {period === "custom" ? (
           <>
-            <input className="h-9 rounded-xl border border-beige-dark/30 bg-white px-2 text-sm" type="date" value={customFrom} aria-label={t("admin.supplier.filter.from")} onChange={(event) => setCustomFrom(event.target.value)} />
-            <input className="h-9 rounded-xl border border-beige-dark/30 bg-white px-2 text-sm" type="date" value={customTo} aria-label={t("admin.supplier.filter.to")} onChange={(event) => setCustomTo(event.target.value)} />
+            <input className="h-9 rounded-xl border border-beige-dark/30 bg-warm-white px-2 text-sm" type="date" value={customFrom} aria-label={t("admin.supplier.filter.from")} onChange={(event) => setCustomFrom(event.target.value)} />
+            <input className="h-9 rounded-xl border border-beige-dark/30 bg-warm-white px-2 text-sm" type="date" value={customTo} aria-label={t("admin.supplier.filter.to")} onChange={(event) => setCustomTo(event.target.value)} />
           </>
         ) : null}
       </div>
       {!ready ? <SummarySkeleton /> : (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <MoneyFigure emphasis label={t("admin.supplier.balance")} value={moneyBalance(ledger.balance, t)} caption={t("admin.supplier.balanceCaption")} />
-          <MoneyFigure label={t("admin.supplier.overdue")} value={formatIls(ledger.overdue)} caption={t("admin.supplier.balanceCaption")} />
+          <MoneyFigure label={t("admin.supplier.overdue")} value={displayIls(ledger.overdue)} caption={t("admin.supplier.balanceCaption")} />
           {rangeReady ? (
             <>
-              <MoneyFigure label={t("admin.supplier.periodPurchases")} value={formatIls(ledger.periodPurchases)} caption={t("admin.supplier.period.caption")} />
-              <MoneyFigure label={t("admin.supplier.periodPayments")} value={formatIls(ledger.periodPayments)} caption={t("admin.supplier.period.caption")} />
+              <MoneyFigure label={t("admin.supplier.periodPurchases")} value={displayIls(ledger.periodPurchases)} caption={t("admin.supplier.period.caption")} />
+              <MoneyFigure label={t("admin.supplier.periodPayments")} value={displayIls(ledger.periodPayments)} caption={t("admin.supplier.period.caption")} />
             </>
           ) : (
-            <article className="col-span-2 rounded-2xl bg-white p-4 text-sm text-coffee/70 shadow-sm">{t("admin.supplier.period.needRange")}</article>
+            <article className="col-span-2 rounded-2xl bg-warm-white p-4 text-sm text-coffee/70 shadow-sm">{t("admin.supplier.period.needRange")}</article>
           )}
         </div>
       )}
-      <div className="rounded-2xl bg-white px-4 py-2 text-sm text-dark-brown shadow-sm">
+      <div className="rounded-2xl bg-warm-white px-4 py-2 text-sm text-dark-brown shadow-sm">
         <span className="text-coffee/70">{t("admin.supplier.nextPayment")}</span>
         <span className="ms-2 font-medium">
-          {!ready ? t("admin.supplier.loading") : ledger.nextPayment ? `${showDate(ledger.nextPayment.date)} · ${formatIls(ledger.nextPayment.amount)}` : t("admin.supplier.nextNone")}
+          {!ready ? t("admin.supplier.loading") : ledger.nextPayment ? `${showDate(ledger.nextPayment.date)} · ${displayIls(ledger.nextPayment.amount)}` : t("admin.supplier.nextNone")}
         </span>
       </div>
       <nav className="flex flex-wrap gap-x-4 border-b border-beige-dark/20">
@@ -440,7 +440,7 @@ function SupplierCard(props: LedgerProps & {
 
       {tab === "overview" && (
         <div className="space-y-4">
-          <section className="rounded-2xl bg-white p-4 shadow-sm">
+          <section className="rounded-2xl bg-warm-white p-4 shadow-sm">
             <div className="mb-2 flex items-center justify-between gap-2">
               <h2 className="font-semibold text-dark-brown">{t("admin.supplier.overview.upcoming")}</h2>
               <button type="button" className="text-sm text-turquoise" onClick={() => setTab("movements")}>{t("admin.supplier.overview.seeAll")}</button>
@@ -450,16 +450,16 @@ function SupplierCard(props: LedgerProps & {
                 {openDocs.filter((doc) => doc.dueDate && doc.dueDate >= today).slice(0, 5).map((doc) => (
                   <button key={doc.id} type="button" className="flex w-full justify-between gap-2 text-start" onClick={() => { setEditing(false); setMore(false); setDetail({ kind: "document", id: doc.id }); }}>
                     <span className="min-w-0 break-words">{showDate(doc.dueDate)} · {doc.number || t("admin.supplier.kind.invoice")}</span>
-                    <span className="shrink-0 tabular-nums">{formatIls(doc.open)}</span>
+                    <span className="shrink-0 tabular-nums">{displayIls(doc.open)}</span>
                   </button>
                 ))}
                 {plannedPayments.map((payment) => (
-                  <p key={payment.id}>{showDate(payment.dueAt || payment.paidAt)} · {formatIls(payment.amount)} · {payment.reference || t("admin.supplier.pay.planned")}</p>
+                  <p key={payment.id}>{showDate(payment.dueAt || payment.paidAt)} · {displayIls(payment.amount)} · {payment.reference || t("admin.supplier.pay.planned")}</p>
                 ))}
               </div>
             )}
           </section>
-          <section className="rounded-2xl bg-white p-4 shadow-sm">
+          <section className="rounded-2xl bg-warm-white p-4 shadow-sm">
             <div className="mb-2 flex items-center justify-between gap-2">
               <h2 className="font-semibold text-dark-brown">{t("admin.supplier.overview.openInvoices")}</h2>
               <button type="button" className="text-sm text-turquoise" onClick={() => setTab("documents")}>{t("admin.supplier.overview.seeAll")}</button>
@@ -469,13 +469,13 @@ function SupplierCard(props: LedgerProps & {
                 {openDocs.slice(0, 5).map((doc) => (
                   <button key={doc.id} type="button" className="flex w-full items-center justify-between gap-2 text-start text-sm" onClick={() => { setEditing(false); setMore(false); setDetail({ kind: "document", id: doc.id }); }}>
                     <span className="min-w-0 break-words">{doc.number || t("admin.supplier.kind.invoice")}{doc.dueDate ? ` · ${showDate(doc.dueDate)}` : ` · ${t("admin.supplier.aging.missing")}`}</span>
-                    <span className="shrink-0 tabular-nums">{formatIls(doc.open)}</span>
+                    <span className="shrink-0 tabular-nums">{displayIls(doc.open)}</span>
                   </button>
                 ))}
               </div>
             )}
           </section>
-          <section className="rounded-2xl bg-white p-4 shadow-sm">
+          <section className="rounded-2xl bg-warm-white p-4 shadow-sm">
             <div className="mb-2 flex items-center justify-between gap-2">
               <h2 className="font-semibold text-dark-brown">{t("admin.supplier.overview.recent")}</h2>
               <button type="button" className="text-sm text-turquoise" onClick={() => setTab("movements")}>{t("admin.supplier.overview.seeAll")}</button>
@@ -485,7 +485,7 @@ function SupplierCard(props: LedgerProps & {
                 {recentMoves.map((row) => (
                   <button key={row.id} type="button" className="flex w-full items-center justify-between gap-2 text-start text-sm" onClick={() => { setEditing(false); setMore(false); setDetail({ kind: "movement", id: row.id }); }}>
                     <span className="min-w-0 break-words">{showDate(row.at)} · {rowLabel(row)}{row.reference ? ` · ${row.reference}` : ""}</span>
-                    <span className="shrink-0 tabular-nums">{formatIls(row.balanceAfter)}</span>
+                    <span className="shrink-0 tabular-nums">{displayIls(row.balanceAfter)}</span>
                   </button>
                 ))}
               </div>
@@ -494,12 +494,12 @@ function SupplierCard(props: LedgerProps & {
           <section>
             <h2 className="mb-2 font-semibold text-dark-brown">{t("admin.supplier.tab.aging")}</h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <MoneyFigure label={t("admin.supplier.aging.current")} value={ready ? formatIls(ledger.aging.current) : t("admin.supplier.loading")} />
-              <MoneyFigure label={t("admin.supplier.aging.d1")} value={ready ? formatIls(ledger.aging.d1_30) : t("admin.supplier.loading")} />
-              <MoneyFigure label={t("admin.supplier.aging.d31")} value={ready ? formatIls(ledger.aging.d31_60) : t("admin.supplier.loading")} />
-              <MoneyFigure label={t("admin.supplier.aging.d61")} value={ready ? formatIls(ledger.aging.d61_90) : t("admin.supplier.loading")} />
-              <MoneyFigure label={t("admin.supplier.aging.d90")} value={ready ? formatIls(ledger.aging.d90) : t("admin.supplier.loading")} />
-              <MoneyFigure label={t("admin.supplier.aging.missing")} value={ready ? formatIls(ledger.aging.missing) : t("admin.supplier.loading")} />
+              <MoneyFigure label={t("admin.supplier.aging.current")} value={ready ? displayIls(ledger.aging.current) : t("admin.supplier.loading")} />
+              <MoneyFigure label={t("admin.supplier.aging.d1")} value={ready ? displayIls(ledger.aging.d1_30) : t("admin.supplier.loading")} />
+              <MoneyFigure label={t("admin.supplier.aging.d31")} value={ready ? displayIls(ledger.aging.d31_60) : t("admin.supplier.loading")} />
+              <MoneyFigure label={t("admin.supplier.aging.d61")} value={ready ? displayIls(ledger.aging.d61_90) : t("admin.supplier.loading")} />
+              <MoneyFigure label={t("admin.supplier.aging.d90")} value={ready ? displayIls(ledger.aging.d90) : t("admin.supplier.loading")} />
+              <MoneyFigure label={t("admin.supplier.aging.missing")} value={ready ? displayIls(ledger.aging.missing) : t("admin.supplier.loading")} />
             </div>
           </section>
         </div>
@@ -507,10 +507,10 @@ function SupplierCard(props: LedgerProps & {
 
       {tab === "movements" && (
         <div className="space-y-4">
-          <Input value={moveQuery} onChange={(event) => setMoveQuery(event.target.value)} placeholder={t("admin.supplier.search")} className="max-w-md bg-white" />
+          <Input value={moveQuery} onChange={(event) => setMoveQuery(event.target.value)} placeholder={t("admin.supplier.search")} className="max-w-md bg-warm-white" />
           {!ready ? <p className="text-sm text-coffee/60">{t("admin.supplier.loading")}</p> : !rangeReady ? <p className="text-sm text-coffee/60">{t("admin.supplier.period.needRange")}</p> : (
             <>
-              <div className="hidden overflow-hidden rounded-2xl bg-white shadow-sm md:block">
+              <div className="hidden overflow-hidden rounded-2xl bg-warm-white shadow-sm md:block">
                 <table className="w-full table-fixed text-sm">
                   <thead className="text-xs text-coffee/60">
                     <tr className="border-b border-beige-dark/15">
@@ -528,8 +528,8 @@ function SupplierCard(props: LedgerProps & {
                         <td className="px-3 py-2">{showDate(row.at)}</td>
                         <td className="px-3 py-2">{rowLabel(row)}</td>
                         <td className="px-3 py-2">{row.reference ? <button type="button" className="text-turquoise" onClick={(event) => { event.stopPropagation(); setEditing(false); setMore(false); setDetail({ kind: "movement", id: row.id }); }}>{row.reference}</button> : ""}</td>
-                        <td className="px-3 py-2 text-end tabular-nums">{row.increase ? formatIls(row.increase) : ""}</td>
-                        <td className="px-3 py-2 text-end tabular-nums">{row.decrease ? formatIls(row.decrease) : ""}</td>
+                        <td className="px-3 py-2 text-end tabular-nums">{row.increase ? displayIls(row.increase) : ""}</td>
+                        <td className="px-3 py-2 text-end tabular-nums">{row.decrease ? displayIls(row.decrease) : ""}</td>
                         <td className="px-3 py-2 text-end tabular-nums">{moneyBalance(row.balanceAfter, t)}</td>
                       </tr>
                     ))}
@@ -539,7 +539,7 @@ function SupplierCard(props: LedgerProps & {
               <MovementCards rows={shownMovements} labelFor={rowLabel} onOpen={(id) => { setEditing(false); setMore(false); setDetail({ kind: "movement", id }); }} />
             </>
           )}
-          <section className="rounded-2xl bg-white p-4 shadow-sm">
+          <section className="rounded-2xl bg-warm-white p-4 shadow-sm">
             <h2 className="font-semibold text-dark-brown">{t("admin.supplier.stockTitle")}</h2>
             <p className="mt-1 text-xs text-coffee/55">{t("admin.supplier.stock.note")}</p>
             {stockRows.length === 0 ? <p className="mt-2 text-sm text-coffee/60">{t("admin.supplier.empty")}</p> : (
@@ -575,7 +575,7 @@ function SupplierCard(props: LedgerProps & {
       ) : null}
 
       {tab === "products" && (
-        <div className="rounded-2xl bg-white p-3 shadow-sm sm:p-4">
+        <div className="rounded-2xl bg-warm-white p-3 shadow-sm sm:p-4">
           <ProductTable rows={productRows} records={props.records} scope={scope} onOpen={(name) => { setEditing(false); setMore(false); setDetail({ kind: "product", id: name }); }} />
         </div>
       )}
@@ -659,8 +659,8 @@ function SupplierCard(props: LedgerProps & {
             <p>{t("admin.supplier.col.date")}: {showDate(detailRow.at)}</p>
             {detailRow.reference ? <p>{t("admin.supplier.col.reference")}: {detailRow.reference}</p> : null}
             {detailRow.description ? <p className="break-words">{detailRow.description}</p> : null}
-            <p className="text-end tabular-nums">{t("admin.supplier.col.increase")}: {detailRow.increase ? formatIls(detailRow.increase) : ""}</p>
-            <p className="text-end tabular-nums">{t("admin.supplier.col.decrease")}: {detailRow.decrease ? formatIls(detailRow.decrease) : ""}</p>
+            <p className="text-end tabular-nums">{t("admin.supplier.col.increase")}: {detailRow.increase ? displayIls(detailRow.increase) : ""}</p>
+            <p className="text-end tabular-nums">{t("admin.supplier.col.decrease")}: {detailRow.decrease ? displayIls(detailRow.decrease) : ""}</p>
             <p className="text-end text-lg font-semibold tabular-nums">{moneyBalance(detailRow.balanceAfter, t)}</p>
             {detailRow.sourceId && detailRow.kind !== "payment" && detailRow.kind !== "opening" ? (
               <button type="button" className="text-turquoise" onClick={() => props.onOpenInvoice?.(detailRow.sourceId!)}>{t("admin.supplier.doc.view")}</button>
@@ -721,7 +721,7 @@ function SupplierCard(props: LedgerProps & {
             <div>
               <h3 className="mb-1 font-medium">{t("admin.supplier.product.history")}</h3>
               {detailHistory.length === 0 ? <p className="text-coffee/60">{t("admin.supplier.product.noPurchase")}</p> : detailHistory.map((item) => (
-                <p key={`${item.date}-${item.price}`} className="tabular-nums">{showDate(item.date)} · {formatIls(item.price)}{item.unit ? ` / ${t(unitLabelKey(item.unit))}` : ""}</p>
+                <p key={`${item.date}-${item.price}`} className="tabular-nums">{showDate(item.date)} · {displayIls(item.price)}{item.unit ? ` / ${t(unitLabelKey(item.unit))}` : ""}</p>
               ))}
             </div>
             <div>
@@ -816,9 +816,9 @@ function DocumentDetail(props: {
       <p>{t("admin.supplier.doc.due")}: {props.invoice.dueDate ? showDate(props.invoice.dueDate) : t("admin.supplier.aging.missing")}</p>
       <p className="text-end tabular-nums">{t("admin.supplier.doc.net")}: {amountOrMissing(headerNet(props.invoice), t)}</p>
       <p className="text-end tabular-nums">{t("admin.supplier.doc.vat")}: {amountOrMissing(headerVat(props.invoice), t)}</p>
-      <p className="text-end text-lg font-semibold tabular-nums">{t("admin.supplier.doc.gross")}: {formatIls(documentGross(props.invoice))}</p>
-      <p className="text-end tabular-nums">{t("admin.supplier.doc.paid")}: {formatIls(settlement.settled)}</p>
-      <p className="text-end tabular-nums">{t("admin.supplier.doc.balance")}: {settlement.effect > 0 ? formatIls(settlement.open) : settlement.effect < 0 ? moneyBalance(settlement.effect, t) : t("admin.supplier.doc.noDebt")}</p>
+      <p className="text-end text-lg font-semibold tabular-nums">{t("admin.supplier.doc.gross")}: {displayIls(documentGross(props.invoice))}</p>
+      <p className="text-end tabular-nums">{t("admin.supplier.doc.paid")}: {displayIls(settlement.settled)}</p>
+      <p className="text-end tabular-nums">{t("admin.supplier.doc.balance")}: {settlement.effect > 0 ? displayIls(settlement.open) : settlement.effect < 0 ? moneyBalance(settlement.effect, t) : t("admin.supplier.doc.noDebt")}</p>
       {tag ? <StatusTag tag={tag} /> : <p>{statusText(props.invoice, t)}</p>}
       <button type="button" className="text-turquoise" onClick={() => props.onOpenInvoice?.(props.invoice.id, props.invoice.lines[0]?.key)}>{t("admin.supplier.doc.view")}</button>
       {props.invoice.documentType === "delivery" && !props.covered.has(props.invoice.id) ? (
@@ -874,14 +874,14 @@ function DocumentsTab(props: {
   return (
     <div className="space-y-3">
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Input value={props.query} onChange={(event) => props.onQuery(event.target.value)} placeholder={t("admin.supplier.search")} className="bg-white sm:max-w-xs" />
-        <select className="h-10 rounded-xl border border-beige-dark/30 bg-white px-2 text-sm" value={props.status} aria-label={t("admin.supplier.filter.status")} onChange={(event) => props.onStatus(event.target.value)}>
+        <Input value={props.query} onChange={(event) => props.onQuery(event.target.value)} placeholder={t("admin.supplier.search")} className="bg-warm-white sm:max-w-xs" />
+        <select className="h-10 rounded-xl border border-beige-dark/30 bg-warm-white px-2 text-sm" value={props.status} aria-label={t("admin.supplier.filter.status")} onChange={(event) => props.onStatus(event.target.value)}>
           <option value="all">{t("admin.supplier.filter.all")}</option>
           <option value="approved">{t("admin.supplier.status.approved")}</option>
           <option value="pending">{t("admin.supplier.status.needs_review")}</option>
         </select>
       </div>
-      <div className="hidden overflow-hidden rounded-2xl bg-white shadow-sm md:block">
+      <div className="hidden overflow-hidden rounded-2xl bg-warm-white shadow-sm md:block">
         <table className="w-full table-fixed text-sm">
           <thead className="text-xs text-coffee/60">
             <tr className="border-b border-beige-dark/15">
@@ -902,8 +902,8 @@ function DocumentsTab(props: {
                   <td className="px-3 py-2"><button type="button" className="text-turquoise" onClick={(event) => { event.stopPropagation(); props.onInspect(invoice.id); }}>{invoice.invoiceNumber || t("admin.supplier.kind.invoice")}</button></td>
                   <td className="px-3 py-2">{invoice.invoiceDate ? showDate(invoice.invoiceDate) : ""}</td>
                   <td className="px-3 py-2">{invoice.dueDate ? showDate(invoice.dueDate) : t("admin.supplier.aging.missing")}</td>
-                  <td className="px-3 py-2 text-end tabular-nums">{formatIls(documentGross(invoice))}</td>
-                  <td className="px-3 py-2 text-end tabular-nums">{settlement.effect > 0 ? formatIls(settlement.open) : settlement.effect < 0 ? moneyBalance(settlement.effect, t) : t("admin.supplier.doc.noDebt")}</td>
+                  <td className="px-3 py-2 text-end tabular-nums">{displayIls(documentGross(invoice))}</td>
+                  <td className="px-3 py-2 text-end tabular-nums">{settlement.effect > 0 ? displayIls(settlement.open) : settlement.effect < 0 ? moneyBalance(settlement.effect, t) : t("admin.supplier.doc.noDebt")}</td>
                   <td className="px-3 py-2">{tag ? <StatusTag tag={tag} /> : statusText(invoice, t)}</td>
                 </tr>
               );
@@ -916,10 +916,10 @@ function DocumentsTab(props: {
           const settlement = invoiceSettlement(invoice, props.payments, props.covered);
           const tag = payTagForInvoice(invoice, settlement.open, settlement.settled, settlement.countsAsDebt, props.today);
           return (
-            <button key={invoice.id} type="button" className="w-full rounded-2xl bg-white p-3 text-start shadow-sm" onClick={() => props.onInspect(invoice.id)}>
+            <button key={invoice.id} type="button" className="w-full rounded-2xl bg-warm-white p-3 text-start shadow-sm" onClick={() => props.onInspect(invoice.id)}>
               <span className="flex items-center justify-between gap-2">
                 <span className="font-medium">{invoice.invoiceNumber || t("admin.supplier.kind.invoice")}</span>
-                <span className="tabular-nums">{formatIls(documentGross(invoice))}</span>
+                <span className="tabular-nums">{displayIls(documentGross(invoice))}</span>
               </span>
               <span className="mt-1 flex items-center justify-between gap-2 text-xs text-coffee/70">
                 <span>{invoice.invoiceDate ? showDate(invoice.invoiceDate) : ""}</span>
@@ -1008,7 +1008,7 @@ function PaymentDialog(props: {
           <p className="mb-1 text-sm font-medium">{t("admin.supplier.pay.allocate")}</p>
           {openInvoices.map((row) => (
             <label key={row.invoice.id} className="mb-1 grid grid-cols-[1fr_8rem] items-center gap-2 text-sm">
-              <span>{row.invoice.invoiceNumber} · {t("admin.supplier.pay.open")} {formatIls(row.open)}</span>
+              <span>{row.invoice.invoiceNumber} · {t("admin.supplier.pay.open")} {displayIls(row.open)}</span>
               <Input type="number" min="0" step="0.01" value={allocations[row.invoice.id] ?? ""} onChange={(event) => setAllocations({ ...allocations, [row.invoice.id]: event.target.value })} />
             </label>
           ))}
@@ -1019,9 +1019,9 @@ function PaymentDialog(props: {
             <p>{t("admin.supplier.pay.after")}: {balanceAfter == null ? t("admin.supplier.pay.planned") : moneyBalance(balanceAfter, t)}</p>
             {preview.rows.map((row) => {
               const number = openInvoices.find((item) => item.invoice.id === row.invoiceId)?.invoice.invoiceNumber || row.invoiceId;
-              return <p key={row.invoiceId}>{number}: {formatIls(row.before)} → {formatIls(row.after)}</p>;
+              return <p key={row.invoiceId}>{number}: {displayIls(row.before)} → {displayIls(row.after)}</p>;
             })}
-            {preview.excess > 0 ? <p>{t("admin.supplier.pay.excess")}: {formatIls(preview.excess)}</p> : null}
+            {preview.excess > 0 ? <p>{t("admin.supplier.pay.excess")}: {displayIls(preview.excess)}</p> : null}
           </div>
         ) : amount ? <p className="text-sm text-red-700">{t(`admin.supplier.err.${preview.error}`)}</p> : null}
         {error ? <p className="text-sm text-red-700">{error}</p> : null}

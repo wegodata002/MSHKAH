@@ -28,10 +28,10 @@ export function StepCategories({ categories, productCounts, selectedIds, locale,
       <p className="mt-1 text-sm text-coffee/55">يمكنك تحديد أكثر من فئة. التغيير لا يؤثر على الموقع.</p>
 
       <div className="mt-4 flex gap-2">
-        <button type="button" onClick={() => onChange(categories.map((c) => c.id))} className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-coffee shadow-sm">
+        <button type="button" onClick={() => onChange(categories.map((c) => c.id))} className="rounded-full bg-warm-white px-3 py-1.5 text-xs font-semibold text-coffee shadow-sm">
           تحديد الكل
         </button>
-        <button type="button" onClick={() => onChange([])} className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-coffee shadow-sm">
+        <button type="button" onClick={() => onChange([])} className="rounded-full bg-warm-white px-3 py-1.5 text-xs font-semibold text-coffee shadow-sm">
           إلغاء تحديد الكل
         </button>
       </div>
@@ -50,7 +50,7 @@ export function StepCategories({ categories, productCounts, selectedIds, locale,
               type="button"
               onClick={() => toggle(cat.id)}
               className={cn(
-                "flex items-center gap-3 rounded-2xl border bg-white p-3 text-start shadow-sm transition-all",
+                "flex items-center gap-3 rounded-2xl border bg-warm-white p-3 text-start shadow-sm transition-all",
                 on ? "border-[#E8A87C] ring-2 ring-[#E8A87C]/30" : "border-beige-dark/15 hover:border-[#E8A87C]/50"
               )}
             >
@@ -61,7 +61,7 @@ export function StepCategories({ categories, productCounts, selectedIds, locale,
                 <p className="truncate font-bold text-dark-brown">{getLocalizedName(cat, locale)}</p>
                 <p className="text-xs text-coffee/50">{count} منتج</p>
               </div>
-              <span className={cn("grid h-7 w-7 place-items-center rounded-full border", on ? "border-[#E8A87C] bg-[#E8A87C] text-white" : "border-beige-dark/30")}>
+              <span className={cn("grid h-7 w-7 place-items-center rounded-full border", on ? "border-[#E8A87C] bg-[#E8A87C] text-espresso" : "border-beige-dark/30")}>
                 {on && <Check className="h-4 w-4" />}
               </span>
             </button>

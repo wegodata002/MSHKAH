@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { AdminModal, AdminModalBody, AdminModalHeader, AdminModalTitle } from "@/features/admin/components/admin-modal";
 import { useT } from "@/components/providers/locale-provider";
 import { clientAdminFetch } from "@/lib/auth/client-admin-fetch";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import { MeasureUnitSelect } from "@/features/admin/measure-unit-select";
 import {
   blankEditableLine,
@@ -103,7 +103,7 @@ export function InvoiceEditDialog({
           <label className="space-y-1 text-sm">
             <span>{t("admin.costing.supplier")}</span>
             <select
-              className="h-10 w-full rounded-xl border border-beige-dark/30 bg-white px-2"
+              className="h-10 w-full rounded-xl border border-beige-dark/30 bg-warm-white px-2"
               value={draft.supplierId}
               onChange={(event) => {
                 const supplier = suppliers.find((item) => item.id === event.target.value);
@@ -177,7 +177,7 @@ export function InvoiceEditDialog({
                   </td>
                   <td className="px-1 py-2">
                     <Input className="text-end font-semibold" value={line.lineTotal ?? ""} onChange={(event) => updateLine(line.key, { field: "lineTotal", lineTotal: event.target.value === "" ? null : Number(event.target.value) })} />
-                    <p className="mt-1 text-[11px] text-coffee/55">{t("admin.inventory.priceExVat")} {line.lineExcludingVat != null ? formatIls(line.lineExcludingVat) : "—"} · {t("admin.inventory.vat")} {line.vatAmount != null ? formatIls(line.vatAmount) : "—"} · {t("admin.inventory.priceIncVat")} {line.lineIncludingVat != null ? formatIls(line.lineIncludingVat) : "—"}</p>
+                    <p className="mt-1 text-[11px] text-coffee/55">{t("admin.inventory.priceExVat")} {line.lineExcludingVat != null ? displayIls(line.lineExcludingVat) : "—"} · {t("admin.inventory.vat")} {line.vatAmount != null ? displayIls(line.vatAmount) : "—"} · {t("admin.inventory.priceIncVat")} {line.lineIncludingVat != null ? displayIls(line.lineIncludingVat) : "—"}</p>
                   </td>
                   <td className="px-1 py-2">
                     <Button type="button" variant="ghost" className="h-8" onClick={() => setDraft((current) => ({ ...current, lines: [...current.lines, { ...line, key: blankEditableLine(line.vatPercent, line.basis).key }] }))}>{t("admin.inventory.editInvoice.duplicateLine")}</Button>
@@ -215,7 +215,7 @@ export function InvoiceEditDialog({
                 <Input value={line.vatPercent ?? ""} placeholder={t("admin.inventory.vat")} onChange={(event) => updateLine(line.key, { field: "vatRate", vatRate: event.target.value === "" ? null : Number(event.target.value) / 100 })} />
                 <Input className="col-span-2 text-end font-semibold" value={line.lineTotal ?? ""} placeholder={t("admin.inventory.lineTotal")} onChange={(event) => updateLine(line.key, { field: "lineTotal", lineTotal: event.target.value === "" ? null : Number(event.target.value) })} />
               </div>
-              <p className="text-xs text-coffee/60">{t("admin.inventory.priceExVat")} {line.lineExcludingVat != null ? formatIls(line.lineExcludingVat) : "—"} · {t("admin.inventory.vat")} {line.vatAmount != null ? formatIls(line.vatAmount) : "—"}</p>
+              <p className="text-xs text-coffee/60">{t("admin.inventory.priceExVat")} {line.lineExcludingVat != null ? displayIls(line.lineExcludingVat) : "—"} · {t("admin.inventory.vat")} {line.vatAmount != null ? displayIls(line.vatAmount) : "—"}</p>
               <div className="flex flex-wrap gap-2">
                 <Button type="button" variant="ghost" className="h-8" onClick={() => setDraft((current) => ({ ...current, lines: [...current.lines, { ...line, key: blankEditableLine(line.vatPercent, line.basis).key }] }))}>{t("admin.inventory.editInvoice.duplicateLine")}</Button>
                 <Button type="button" variant="ghost" className="h-8 text-red-700" onClick={() => setDraft((current) => ({ ...current, lines: current.lines.filter((item) => item.key !== line.key) }))}>{t("admin.inventory.editInvoice.removeLine")}</Button>
@@ -228,9 +228,9 @@ export function InvoiceEditDialog({
           {t("admin.inventory.editInvoice.addProduct")}
         </Button>
         <div className="rounded-2xl bg-beige/40 p-3 text-sm">
-          <p>{t("admin.inventory.table.beforeVat")}: {formatIls(net)}</p>
-          <p>{t("admin.inventory.vat")}: {formatIls(vat)}</p>
-          <p className="font-semibold">{t("admin.inventory.table.includingVat")}: {formatIls(gross)}</p>
+          <p>{t("admin.inventory.table.beforeVat")}: {displayIls(net)}</p>
+          <p>{t("admin.inventory.vat")}: {displayIls(vat)}</p>
+          <p className="font-semibold">{t("admin.inventory.table.includingVat")}: {displayIls(gross)}</p>
         </div>
         {error ? <p className="text-sm text-red-700">{error}</p> : null}
         <div className="flex flex-wrap justify-end gap-2">

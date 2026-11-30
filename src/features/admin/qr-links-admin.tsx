@@ -59,7 +59,7 @@ function QrLinkCard({ link, index }: { link: AdminQrLink; index: number }) {
   return (
     <AdminCard title={t(link.nameKey)} icon={<QrCode className="h-4 w-4 text-turquoise" />} delay={0.08 * index}>
       <div className="flex flex-col items-center gap-4">
-        <div className="flex w-full max-w-[320px] items-center justify-center rounded-2xl border border-beige-dark/20 bg-white p-4 dark:border-white/10">
+        <div className="flex w-full max-w-[320px] items-center justify-center rounded-2xl border border-beige-dark/20 bg-warm-white p-4 dark:border-white/10">
           {preview ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -74,7 +74,7 @@ function QrLinkCard({ link, index }: { link: AdminQrLink; index: number }) {
           )}
         </div>
 
-        <p className="w-full break-all text-center text-sm text-coffee/80 dark:text-warm-white/70" dir="ltr">
+        <p className="w-full break-all text-center text-sm text-coffee/80" dir="ltr">
           {link.url}
         </p>
 

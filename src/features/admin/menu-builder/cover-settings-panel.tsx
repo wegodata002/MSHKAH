@@ -22,7 +22,7 @@ export function CoverSettingsPanel({
   return (
     <div className="space-y-4">
       {/* Cover Page */}
-      <div className="rounded-2xl border border-beige-dark/15 bg-white p-4 shadow-sm">
+      <div className="rounded-2xl border border-beige-dark/15 bg-warm-white p-4 shadow-sm">
         <div className="flex items-center justify-between">
           <h4 className="text-xs font-bold uppercase tracking-wider text-coffee/40">صفحة الغلاف</h4>
           <ToggleSwitch checked={cover.enabled} onChange={(v) => onUpdateCover({ enabled: v })} />
@@ -42,7 +42,7 @@ export function CoverSettingsPanel({
       </div>
 
       {/* Footer */}
-      <div className="rounded-2xl border border-beige-dark/15 bg-white p-4 shadow-sm">
+      <div className="rounded-2xl border border-beige-dark/15 bg-warm-white p-4 shadow-sm">
         <div className="flex items-center justify-between">
           <h4 className="text-xs font-bold uppercase tracking-wider text-coffee/40">التذييل</h4>
           <ToggleSwitch checked={footer.enabled} onChange={(v) => onUpdateFooter({ enabled: v })} />
@@ -63,7 +63,7 @@ export function CoverSettingsPanel({
       </div>
 
       {/* QR */}
-      <div className="rounded-2xl border border-beige-dark/15 bg-white p-4 shadow-sm">
+      <div className="rounded-2xl border border-beige-dark/15 bg-warm-white p-4 shadow-sm">
         <div className="flex items-center justify-between">
           <h4 className="text-xs font-bold uppercase tracking-wider text-coffee/40">رمز QR</h4>
           <ToggleSwitch checked={qr.enabled} onChange={(v) => onUpdateQr({ enabled: v })} />
@@ -133,7 +133,7 @@ function ToggleSwitch({ checked, onChange }: { checked: boolean; onChange: (v: b
       }`}
     >
       <span
-        className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${
+        className={`absolute top-0.5 h-4 w-4 rounded-full bg-warm-white shadow transition-all ${
           checked ? "end-0.5" : "start-0.5"
         }`}
       />

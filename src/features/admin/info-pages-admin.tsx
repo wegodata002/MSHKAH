@@ -140,7 +140,7 @@ export function InfoPagesAdmin() {
             onClick={() => setPageId(id)}
             className={cn(
               "flex h-11 items-center gap-2 rounded-full border-2 px-4 text-sm font-semibold",
-              pageId === id ? "border-turquoise bg-turquoise text-warm-white" : "border-beige-dark/30 text-dark-brown dark:text-warm-white"
+              pageId === id ? "border-turquoise bg-turquoise text-ivory" : "border-beige-dark/30 text-dark-brown"
             )}
             data-info-tab={id}
           >

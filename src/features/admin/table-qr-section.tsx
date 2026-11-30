@@ -101,7 +101,7 @@ function TableQrCard({ table }: { table: DineInTable }) {
       ) : (
         <div className="mx-auto h-28 w-28 animate-pulse rounded bg-beige/50" />
       )}
-      <p className="mt-2 text-sm font-bold text-dark-brown dark:text-warm-white">{tableDisplayName(table, locale)}</p>
+      <p className="mt-2 text-sm font-bold text-dark-brown">{tableDisplayName(table, locale)}</p>
       <p className="truncate text-[10px] text-coffee/50" dir="ltr" title={url}>
         {url.replace(/^https?:\/\//, "")}
       </p>
@@ -155,7 +155,7 @@ export function TableQrSection() {
     <section className="space-y-4" data-table-qr-section>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 font-display text-xl font-bold text-dark-brown dark:text-warm-white">
+          <h2 className="flex items-center gap-2 font-display text-xl font-bold text-dark-brown">
             <UtensilsCrossed className="h-5 w-5 text-turquoise" />
             {t("admin.qr.tables.title")}
             {all.length > 0 && <span className="text-sm font-normal text-coffee/55">· {t("admin.qr.tables.count").replace("{n}", String(all.length))}</span>}

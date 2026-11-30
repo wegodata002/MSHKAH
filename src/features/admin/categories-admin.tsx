@@ -224,8 +224,8 @@ export function CategoriesAdmin() {
             className={cn(
               "font-medium",
               cat.active
-                ? "text-dark-brown dark:text-warm-white"
-                : "text-coffee/50 dark:text-warm-white/50"
+                ? "text-dark-brown"
+                : "text-coffee/50"
             )}
           >
             {cat.name_en}
@@ -350,8 +350,8 @@ export function CategoriesAdmin() {
             className={cn(
               "rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
               statusFilter === opt.id
-                ? "bg-turquoise text-warm-white"
-                : "bg-beige/60 text-coffee hover:bg-beige dark:bg-white/10 dark:text-warm-white/80"
+                ? "bg-turquoise text-ivory"
+                : "bg-beige/60 text-coffee hover:bg-beige dark:bg-white/10"
             )}
           >
             {opt.label}
@@ -412,7 +412,7 @@ export function CategoriesAdmin() {
                   )}
                 </div>
                 <div className="min-w-0 flex-1 space-y-1">
-                  <p className="text-lg font-semibold dark:text-warm-white">{viewing.name_en}</p>
+                  <p className="text-lg font-semibold">{viewing.name_en}</p>
                   <Badge variant={viewing.active ? "ready" : "cancelled"}>
                     {viewing.active ? t("admin.status.active") : t("admin.categories.hiddenBadge")}
                   </Badge>
@@ -422,27 +422,27 @@ export function CategoriesAdmin() {
               <dl className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <dt className="text-xs text-coffee/45">{t("admin.categoryNameHe")}</dt>
-                  <dd className="font-medium dark:text-warm-white" dir="rtl">
+                  <dd className="font-medium" dir="rtl">
                     {viewing.name_he}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-coffee/45">{t("admin.categoryNameAr")}</dt>
-                  <dd className="font-medium dark:text-warm-white" dir="rtl">
+                  <dd className="font-medium" dir="rtl">
                     {viewing.name_ar}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-coffee/45">{t("admin.categoryNameEn")}</dt>
-                  <dd className="font-medium dark:text-warm-white">{viewing.name_en}</dd>
+                  <dd className="font-medium">{viewing.name_en}</dd>
                 </div>
                 <div>
                   <dt className="text-xs text-coffee/45">{t("admin.categories.icon")}</dt>
-                  <dd className="font-medium dark:text-warm-white">{viewing.icon}</dd>
+                  <dd className="font-medium">{viewing.icon}</dd>
                 </div>
                 <div>
                   <dt className="text-xs text-coffee/45">{t("admin.categories.color")}</dt>
-                  <dd className="flex items-center gap-2 font-medium dark:text-warm-white">
+                  <dd className="flex items-center gap-2 font-medium">
                     <span
                       className="inline-block h-4 w-4 rounded border border-beige-dark/30"
                       style={{ backgroundColor: viewing.color }}
@@ -452,11 +452,11 @@ export function CategoriesAdmin() {
                 </div>
                 <div>
                   <dt className="text-xs text-coffee/45">{t("admin.categories.sortOrder")}</dt>
-                  <dd className="font-medium dark:text-warm-white">{viewing.sortOrder}</dd>
+                  <dd className="font-medium">{viewing.sortOrder}</dd>
                 </div>
                 <div>
                   <dt className="text-xs text-coffee/45">{t("admin.products")}</dt>
-                  <dd className="font-medium dark:text-warm-white">
+                  <dd className="font-medium">
                     {productCount(viewing)}
                   </dd>
                 </div>
@@ -520,7 +520,7 @@ export function CategoriesAdmin() {
                   <select
                     id="parentId"
                     {...form.register("parentId")}
-                    className="mt-1 h-10 w-full rounded-xl border border-beige-dark/30 bg-white px-3 text-sm dark:border-white/10 dark:bg-white/5"
+                    className="mt-1 h-10 w-full rounded-xl border border-beige-dark/30 bg-warm-white px-3 text-sm dark:border-white/10 dark:bg-white/5"
                   >
                     <option value="">{t("admin.categories.rootCategory")}</option>
                     {parentOptions.map((c) => (
@@ -535,7 +535,7 @@ export function CategoriesAdmin() {
                   <select
                     id="icon"
                     {...form.register("icon")}
-                    className="mt-1 h-10 w-full rounded-xl border border-beige-dark/30 bg-white px-3 text-sm dark:border-white/10 dark:bg-white/5"
+                    className="mt-1 h-10 w-full rounded-xl border border-beige-dark/30 bg-warm-white px-3 text-sm dark:border-white/10 dark:bg-white/5"
                   >
                     {ICONS.map((ic) => (
                       <option key={ic} value={ic}>

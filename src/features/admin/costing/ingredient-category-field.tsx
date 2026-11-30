@@ -91,7 +91,7 @@ export function IngredientCategoryField({
         />
       </div>
       {open && !disabled && (
-        <div className="max-h-44 overflow-y-auto rounded-xl border border-beige-dark/20 bg-white p-1 text-sm shadow-sm">
+        <div className="max-h-44 overflow-y-auto rounded-xl border border-beige-dark/20 bg-warm-white p-1 text-sm shadow-sm">
           {filtered.map((item) => (
             <button
               key={item}

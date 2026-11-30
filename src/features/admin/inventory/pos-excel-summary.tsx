@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/components/providers/locale-provider";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import { dateLooksLikeEpoch, isValidSalesPeriod, periodReviewCleared } from "@/lib/inventory/pos-excel";
 import { canApplyPosPlan, posApplyBlockReasons, type PosApplyDecision, type PosApplyPlan, type PosApplyRow } from "@/lib/inventory/pos-apply";
 import type { Product } from "@/types";
@@ -60,10 +60,10 @@ export function PosExcelSummary({
       <div className="grid gap-2 text-sm sm:grid-cols-2">
         <p>{t("admin.pos.dataPeriod")}: {periodLabel || "—"}</p>
         <p>
-          {t("admin.pos.sourceTotals")}: {plan.sourceItemCount ?? "—"} / {plan.sourceQuantitySum ?? "—"} / {plan.sourceRevenueSum == null ? "—" : formatIls(plan.sourceRevenueSum)}
+          {t("admin.pos.sourceTotals")}: {plan.sourceItemCount ?? "—"} / {plan.sourceQuantitySum ?? "—"} / {plan.sourceRevenueSum == null ? "—" : displayIls(plan.sourceRevenueSum)}
         </p>
         <p>
-          {t("admin.pos.selectedTotals")}: {plan.selectedItemCount} / {plan.selectedQuantitySum} / {plan.selectedRevenueSum == null ? "—" : formatIls(plan.selectedRevenueSum)}
+          {t("admin.pos.selectedTotals")}: {plan.selectedItemCount} / {plan.selectedQuantitySum} / {plan.selectedRevenueSum == null ? "—" : displayIls(plan.selectedRevenueSum)}
         </p>
         {plan.itemCountGap ? <p>{t("admin.pos.totalsGap")}: {plan.itemCountGap}</p> : null}
         <p>{t("admin.pos.willCreate")}: {plan.createCount}</p>
@@ -229,7 +229,7 @@ function SummaryRow({
       <td className="max-w-[14rem] whitespace-pre-wrap break-words p-2 font-medium">
         {row.posName}
         {row.lineKind === "return" && <p className="text-xs font-normal text-coffee/60">{t("admin.pos.returnRow")}</p>}
-        {row.priceGap ? <p className="text-xs font-normal text-amber-800">{t("admin.pos.priceGap")}: {formatIls(row.priceGap)}</p> : null}
+        {row.priceGap ? <p className="text-xs font-normal text-amber-800">{t("admin.pos.priceGap")}: {displayIls(row.priceGap)}</p> : null}
       </td>
       <td className="p-2">
         <p>{row.createProduct ? t("admin.pos.identityNew") : t("admin.pos.identityExisting")}</p>
@@ -252,9 +252,9 @@ function SummaryRow({
         )}
       </td>
       <td className="p-2">{row.quantity}</td>
-      <td className="p-2">{row.reportedRevenue == null ? "—" : formatIls(row.reportedRevenue)}</td>
-      <td className="p-2">{row.computedUnitPrice == null ? "—" : formatIls(row.computedUnitPrice)}</td>
-      <td className="p-2">{row.currentPrice == null ? "—" : formatIls(row.currentPrice)}</td>
+      <td className="p-2">{row.reportedRevenue == null ? "—" : displayIls(row.reportedRevenue)}</td>
+      <td className="p-2">{row.computedUnitPrice == null ? "—" : displayIls(row.computedUnitPrice)}</td>
+      <td className="p-2">{row.currentPrice == null ? "—" : displayIls(row.currentPrice)}</td>
       <td className="p-2">
         <input
           type="number"

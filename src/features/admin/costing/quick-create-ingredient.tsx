@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/components/providers/locale-provider";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import { findDuplicateIngredient } from "@/lib/costing/names";
 import { liveCostPreview } from "@/lib/costing/units";
 import { MeasureUnitSelect } from "@/features/admin/measure-unit-select";
@@ -147,7 +147,7 @@ export function QuickCreateIngredientPanel({
         aria-modal="true"
         aria-label={t("admin.costing.quickCreateTitle")}
       >
-        <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[20px] border border-black/[0.06] bg-white shadow-elevated sm:w-[min(420px,calc(100vw-48px))] sm:rounded-[20px]">
+        <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[20px] border border-black/[0.06] bg-warm-white shadow-elevated sm:w-[min(420px,calc(100vw-48px))] sm:rounded-[20px]">
           <div className="relative border-b border-beige-dark/15 px-5 py-4 pe-12">
             <h2 className="font-display text-lg font-semibold text-dark-brown">
               {t("admin.costing.quickCreateTitle")}
@@ -231,9 +231,9 @@ export function QuickCreateIngredientPanel({
             </div>
             {initial && (initial.priceBeforeVat != null || initial.priceIncludingVat != null || initial.vatRate != null) && (
               <div className="grid grid-cols-3 gap-2 rounded-2xl bg-beige/40 px-3 py-2 text-xs text-coffee/70">
-                <p>{t("admin.finance.compareNet")}: {initial.priceBeforeVat != null ? formatIls(initial.priceBeforeVat) : "—"}</p>
+                <p>{t("admin.finance.compareNet")}: {initial.priceBeforeVat != null ? displayIls(initial.priceBeforeVat) : "—"}</p>
                 <p>{t("admin.inventory.vat")}: {initial.vatRate != null ? `${Math.round(initial.vatRate * 100)}%` : "—"}</p>
-                <p>{t("admin.finance.compareGross")}: {initial.priceIncludingVat != null ? formatIls(initial.priceIncludingVat) : "—"}</p>
+                <p>{t("admin.finance.compareGross")}: {initial.priceIncludingVat != null ? displayIls(initial.priceIncludingVat) : "—"}</p>
               </div>
             )}
             <div>
@@ -247,11 +247,11 @@ export function QuickCreateIngredientPanel({
               {preview ? (
                 <div className="mt-1 space-y-0.5 text-sm font-medium text-dark-brown">
                   <p>
-                    {formatIls(preview.purchaseUnitCost)} / {t(unitLabelKey(preview.purchaseUnit))}
+                    {displayIls(preview.purchaseUnitCost)} / {t(unitLabelKey(preview.purchaseUnit))}
                   </p>
                   {preview.showBase && (
                     <p>
-                      {formatIls(preview.baseUnitCost, 4)} / {t(unitLabelKey(preview.baseUnit))}
+                      {displayIls(preview.baseUnitCost, 4)} / {t(unitLabelKey(preview.baseUnit))}
                     </p>
                   )}
                 </div>

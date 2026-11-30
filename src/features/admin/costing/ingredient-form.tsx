@@ -14,7 +14,7 @@ import {
   AdminModalTitle,
 } from "@/features/admin/components/admin-modal";
 import { useT } from "@/components/providers/locale-provider";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import { liveCostPreview } from "@/lib/costing/units";
 import { unitLabelKey } from "@/features/admin/costing/costing-shared";
 import { MeasureUnitSelect } from "@/features/admin/measure-unit-select";
@@ -232,11 +232,11 @@ export function IngredientFormModal({
               {preview ? (
                 <div className="mt-1 space-y-0.5 text-sm font-medium text-dark-brown">
                   <p>
-                    {formatIls(preview.purchaseUnitCost)} / {t(unitLabelKey(preview.purchaseUnit))}
+                    {displayIls(preview.purchaseUnitCost)} / {t(unitLabelKey(preview.purchaseUnit))}
                   </p>
                   {preview.showBase && (
                     <p>
-                      {formatIls(preview.baseUnitCost, 4)} / {t(unitLabelKey(preview.baseUnit))}
+                      {displayIls(preview.baseUnitCost, 4)} / {t(unitLabelKey(preview.baseUnit))}
                     </p>
                   )}
                 </div>

@@ -45,7 +45,7 @@ export function StepLayout({
           type="button"
           onClick={() => onLayoutMode("auto")}
           className={cn(
-            "rounded-2xl border bg-white p-5 text-start shadow-sm",
+            "rounded-2xl border bg-warm-white p-5 text-start shadow-sm",
             layoutMode === "auto" ? "border-[#E8A87C] ring-2 ring-[#E8A87C]/30" : "border-beige-dark/15"
           )}
         >
@@ -60,7 +60,7 @@ export function StepLayout({
           type="button"
           onClick={() => onLayoutMode("manual")}
           className={cn(
-            "rounded-2xl border bg-white p-5 text-start shadow-sm",
+            "rounded-2xl border bg-warm-white p-5 text-start shadow-sm",
             layoutMode === "manual" ? "border-[#E8A87C] ring-2 ring-[#E8A87C]/30" : "border-beige-dark/15"
           )}
         >
@@ -73,7 +73,7 @@ export function StepLayout({
       </div>
 
       {pageOrder.length > 0 && (
-        <div className="mt-6 rounded-2xl border border-beige-dark/15 bg-white p-4 shadow-sm">
+        <div className="mt-6 rounded-2xl border border-beige-dark/15 bg-warm-white p-4 shadow-sm">
           <p className="text-sm font-semibold text-dark-brown">
             تم ترتيب {categoryCount} فئات في {pageOrder.length} صفحات
           </p>
@@ -95,10 +95,10 @@ export function StepLayout({
                 <div className="mb-2 flex items-center justify-between">
                   <span className="text-xs font-bold text-[#9B4B5A]">صفحة {index + 1}</span>
                   <div className="flex gap-1">
-                    <button type="button" className="rounded-lg bg-white p-1" aria-label="تحريك للأعلى" onClick={() => onMovePage(index, -1)}>
+                    <button type="button" className="rounded-lg bg-warm-white p-1" aria-label="تحريك للأعلى" onClick={() => onMovePage(index, -1)}>
                       <ChevronUp className="h-4 w-4" />
                     </button>
-                    <button type="button" className="rounded-lg bg-white p-1" aria-label="تحريك للأسفل" onClick={() => onMovePage(index, 1)}>
+                    <button type="button" className="rounded-lg bg-warm-white p-1" aria-label="تحريك للأسفل" onClick={() => onMovePage(index, 1)}>
                       <ChevronDown className="h-4 w-4" />
                     </button>
                   </div>
@@ -109,7 +109,7 @@ export function StepLayout({
                       key={id}
                       draggable
                       onDragStart={(e) => e.dataTransfer.setData("text/plain", `${index}:${id}`)}
-                      className="inline-flex cursor-grab items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-semibold text-dark-brown shadow-sm"
+                      className="inline-flex cursor-grab items-center gap-1 rounded-full bg-warm-white px-3 py-1 text-xs font-semibold text-dark-brown shadow-sm"
                     >
                       {categoryNames[id] ?? id}
                       {pageOrder.length > 1 && (
@@ -135,7 +135,7 @@ export function StepLayout({
         </div>
       )}
 
-      <details className="mt-5 rounded-2xl border border-beige-dark/15 bg-white p-4">
+      <details className="mt-5 rounded-2xl border border-beige-dark/15 bg-warm-white p-4">
         <summary className="cursor-pointer text-sm font-semibold text-coffee/70">إعدادات متقدمة</summary>
         <p className="mt-2 text-xs text-coffee/45">حجم كل فئة داخل الصفحة. اتركه تلقائيًا إن لم تكن بحاجة لتعديل.</p>
         <div className="mt-3 space-y-2">

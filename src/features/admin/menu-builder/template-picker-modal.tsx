@@ -44,7 +44,7 @@ export function TemplatePickerModal({
                   "rounded-2xl border p-2 text-start transition-all",
                   selected
                     ? "border-turquoise bg-turquoise/5 ring-2 ring-turquoise/30"
-                    : "border-beige-dark/15 bg-white hover:border-turquoise/40"
+                    : "border-beige-dark/15 bg-warm-white hover:border-turquoise/40"
                 )}
               >
                 <TemplateThumbnail templateId={tmpl.id} />

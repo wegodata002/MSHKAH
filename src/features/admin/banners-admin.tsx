@@ -197,7 +197,7 @@ export function BannersAdmin() {
 
       <div className="space-y-3 p-4">
         <div>
-          <h3 className="truncate font-semibold text-dark-brown dark:text-warm-white">{banner.title}</h3>
+          <h3 className="truncate font-semibold text-dark-brown">{banner.title}</h3>
           <p className="mt-0.5 line-clamp-2 text-sm text-coffee/55">{banner.subtitle}</p>
           {bannerMissingLanguages(banner).length > 0 && (
             <span className="mt-1.5 inline-flex rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs text-amber-800" data-banner-missing>

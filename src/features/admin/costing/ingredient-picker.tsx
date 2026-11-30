@@ -58,7 +58,7 @@ export function IngredientPicker({
         <Search className="h-3.5 w-3.5 shrink-0 text-coffee/40" />
       </button>
       {open && (
-        <div className="absolute inset-x-0 top-[calc(100%+4px)] z-30 overflow-hidden rounded-xl border border-beige-dark/20 bg-white shadow-elevated">
+        <div className="absolute inset-x-0 top-[calc(100%+4px)] z-30 overflow-hidden rounded-xl border border-beige-dark/20 bg-warm-white shadow-elevated">
           <div className="border-b border-beige-dark/10 p-2">
             <input
               ref={inputRef}

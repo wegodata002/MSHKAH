@@ -57,7 +57,7 @@ export function PagePreview({
 
   if (pages.length === 0) {
     return (
-      <div className="flex min-h-[500px] flex-col items-center justify-center rounded-2xl border border-dashed border-beige-dark/25 bg-white">
+      <div className="flex min-h-[500px] flex-col items-center justify-center rounded-2xl border border-dashed border-beige-dark/25 bg-warm-white">
         <p className="text-lg font-semibold text-coffee/40">لا توجد صفحات</p>
         <p className="mt-1 text-sm text-coffee/30">فعّل بعض الفئات أو أضف صفحة</p>
         <button
@@ -97,10 +97,10 @@ export function PagePreview({
         </button>
       </div>
 
-      <div className="rounded-2xl border border-beige-dark/15 bg-white p-3 shadow-sm">
+      <div className="rounded-2xl border border-beige-dark/15 bg-warm-white p-3 shadow-sm">
         <div className="mb-2 flex flex-wrap items-center gap-1">
           <span className="ms-1 me-auto flex items-center gap-1 text-xs font-bold text-dark-brown">
-            <GripVertical className="h-3.5 w-3.5 text-coffee/30" />
+            <GripVertical className="h-4 w-4 text-coffee/60" aria-hidden />
             PAGE {page.pageNumber}
             {page.locked && <Lock className="h-3 w-3 text-amber-500" />}
           </span>
@@ -141,7 +141,7 @@ export function PagePreview({
               else if (fromPage !== "") onReorderPages(Number(fromPage), currentIndex);
             }}
           >
-            <div className="absolute end-2 top-2 z-10 rounded-full bg-dark-brown/70 px-2 py-0.5 text-[10px] font-bold text-white">
+            <div className="absolute end-2 top-2 z-10 rounded-full bg-espresso/70 px-2 py-0.5 text-[10px] font-bold text-ivory">
               {page.usedCapacity}%
             </div>
             <A4Stage maxWidth={500}>

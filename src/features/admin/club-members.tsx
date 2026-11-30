@@ -11,7 +11,7 @@ import { AdminPageHeader } from "@/features/admin/components/admin-page-header";
 import { AdminModal, AdminModalBody, AdminModalFooter, AdminModalHeader, AdminModalTitle } from "@/features/admin/components/admin-modal";
 import { clientAdminFetch, isPermissionDenied } from "@/lib/auth/client-admin-fetch";
 import { useAdminPath } from "@/hooks/useAdminPath";
-import { cn, formatPrice } from "@/lib/utils";
+import { cn, displayPrice } from "@/lib/utils";
 import type { AdminMemberCounts, AdminMemberOrder, AdminMemberRow, AdminMemberStats, WelcomeCodeState } from "@/lib/loyalty/admin/member-list";
 import type { LoyaltyCouponView } from "@/lib/loyalty/coupons";
 import type { LoyaltyLedgerEntry } from "@/lib/loyalty/types";
@@ -167,7 +167,7 @@ export function ClubMembersTab({ tabs }: { tabs: ReactNode }) {
       {counts && (
         <div className="grid grid-cols-2 gap-3 sm:max-w-md" data-club-counters>
           <div className="rounded-2xl bg-warm-white p-4 shadow-soft dark:bg-white/5">
-            <p className="text-2xl font-bold text-dark-brown dark:text-warm-white" data-count-total>{counts.total}</p>
+            <p className="text-2xl font-bold text-dark-brown" data-count-total>{counts.total}</p>
             <p className="text-xs text-coffee/60">{t("admin.clubMembers.total")}</p>
           </div>
           <div className="rounded-2xl bg-warm-white p-4 shadow-soft dark:bg-white/5">
@@ -206,7 +206,7 @@ export function ClubMembersTab({ tabs }: { tabs: ReactNode }) {
                 setFilter(f);
                 setShown(PAGE);
               }}
-              className={cn("h-9 rounded-full border px-3 text-sm font-semibold", filter === f ? "border-turquoise bg-turquoise text-warm-white" : "border-beige-dark/40 bg-warm-white text-coffee/70")}
+              className={cn("h-9 rounded-full border px-3 text-sm font-semibold", filter === f ? "border-turquoise bg-turquoise text-ivory" : "border-beige-dark/40 bg-warm-white text-coffee/70")}
               data-members-filter={f}
             >
               {t(`admin.clubMembers.filter.${f}`)}
@@ -257,7 +257,7 @@ export function ClubMembersTab({ tabs }: { tabs: ReactNode }) {
                   <button type="button" onClick={() => setSelectedId(m.id)} className="w-full rounded-2xl bg-warm-white p-4 text-start shadow-soft dark:bg-white/5" data-member={m.id}>
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="truncate font-semibold text-dark-brown dark:text-warm-white">{m.name || "—"}</p>
+                        <p className="truncate font-semibold text-dark-brown">{m.name || "—"}</p>
                         <p className="truncate text-xs text-coffee/60" dir="ltr">{m.email}</p>
                       </div>
                       <StatusBadge status={m.status} />
@@ -267,7 +267,7 @@ export function ClubMembersTab({ tabs }: { tabs: ReactNode }) {
                       {s ? t("admin.clubMembers.ordersShort").replace("{n}", String(s.orders)) : "…"}
                     </p>
                     <p className="mt-0.5 text-xs text-coffee/60">
-                      {s ? formatPrice(s.total) : "…"} · {t("admin.clubMembers.welcomeLabel")}: <span className={s ? WELCOME_STYLE[s.welcome] : ""}>{welcomeText(s?.welcome)}</span>
+                      {s ? displayPrice(s.total) : "…"} · {t("admin.clubMembers.welcomeLabel")}: <span className={s ? WELCOME_STYLE[s.welcome] : ""}>{welcomeText(s?.welcome)}</span>
                     </p>
                   </button>
                 </li>
@@ -298,7 +298,7 @@ export function ClubMembersTab({ tabs }: { tabs: ReactNode }) {
                       <td className="px-3 py-2.5" data-member-points>{m.balancePoints}</td>
                       <td className="px-3 py-2.5">{m.coffeeCups % COFFEE_CARD}/{COFFEE_CARD}</td>
                       <td className="px-3 py-2.5" data-member-orders>{s ? s.orders : "…"}</td>
-                      <td className="px-3 py-2.5">{s ? formatPrice(s.total) : "…"}</td>
+                      <td className="px-3 py-2.5">{s ? displayPrice(s.total) : "…"}</td>
                       <td className={cn("px-3 py-2.5", s && WELCOME_STYLE[s.welcome])}>{welcomeText(s?.welcome)}</td>
                       <td className="px-3 py-2.5"><StatusBadge status={m.status} /></td>
                       <td className="px-2 py-2.5 text-coffee/40">
@@ -407,7 +407,7 @@ function MemberDetail({
   const sideClass = dir === "rtl" ? "md:left-auto md:right-0" : "md:right-auto md:left-0";
   return (
     <>
-      <div className="fixed inset-0 z-[105] hidden bg-dark-brown/25 md:block" onClick={onClose} aria-hidden />
+      <div className="fixed inset-0 z-[105] hidden bg-espresso/25 md:block" onClick={onClose} aria-hidden />
       <aside
         className={cn("fixed inset-0 z-[106] flex flex-col overflow-y-auto bg-cream md:w-[480px] md:shadow-elevated dark:bg-[#1a1412]", sideClass)}
         role="dialog"
@@ -417,7 +417,7 @@ function MemberDetail({
       >
         <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-beige-dark/20 bg-cream px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] dark:bg-[#1a1412]">
           <div className="min-w-0">
-            <p className="flex items-center gap-2 font-display text-lg font-bold text-dark-brown dark:text-warm-white">
+            <p className="flex items-center gap-2 font-display text-lg font-bold text-dark-brown">
               <span className="truncate">{member.name || "—"}</span>
               <StatusBadge status={member.status} />
             </p>
@@ -448,7 +448,7 @@ function MemberDetail({
             </div>
           </div>
           <p className="text-sm text-coffee/75">
-            {t("admin.clubMembers.col.total")}: {s ? formatPrice(s.total) : "…"} · {t("admin.clubMembers.welcomeLabel")}:{" "}
+            {t("admin.clubMembers.col.total")}: {s ? displayPrice(s.total) : "…"} · {t("admin.clubMembers.welcomeLabel")}:{" "}
             {s ? <span className={WELCOME_STYLE[s.welcome]}>{t(`admin.clubMembers.welcome.${s.welcome}`)}</span> : "…"}
           </p>
 
@@ -494,7 +494,7 @@ function MemberDetail({
                         </span>
                       </span>
                       <span className="flex shrink-0 items-center gap-1 font-semibold">
-                        {formatPrice(o.total)}
+                        {displayPrice(o.total)}
                         <ChevronLeft className="h-4 w-4 text-coffee/40 ltr:rotate-180" />
                       </span>
                     </Link>
@@ -532,7 +532,7 @@ function MemberDetail({
                   <span className="min-w-0">
                     <span className="font-mono font-semibold" dir="ltr">{c.code}</span>
                     <span className="block text-xs text-coffee/60">
-                      {giftLabel(c.terms ?? { type: "percent", value: c.percent }, formatPrice)}{c.terms?.minOrder ? ` (${t("club2.coupon.minOrder").replace("{min}", formatPrice(c.terms.minOrder))})` : ""} · {t("admin.clubMembers.until").replace("{date}", dateText(c.expiresAt))}
+                      {giftLabel(c.terms ?? { type: "percent", value: c.percent }, displayPrice)}{c.terms?.minOrder ? ` (${t("club2.coupon.minOrder").replace("{min}", displayPrice(c.terms.minOrder))})` : ""} · {t("admin.clubMembers.until").replace("{date}", dateText(c.expiresAt))}
                     </span>
                   </span>
                   <span className={cn("shrink-0 text-xs font-semibold", WELCOME_STYLE[c.state])}>{t(`admin.clubMembers.welcome.${c.state}`)}</span>

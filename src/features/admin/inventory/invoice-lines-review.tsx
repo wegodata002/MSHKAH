@@ -8,7 +8,7 @@ import { useT } from "@/components/providers/locale-provider";
 import { clientAdminFetch } from "@/lib/auth/client-admin-fetch";
 import { AdminModal, AdminModalBody, AdminModalHeader, AdminModalTitle } from "@/features/admin/components/admin-modal";
 import { IngredientCategoryField } from "@/features/admin/costing/ingredient-category-field";
-import { formatIls, roundMoney } from "@/lib/costing/money";
+import { displayIls, roundMoney } from "@/lib/costing/money";
 import { applyInvoiceLineMoney, linePriceBasis, shownLinePrices, type LinePriceBasis } from "@/lib/inventory/unit-price";
 import type { CostingIngredient, PurchaseUnit } from "@/lib/costing/types";
 import {
@@ -373,7 +373,7 @@ export const InvoiceLinesReview = forwardRef<InvoiceLinesReviewHandle, {
             <MoreHorizontal className="me-1 h-3.5 w-3.5" /> {t("admin.inventory.smart.moreActions")}
           </Button>
           {moreOpen && (
-            <div className="absolute end-0 z-20 mt-1 w-56 rounded-xl border bg-white p-1 text-sm shadow-lg">
+            <div className="absolute end-0 z-20 mt-1 w-56 rounded-xl border bg-warm-white p-1 text-sm shadow-lg">
               <button type="button" className="block w-full rounded-lg px-3 py-2 text-start hover:bg-beige/50" disabled={locked} onClick={() => { onChangeLines(confirmSafeInvoiceMatches(working)); setMoreOpen(false); }}>
                 {t("admin.inventory.smart.confirmSafe")}
               </button>
@@ -628,9 +628,9 @@ function LineEditor({
   );
   const priceBreakdown = (
     <p className="text-[11px] leading-4 text-coffee/60">
-      {shown.unitExcludingVat != null ? `${t("admin.inventory.priceExVat")}: ${formatIls(shown.unitExcludingVat)}` : ""}
-      {shown.unitIncludingVat != null ? ` · ${t("admin.inventory.priceIncVat")}: ${formatIls(shown.unitIncludingVat)}` : ""}
-      {shown.vatAmount != null ? ` · ${t("admin.inventory.vat")}: ${formatIls(shown.vatAmount)}` : ""}
+      {shown.unitExcludingVat != null ? `${t("admin.inventory.priceExVat")}: ${displayIls(shown.unitExcludingVat)}` : ""}
+      {shown.unitIncludingVat != null ? ` · ${t("admin.inventory.priceIncVat")}: ${displayIls(shown.unitIncludingVat)}` : ""}
+      {shown.vatAmount != null ? ` · ${t("admin.inventory.vat")}: ${displayIls(shown.vatAmount)}` : ""}
       {basis === "unknown" ? t("admin.inventory.vatChoose") : ""}
     </p>
   );
@@ -941,15 +941,15 @@ function LineMoneySummary({
   );
   return (
     <div className="rounded-2xl border border-beige-dark/15 bg-beige/30 p-3 text-sm">
-      {row(t("admin.inventory.table.beforeVat"), formatIls(totals.net))}
-      {row(t("admin.inventory.table.discounts"), formatIls(totals.discounts))}
-      {row(t("admin.inventory.table.adjustments"), formatIls(totals.adjustments))}
-      {row(t("admin.inventory.vat"), formatIls(totals.vat))}
-      {row(t("admin.inventory.table.includingVat"), formatIls(totals.gross))}
-      {row(t("admin.inventory.table.source"), compared == null ? "—" : formatIls(compared))}
+      {row(t("admin.inventory.table.beforeVat"), displayIls(totals.net))}
+      {row(t("admin.inventory.table.discounts"), displayIls(totals.discounts))}
+      {row(t("admin.inventory.table.adjustments"), displayIls(totals.adjustments))}
+      {row(t("admin.inventory.vat"), displayIls(totals.vat))}
+      {row(t("admin.inventory.table.includingVat"), displayIls(totals.gross))}
+      {row(t("admin.inventory.table.source"), compared == null ? "—" : displayIls(compared))}
       <div className="mt-1 flex items-center justify-between gap-4 border-t border-beige-dark/20 pt-1 font-semibold">
         <span>{t("admin.inventory.table.difference")}</span>
-        <span className="tabular-nums">{difference == null ? "—" : formatIls(difference)}</span>
+        <span className="tabular-nums">{difference == null ? "—" : displayIls(difference)}</span>
       </div>
     </div>
   );
@@ -1025,7 +1025,7 @@ function MatchSelect({
         {t("admin.inventory.smart.changeAssignment")}
       </button>
       {open && (
-        <div className="space-y-1 rounded-xl border bg-white p-2">
+        <div className="space-y-1 rounded-xl border bg-warm-white p-2">
           <Input
             className="h-8 text-xs"
             value={query}

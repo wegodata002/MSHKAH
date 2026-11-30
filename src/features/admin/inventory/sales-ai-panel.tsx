@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { AdminCard } from "@/features/admin/components/admin-card";
 import { useT } from "@/components/providers/locale-provider";
 import { clientAdminFetch } from "@/lib/auth/client-admin-fetch";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import { cn } from "@/lib/utils";
 
 type Impact = {
@@ -161,8 +161,8 @@ export function SalesAiPanel({ importId, autoAnalyze = false }: { importId: stri
             <p>{t("admin.pos.dataPeriod")}: {report.periodFrom && report.periodTo ? `${report.periodFrom} – ${report.periodTo}` : t("admin.pos.dateUnrecognized")}</p>
             <p>{t("admin.pos.itemCount")}: {report.summary.productCount}</p>
             <p>{t("admin.pos.quantitySum")}: {report.summary.quantity}</p>
-            <p>{t("admin.pos.reportedRevenue")}: {report.summary.reportedRevenue == null ? "—" : formatIls(report.summary.reportedRevenue)}</p>
-            <p>{t("admin.costing.grossProfit")}: {report.summary.verifiedGross == null ? "—" : formatIls(report.summary.verifiedGross)}</p>
+            <p>{t("admin.pos.reportedRevenue")}: {report.summary.reportedRevenue == null ? "—" : displayIls(report.summary.reportedRevenue)}</p>
+            <p>{t("admin.costing.grossProfit")}: {report.summary.verifiedGross == null ? "—" : displayIls(report.summary.verifiedGross)}</p>
             <p>{t("admin.dishPricing.kpi.missingCost")}: {report.summary.missingCostCount}</p>
           </div>
           <div className="flex gap-1 overflow-x-auto">
@@ -173,7 +173,7 @@ export function SalesAiPanel({ importId, autoAnalyze = false }: { importId: stri
                 onClick={() => setTab(item)}
                 className={cn(
                   "shrink-0 rounded-full px-3 py-1 text-sm",
-                  tab === item ? "bg-turquoise text-warm-white" : "bg-beige/60 text-coffee"
+                  tab === item ? "bg-turquoise text-ivory" : "bg-beige/60 text-coffee"
                 )}
               >
                 {t(`admin.salesAi.tab.${item}`)}
@@ -189,12 +189,12 @@ export function SalesAiPanel({ importId, autoAnalyze = false }: { importId: stri
                 </div>
                 <p className="mt-1 text-sm text-coffee/70">{item.narrative || item.why}</p>
                 <p className="mt-2 text-sm">
-                  {item.currentPrice == null ? "—" : formatIls(item.currentPrice)}
-                  {item.proposedPrice != null ? ` → ${formatIls(item.proposedPrice)}` : ""}
+                  {item.currentPrice == null ? "—" : displayIls(item.currentPrice)}
+                  {item.proposedPrice != null ? ` → ${displayIls(item.proposedPrice)}` : ""}
                 </p>
                 {item.impact && (
                   <p className="mt-1 text-xs text-coffee/60">
-                    {t("admin.salesAi.simulationNote")}: {item.impact.periodProfitBefore == null ? "—" : formatIls(item.impact.periodProfitBefore)} → {item.impact.periodProfitAfter == null ? "—" : formatIls(item.impact.periodProfitAfter)}
+                    {t("admin.salesAi.simulationNote")}: {item.impact.periodProfitBefore == null ? "—" : displayIls(item.impact.periodProfitBefore)} → {item.impact.periodProfitAfter == null ? "—" : displayIls(item.impact.periodProfitAfter)}
                   </p>
                 )}
                 {openId === item.id && (
