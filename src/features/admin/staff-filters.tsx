@@ -13,7 +13,7 @@ function Chip({ on, label, count, onClick, data }: { on: boolean; label: string;
       aria-pressed={on}
       className={cn(
         "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm font-semibold",
-        on ? "border-turquoise bg-turquoise text-warm-white" : "border-beige-dark/40 bg-warm-white text-coffee/70 dark:bg-white/5"
+        on ? "border-turquoise bg-turquoise text-ivory" : "border-beige-dark/40 bg-warm-white text-coffee/70 dark:bg-white/5"
       )}
       {...data}
     >

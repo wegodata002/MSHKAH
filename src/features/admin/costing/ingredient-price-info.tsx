@@ -11,7 +11,7 @@ import {
 } from "@/features/admin/components/admin-modal";
 import { Button } from "@/components/ui/button";
 import { useT, useLocale } from "@/components/providers/locale-provider";
-import { formatIls, formatPercent } from "@/lib/costing/money";
+import { displayIls, formatPercent } from "@/lib/costing/money";
 import { lineRecipeCost, asPurchaseUnit } from "@/lib/costing/units";
 import { unitLabelKey } from "@/features/admin/costing/costing-shared";
 import type { PurchaseUnit, BaseUnit } from "@/lib/costing/types";
@@ -67,7 +67,7 @@ function formatBasePriceLabel(
     ? t(unitLabelKey(displayUnit))
     : baseUnitLabel(t, baseUnit);
   const amount = displayUnit === "kg" || displayUnit === "liter" ? scaled : pricePerBase;
-  return `${formatIls(amount)} ${t("admin.recipe.price.per")} ${unitLabel}`;
+  return `${displayIls(amount)} ${t("admin.recipe.price.per")} ${unitLabel}`;
 }
 
 export function IngredientPriceInfo({
@@ -116,7 +116,7 @@ export function IngredientPriceInfo({
       )}
       {hasPrice && quantity > 0 ? (
         <span className="font-medium text-dark-brown">
-          {quantity} {t(unitLabelKey(asPurchaseUnit(recipeUnit)))} × {basePrice} = {formatIls(dishCost)}
+          {quantity} {t(unitLabelKey(asPurchaseUnit(recipeUnit)))} × {basePrice} = {displayIls(dishCost)}
         </span>
       ) : null}
       {summary.priceDate ? (
@@ -215,7 +215,7 @@ function PriceDeltaDialog({
               />
               <DeltaRow
                 label={t("admin.recipe.price.delta")}
-                value={`${comparison.deltaIls >= 0 ? "+" : ""}${formatIls(comparison.deltaIls)} ${t("admin.recipe.price.per")} ${baseUnitLabel(t, summary.baseUnit)}`}
+                value={`${comparison.deltaIls >= 0 ? "+" : ""}${displayIls(comparison.deltaIls)} ${t("admin.recipe.price.per")} ${baseUnitLabel(t, summary.baseUnit)}`}
                 tone={comparison.direction === "up" ? "up" : comparison.direction === "down" ? "down" : "flat"}
                 sub={
                   comparison.deltaPct != null
@@ -243,7 +243,7 @@ function PriceDeltaDialog({
                 <div className="rounded-xl bg-beige/40 px-3 py-2 text-sm">
                   <p className="text-xs text-coffee/60">{t("admin.recipe.price.dishImpactLabel")}</p>
                   <p className="mt-1 font-medium">
-                    {t("admin.recipe.price.dishImpactLine").replace("{from}", formatIls(prevCost)).replace("{to}", formatIls(nextCost))}
+                    {t("admin.recipe.price.dishImpactLine").replace("{from}", displayIls(prevCost)).replace("{to}", displayIls(nextCost))}
                   </p>
                 </div>
               ) : null}

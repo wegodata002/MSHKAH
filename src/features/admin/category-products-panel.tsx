@@ -12,7 +12,7 @@ import { getLocalizedName } from "@/lib/i18n/localized-content";
 import { categoryGroups, endOfGroupSortOrder, placementFor, reorderSortOrders, type CategoryGroup } from "@/lib/menu/category-order";
 import { priceNow } from "@/lib/sales/sale-price";
 import { saveProductSortOrders, updateProduct } from "@/services";
-import { cn, formatPrice } from "@/lib/utils";
+import { cn, displayPrice } from "@/lib/utils";
 import type { Category, Product } from "@/types";
 
 type Status = { tone: "ok" | "error"; text: string } | null;
@@ -187,7 +187,7 @@ export function CategoryProductsPanel({
                       <ProductImage image={product.image} categoryId={product.categoryId} alt="" thumbnail />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium dark:text-warm-white">{getLocalizedName(product, locale)}</p>
+                      <p className="truncate text-sm font-medium">{getLocalizedName(product, locale)}</p>
                       {(!product.active || product.hidden) && <p className="text-[11px] text-coffee/55">{t("admin.catProducts.hiddenOnMenu")}</p>}
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -223,11 +223,11 @@ export function CategoryProductsPanel({
                         >
                           {now.sale ? (
                             <span className="flex items-baseline gap-1">
-                              <span className="text-[#9A2B1A]">{formatPrice(now.price)}</span>
-                              <s className="text-xs font-normal text-coffee/45">{formatPrice(product.price)}</s>
+                              <span className="text-[#9A2B1A]">{displayPrice(now.price)}</span>
+                              <s className="text-xs font-normal text-coffee/45">{displayPrice(product.price)}</s>
                             </span>
                           ) : (
-                            formatPrice(product.price)
+                            displayPrice(product.price)
                           )}
                         </button>
                       )}

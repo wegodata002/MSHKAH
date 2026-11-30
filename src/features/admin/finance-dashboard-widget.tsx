@@ -6,7 +6,7 @@ import { Wallet } from "lucide-react";
 import { AdminCard } from "@/features/admin/components/admin-card";
 import { useT } from "@/components/providers/locale-provider";
 import { useAdminPath } from "@/hooks/useAdminPath";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import { financeMonthStats } from "@/lib/inventory/invoice-finance";
 import type { PurchaseInvoice } from "@/lib/inventory/types";
 import { subscribeToPurchaseInvoices } from "@/services/inventoryService";
@@ -34,15 +34,15 @@ export function FinanceDashboardWidget() {
       <div className="grid gap-3 sm:grid-cols-3">
         <Link href={href} className="rounded-xl bg-beige/40 px-3 py-2">
           <p className="text-xs text-coffee/55">{t("admin.finance.dashTitle")}</p>
-          <p className="text-lg font-semibold">{formatIls(stats.net)}</p>
+          <p className="text-lg font-semibold">{displayIls(stats.net)}</p>
         </Link>
         <Link href={href} className="rounded-xl bg-beige/40 px-3 py-2">
           <p className="text-xs text-coffee/55">{t("admin.finance.dashVat")}</p>
-          <p className="text-lg font-semibold">{formatIls(stats.vat)}</p>
+          <p className="text-lg font-semibold">{displayIls(stats.vat)}</p>
         </Link>
         <Link href={href} className="rounded-xl bg-beige/40 px-3 py-2">
           <p className="text-xs text-coffee/55">{t("admin.finance.dashGross")}</p>
-          <p className="text-lg font-semibold">{formatIls(stats.gross)}</p>
+          <p className="text-lg font-semibold">{displayIls(stats.gross)}</p>
         </Link>
         <Link href={href} className="rounded-xl bg-beige/40 px-3 py-2">
           <p className="text-xs text-coffee/55">{t("admin.finance.dashCount")}</p>

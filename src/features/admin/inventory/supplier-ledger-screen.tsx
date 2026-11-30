@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/components/providers/locale-provider";
 import { unitLabelKey } from "@/features/admin/costing/costing-shared";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import {
   documentPayTag,
   splitPackLabel,
@@ -44,7 +44,7 @@ export function SidePanel({ title, onClose, children }: { title: string; onClose
   if (!mounted) return null;
   return createPortal(
     <div className="fixed inset-0 z-[1000]">
-      <button type="button" className="absolute inset-0 bg-dark-brown/40" aria-label={t("admin.supplier.close")} onClick={onClose} />
+      <button type="button" className="absolute inset-0 bg-espresso/40" aria-label={t("admin.supplier.close")} onClick={onClose} />
       <aside className="absolute inset-y-0 end-0 flex w-full max-w-md flex-col overflow-y-auto bg-warm-white shadow-xl">
         <div className="sticky top-0 flex items-center justify-between gap-3 border-b border-beige-dark/15 bg-warm-white px-4 py-3">
           <h2 className="text-base font-semibold text-dark-brown">{title}</h2>
@@ -61,7 +61,7 @@ export function SummarySkeleton() {
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {Array.from({ length: 4 }, (_, index) => (
-        <div key={index} className="h-24 animate-pulse rounded-2xl bg-white shadow-sm" />
+        <div key={index} className="h-24 animate-pulse rounded-2xl bg-warm-white shadow-sm" />
       ))}
     </div>
   );
@@ -69,7 +69,7 @@ export function SummarySkeleton() {
 
 export function MoneyFigure({ label, value, caption, emphasis }: { label: string; value: string; caption?: string; emphasis?: boolean }) {
   return (
-    <article className="rounded-2xl bg-white p-3 shadow-sm sm:p-4">
+    <article className="rounded-2xl bg-warm-white p-3 shadow-sm sm:p-4">
       <p className="text-xs text-coffee/70">{label}</p>
       <p className={cn("mt-1 font-semibold text-dark-brown tabular-nums", emphasis ? "text-2xl sm:text-3xl" : "text-lg sm:text-xl")}>{value}</p>
       {caption ? <p className="mt-1 text-[11px] text-coffee/55">{caption}</p> : null}
@@ -178,7 +178,7 @@ export function ProductTable({
       </div>
       <div className="space-y-2 md:hidden">
         {visible.length === 0 ? <p className="text-sm text-coffee/60">{t("admin.supplier.empty")}</p> : visible.map((row) => (
-          <button key={row.name} type="button" className="w-full rounded-2xl bg-white p-3 text-start shadow-sm" onClick={() => onOpen(row.name)}>
+          <button key={row.name} type="button" className="w-full rounded-2xl bg-warm-white p-3 text-start shadow-sm" onClick={() => onOpen(row.name)}>
             <ProductIdentity row={row} />
             <p className="mt-1 text-sm text-coffee/80">{row.ingredientName || t("admin.supplier.product.noIngredient")}</p>
             <p className="mt-1 text-sm font-medium tabular-nums">{priceText(row, records, scope, t)}</p>
@@ -223,7 +223,7 @@ export function priceText(row: SupplierProductRow, records: PurchasePriceRecord[
   if (row.price == null) return t("admin.supplier.product.noPurchase");
   const unit = row.unit ? t(unitLabelKey(row.unit)) : "";
   const vat = t(`admin.supplier.vat.${priceVatKey(row, records, scope)}`);
-  return `${formatIls(row.price)}${unit ? ` / ${unit}` : ""} · ${vat}`;
+  return `${displayIls(row.price)}${unit ? ` / ${unit}` : ""} · ${vat}`;
 }
 
 export function showDate(value?: string): string {
@@ -235,7 +235,7 @@ export function showDate(value?: string): string {
 
 export function amountOrMissing(value: number | null | undefined, t: (key: string) => string): string {
   if (value == null || !Number.isFinite(value)) return t("admin.supplier.amountMissing");
-  return formatIls(value);
+  return displayIls(value);
 }
 
 export function MovementCards({ rows, labelFor, onOpen }: { rows: SupplierLedgerRow[]; labelFor: (row: SupplierLedgerRow) => string; onOpen: (id: string) => void }) {
@@ -243,10 +243,10 @@ export function MovementCards({ rows, labelFor, onOpen }: { rows: SupplierLedger
   return (
     <div className="space-y-2 md:hidden">
       {rows.length === 0 ? <p className="text-sm text-coffee/60">{t("admin.supplier.empty")}</p> : rows.map((row) => (
-        <button key={row.id} type="button" className="w-full rounded-2xl bg-white p-3 text-start shadow-sm" onClick={() => onOpen(row.id)}>
+        <button key={row.id} type="button" className="w-full rounded-2xl bg-warm-white p-3 text-start shadow-sm" onClick={() => onOpen(row.id)}>
           <span className="flex items-center justify-between gap-2">
             <span className="font-medium">{labelFor(row)}</span>
-            <span className="tabular-nums">{formatIls(row.balanceAfter)}</span>
+            <span className="tabular-nums">{displayIls(row.balanceAfter)}</span>
           </span>
           <span className="mt-1 block text-xs text-coffee/60">{showDate(row.at)}{row.reference ? ` · ${row.reference}` : ""}</span>
         </button>

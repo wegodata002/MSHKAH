@@ -47,12 +47,11 @@ const AdminDialogContent = React.forwardRef<
       dir={dir}
       className={cn(
         // Opaque white panel — overflow hidden; ONLY AdminDialogBody scrolls
-        "flex max-h-[calc(100dvh-24px)] flex-col gap-0 overflow-hidden rounded-[20px] border border-black/[0.06] bg-[#FFFFFF] p-0 shadow-elevated sm:max-h-[calc(100dvh-48px)]",
+        "flex max-h-[calc(100dvh-24px)] flex-col gap-0 overflow-hidden rounded-[20px] border border-black/[0.06] bg-warm-white p-0 dark:border-white/10 shadow-elevated sm:max-h-[calc(100dvh-48px)]",
         SIZE_CLASS[size],
-        dir === "rtl" && "[&>button]:left-4 [&>button]:right-auto [&>button]:end-auto",
         className
       )}
-      style={{ backgroundColor: "#FFFFFF", opacity: 1, ...style }}
+      style={style}
       {...props}
       layout="center"
     />
@@ -67,7 +66,7 @@ function AdminDialogHeader({
   return (
     <DialogHeader
       className={cn(
-        "shrink-0 border-b border-beige-dark/20 bg-white px-5 py-4 pe-12 text-start sm:px-6 dark:border-white/10 dark:bg-[#1a1412]",
+        "shrink-0 border-b border-beige-dark/20 bg-warm-white px-5 py-4 pe-12 text-start sm:px-6 dark:border-white/10 dark:bg-[#1a1412]",
         className
       )}
       {...props}
@@ -97,7 +96,7 @@ function AdminDialogFooter({
   return (
     <div
       className={cn(
-        "flex shrink-0 items-center justify-end gap-3 border-t border-beige-dark/20 bg-white px-5 py-4 sm:px-6 dark:border-white/10 dark:bg-[#1a1412]",
+        "flex shrink-0 items-center justify-end gap-3 border-t border-beige-dark/20 bg-warm-white px-5 py-4 sm:px-6 dark:border-white/10 dark:bg-[#1a1412]",
         className
       )}
       {...props}

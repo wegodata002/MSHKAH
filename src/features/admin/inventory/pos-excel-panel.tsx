@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/components/providers/locale-provider";
 import { AdminCard } from "@/features/admin/components/admin-card";
 import { PosExcelPreviewTable } from "@/features/admin/inventory/pos-excel-preview";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import { useAuthFetch } from "@/lib/auth/auth-fetch";
 import { posPriceUpdatePreview, POS_EXCEL_FIELDS, type PosColumnMap } from "@/lib/inventory/pos-excel";
 import { isAutoProductRow, planPosApply, type PosApplyDecision } from "@/lib/inventory/pos-apply";
@@ -317,15 +317,15 @@ export function PosExcelPanel(props: InventoryHubProps & { opened?: PosImport | 
             <p>{t("admin.pos.itemCount")}: {summary.itemCount}</p>
             <p>{t("admin.pos.rowsNeedReview")}: {reviewCount}</p>
             <p>{t("admin.pos.quantitySum")}: {summary.quantitySum}</p>
-            <p>{t("admin.pos.reportedRevenue")}: {summary.reportedRevenueSum == null ? "—" : formatIls(summary.reportedRevenueSum)}</p>
+            <p>{t("admin.pos.reportedRevenue")}: {summary.reportedRevenueSum == null ? "—" : displayIls(summary.reportedRevenueSum)}</p>
           </div>
           {current.sourceTotals && (
             <p className="mt-2 text-sm text-coffee/70">
-              {t("admin.pos.sourceTotals")}: {current.sourceTotals.itemCount ?? "—"} / {current.sourceTotals.quantitySum ?? "—"} / {current.sourceTotals.reportedRevenueSum == null ? "—" : formatIls(current.sourceTotals.reportedRevenueSum)}
+              {t("admin.pos.sourceTotals")}: {current.sourceTotals.itemCount ?? "—"} / {current.sourceTotals.quantitySum ?? "—"} / {current.sourceTotals.reportedRevenueSum == null ? "—" : displayIls(current.sourceTotals.reportedRevenueSum)}
             </p>
           )}
           <p className="mt-1 text-sm text-coffee/70">
-            {t("admin.pos.selectedTotals")}: {summary.itemCount} / {summary.quantitySum} / {summary.reportedRevenueSum == null ? "—" : formatIls(summary.reportedRevenueSum)}
+            {t("admin.pos.selectedTotals")}: {summary.itemCount} / {summary.quantitySum} / {summary.reportedRevenueSum == null ? "—" : displayIls(summary.reportedRevenueSum)}
           </p>
           {current.periodNeedsReview && current.sourcePeriodFrom && (
             <p className="mt-3 text-sm text-coffee/60">
@@ -737,10 +737,10 @@ function PriceConfirm({
     <AdminCard title={t("admin.pos.updatePrice")}>
       <p className="text-sm">{t("admin.pos.averageNotList")}</p>
       <p className="mt-2 text-sm">
-        {t("admin.pos.currentPrice")}: {preview.currentPrice == null ? "—" : formatIls(preview.currentPrice)}
+        {t("admin.pos.currentPrice")}: {preview.currentPrice == null ? "—" : displayIls(preview.currentPrice)}
       </p>
       <p className="text-sm">
-        {t("admin.pos.newPrice")}: {preview.proposedAverage == null ? "—" : formatIls(preview.proposedAverage)}
+        {t("admin.pos.newPrice")}: {preview.proposedAverage == null ? "—" : displayIls(preview.proposedAverage)}
       </p>
       <div className="mt-3 flex gap-2">
         <Button type="button" variant="outline" onClick={onClose}>

@@ -70,7 +70,7 @@ export function TemplateManager({ templates, activeTemplate, onSelect, onRefresh
 
   return (
     <>
-      <div className="rounded-2xl border border-beige-dark/15 bg-white p-3 shadow-sm">
+      <div className="rounded-2xl border border-beige-dark/15 bg-warm-white p-3 shadow-sm">
         <div className="mb-2 flex items-center justify-between">
           <h3 className="text-xs font-bold text-coffee/50">القوائم</h3>
           <Button

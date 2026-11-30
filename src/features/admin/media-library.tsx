@@ -106,7 +106,7 @@ export function MediaLibrary({
                   </button>
                   <button
                     onClick={() => handleDelete(file)}
-                    className="rounded-lg bg-red-500/90 p-1.5 text-warm-white"
+                    className="rounded-lg bg-red-500/90 p-1.5 text-ivory"
                     title={t("admin.action.delete")}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -119,7 +119,7 @@ export function MediaLibrary({
                 </div>
               </div>
               <div className="p-2">
-                <p className="truncate text-[10px] font-medium text-dark-brown dark:text-warm-white">
+                <p className="truncate text-[10px] font-medium text-dark-brown">
                   {file.name}
                 </p>
                 <p className="truncate text-[9px] text-coffee/40">{file.folder}</p>

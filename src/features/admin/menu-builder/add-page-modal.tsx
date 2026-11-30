@@ -35,7 +35,7 @@ export function AddPageModal({ open, onOpenChange, onAdd }: AddPageModalProps) {
                 onAdd(item.kind, item.extraTemplate);
                 onOpenChange(false);
               }}
-              className="rounded-xl border border-beige-dark/15 bg-white p-3 text-start hover:border-turquoise/40 hover:bg-turquoise/5"
+              className="rounded-xl border border-beige-dark/15 bg-warm-white p-3 text-start hover:border-turquoise/40 hover:bg-turquoise/5"
             >
               <p className="text-sm font-bold text-dark-brown">{item.label}</p>
               <p className="mt-0.5 text-[11px] text-coffee/50">{item.hint}</p>

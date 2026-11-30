@@ -31,7 +31,7 @@ import {
   AdminModalTitle,
 } from "@/features/admin/components/admin-modal";
 import { useLocale, useT } from "@/components/providers/locale-provider";
-import { cn, formatPrice } from "@/lib/utils";
+import { cn, displayPrice } from "@/lib/utils";
 import { CategorySearchSelect } from "./category-search-select";
 import {
   ProductModifiersPanel,
@@ -590,7 +590,7 @@ export function ProductFormDialog({
                 ) : null}
                 {draftPreview.price > 0 ? (
                   <p className="text-xs">
-                    {t("admin.productForm.draftPrice")}: {formatPrice(draftPreview.price)}
+                    {t("admin.productForm.draftPrice")}: {displayPrice(draftPreview.price)}
                   </p>
                 ) : null}
                 {draftPreview.localOnlyImage ? (
@@ -631,8 +631,8 @@ export function ProductFormDialog({
               className={cn(
                 "flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition-colors",
                 tab === id
-                  ? "bg-coffee text-warm-white dark:bg-turquoise"
-                  : "text-coffee/70 hover:bg-beige/40 dark:text-warm-white/70 dark:hover:bg-white/10"
+                  ? "bg-coffee text-ivory dark:bg-turquoise"
+                  : "text-coffee/70 hover:bg-beige/40 dark:hover:bg-white/10"
               )}
             >
               <Icon className="h-4 w-4" />
@@ -817,11 +817,11 @@ export function ProductFormDialog({
                 <div className="grid grid-cols-2 gap-3 rounded-xl bg-beige/30 p-4 dark:bg-white/5">
                   <div>
                     <p className="text-xs text-coffee/50">{t("admin.products.profit")}</p>
-                    <p className="text-lg font-bold text-turquoise">₪{profit.toFixed(2)}</p>
+                    <p className="text-lg font-bold text-turquoise">{displayPrice(profit)}</p>
                   </div>
                   <div>
                     <p className="text-xs text-coffee/50">{t("admin.productForm.marginPercent")}</p>
-                    <p className="text-lg font-bold text-gold">{marginPercent.toFixed(1)}%</p>
+                    <p className="text-lg font-bold text-[#8A6327] dark:text-gold">{marginPercent.toFixed(1)}%</p>
                   </div>
                 </div>
               </div>

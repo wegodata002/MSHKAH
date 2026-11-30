@@ -11,7 +11,7 @@ import { FreeDeliveryTag, ProductFreeDeliveryTag, SaleBadge, SalePrice } from "@
 import { getLocalizedName } from "@/lib/i18n/localized-content";
 import { bundleName } from "@/lib/bundles/bundle";
 import { OFFERS_HREF } from "@/lib/customer-nav";
-import { formatPrice } from "@/lib/utils";
+import { displayPrice } from "@/lib/utils";
 import type { OfferEntry } from "@/lib/catalog/offers";
 import type { OffersHubTab } from "@/features/admin/offers-hub/tabs";
 import type { Product } from "@/types";
@@ -78,7 +78,7 @@ export function SitePreview({ onEdit }: { onEdit: (tab: OffersHubTab, categoryId
                 <span className="min-w-0 flex-1 space-y-0.5 text-sm">
                   <span className="block truncate font-semibold">{bundleName(bundle, locale)}</span>
                   <span className="block text-xs" dir="ltr">
-                    <b className="text-turquoise">{formatPrice(bundle.price)}</b> <s className="text-coffee/45">{formatPrice(range.min)}</s>
+                    <b className="text-turquoise">{displayPrice(bundle.price)}</b> <s className="text-coffee/45">{displayPrice(range.min)}</s>
                   </span>
                   {bundle.freeDelivery && <FreeDeliveryTag min={bundle.freeDeliveryMin} className="px-1.5 text-[10px] md:text-[10px]" />}
                 </span>
@@ -113,7 +113,7 @@ export function SitePreview({ onEdit }: { onEdit: (tab: OffersHubTab, categoryId
 function PartHeader({ title, count, onEdit, editLabel, free }: { title: string; count: number; onEdit: () => void; editLabel: string; free?: number | null }) {
   return (
     <div className="mb-2 flex flex-wrap items-center gap-2 border-b border-beige-dark/15 pb-1.5">
-      <h3 className="font-semibold text-dark-brown dark:text-warm-white">{title}</h3>
+      <h3 className="font-semibold text-dark-brown">{title}</h3>
       <span className="text-xs text-coffee/50">· {count}</span>
       {free !== null && free !== undefined && <FreeDeliveryTag min={free} className="px-1.5 text-[10px] md:text-[10px]" />}
       <button type="button" onClick={onEdit} className="ms-auto text-sm font-semibold text-turquoise hover:underline" data-site-preview-edit>

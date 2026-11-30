@@ -27,7 +27,7 @@ function StatusRow({
 }) {
   return (
     <div className="flex items-center justify-between rounded-xl border border-beige-dark/20 bg-cream/50 px-4 py-3 dark:border-white/10 dark:bg-white/5">
-      <span className="text-sm font-medium text-coffee dark:text-warm-white">{label}</span>
+      <span className="text-sm font-medium text-coffee">{label}</span>
       {loading ? (
         <Loader2 className="h-4 w-4 animate-spin text-turquoise" />
       ) : (
@@ -78,8 +78,8 @@ export function SystemStatusCard() {
     <div className={cn(adminCard, "space-y-4")}>
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-dark-brown dark:text-warm-white">{t("admin.system.title")}</h2>
-          <p className="text-xs text-coffee/50 dark:text-warm-white/50">{t("admin.system.subtitle")}</p>
+          <h2 className="text-sm font-semibold text-dark-brown">{t("admin.system.title")}</h2>
+          <p className="text-xs text-coffee/50">{t("admin.system.subtitle")}</p>
         </div>
         <Button variant="outline" size="sm" className="rounded-xl" onClick={() => void runCheck()} disabled={loading}>
           {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
@@ -101,7 +101,7 @@ export function SystemStatusCard() {
       )}
 
       {!loading && (
-        <p className="text-xs text-coffee/45 dark:text-warm-white/45">
+        <p className="text-xs text-coffee/45">
           {t("admin.system.overall")}{" "}
           <span className={cn("font-semibold", healthy ? "text-turquoise" : "text-coffee")}>
             {healthy ? t("admin.system.allOk") : t("admin.system.issues")}
@@ -109,7 +109,7 @@ export function SystemStatusCard() {
         </p>
       )}
 
-      <div className="flex gap-3 text-coffee/30 dark:text-warm-white/30">
+      <div className="flex gap-3 text-coffee/30">
         <Cloud className="h-4 w-4" />
         <Database className="h-4 w-4" />
         <HardDrive className="h-4 w-4" />

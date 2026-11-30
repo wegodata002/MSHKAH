@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/components/providers/locale-provider";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import type { CostingIngredient } from "@/lib/costing/types";
 import {
   cheapestGroupRow,
@@ -105,9 +105,9 @@ export function MaterialGroupSuggest(props: {
                     <td className="p-1">
                       {row.complete ? `${row.packQuantity} ${row.packUnit}` : t("admin.materialGroup.needPack")}
                     </td>
-                    <td className="p-1">{row.buyPrice != null ? formatIls(row.buyPrice) : "—"}</td>
+                    <td className="p-1">{row.buyPrice != null ? displayIls(row.buyPrice) : "—"}</td>
                     <td className="p-1">
-                      {row.comparable && row.unitCost != null ? formatIls(row.unitCost, 4) : t("admin.materialGroup.needPack")}
+                      {row.comparable && row.unitCost != null ? displayIls(row.unitCost, 4) : t("admin.materialGroup.needPack")}
                       {row.cheapest && row.comparable ? ` · ${t("admin.inventory.cheapest")}` : ""}
                     </td>
                     <td className="p-1">{row.purchaseDate || "—"}</td>
@@ -118,7 +118,7 @@ export function MaterialGroupSuggest(props: {
           </div>
           {cheap && money.unitCost != null && cheap.unitCost != null && money.unitCost > cheap.unitCost && (
             <p className="mb-2 text-emerald-800">
-              {t("admin.materialGroup.savings")}: {formatIls(money.unitCost - cheap.unitCost, 4)} · {t("admin.materialGroup.noPriceChange")}
+              {t("admin.materialGroup.savings")}: {displayIls(money.unitCost - cheap.unitCost, 4)} · {t("admin.materialGroup.noPriceChange")}
             </p>
           )}
           <div className="space-y-1">

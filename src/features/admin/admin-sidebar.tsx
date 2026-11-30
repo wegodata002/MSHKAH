@@ -40,14 +40,14 @@ function NavItemLink({
       className={cn(
         "group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200",
         isActive
-          ? "bg-coffee text-warm-white shadow-soft dark:bg-turquoise dark:text-warm-white"
-          : "text-coffee/70 hover:bg-beige/60 hover:text-dark-brown dark:text-warm-white/70 dark:hover:bg-white/10 dark:hover:text-warm-white"
+          ? "bg-espresso text-ivory shadow-soft dark:bg-turquoise"
+          : "text-coffee/70 hover:bg-beige/60 hover:text-dark-brown dark:hover:bg-white/10"
       )}
     >
       {isActive && (
         <motion.span
           layoutId="admin-nav-active"
-          className="absolute inset-0 rounded-xl bg-coffee dark:bg-turquoise"
+          className="absolute inset-0 rounded-xl bg-espresso dark:bg-turquoise"
           transition={{ type: "spring", stiffness: 380, damping: 32 }}
           style={{ zIndex: -1 }}
         />
@@ -81,7 +81,7 @@ function NavLinks({ onNavigate, collapsed }: { onNavigate?: () => void; collapse
         return (
           <div key={group.labelKey}>
             {collapsed ? null : (
-            <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-wider text-coffee/40 dark:text-warm-white/40">
+            <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-wider text-coffee/40">
               {t(group.labelKey)}
             </p>
             )}
@@ -141,12 +141,12 @@ export function AdminSidebar({ collapsed = false }: { collapsed?: boolean }) {
         <div className="shrink-0 border-t border-beige-dark/20 pt-4 dark:border-white/10">
           <Link
             href={storeHref}
-            className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-coffee/60 transition-colors hover:bg-beige/40 dark:text-warm-white/60 dark:hover:bg-white/10"
+            className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-coffee/60 transition-colors hover:bg-beige/40 dark:hover:bg-white/10"
           >
             <Store className="h-4 w-4" />
             {collapsed ? <span className="sr-only">{t("admin.backToStore")}</span> : t("admin.backToStore")}
           </Link>
-          <p className="mt-2 px-3 text-[10px] text-coffee/40 dark:text-warm-white/40">{BRAND.name}</p>
+          <p className="mt-2 px-3 text-[10px] text-coffee/40">{BRAND.name}</p>
         </div>
       </div>
     </aside>
@@ -173,7 +173,7 @@ export function AdminMobileDrawer({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className={cn("fixed inset-0 z-[105] bg-dark-brown/50", ADMIN_LAYOUT.drawerOnly)}
+            className={cn("fixed inset-0 z-[105] bg-espresso/50", ADMIN_LAYOUT.drawerOnly)}
             onClick={onClose}
             aria-hidden
           />

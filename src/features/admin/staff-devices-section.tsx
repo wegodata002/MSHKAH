@@ -61,7 +61,7 @@ export function StaffDevicesSection() {
   return (
     <section className="space-y-3" data-staff-devices>
       <div>
-        <h2 className="flex items-center gap-2 font-display text-xl font-bold text-dark-brown dark:text-warm-white">
+        <h2 className="flex items-center gap-2 font-display text-xl font-bold text-dark-brown">
           <Tablet className="h-5 w-5 text-turquoise" />
           {t("admin.devices.title")}
         </h2>
@@ -102,7 +102,7 @@ export function StaffDevicesSection() {
               ) : (
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-semibold text-dark-brown dark:text-warm-white">{device.name}</p>
+                    <p className="font-semibold text-dark-brown">{device.name}</p>
                     <p className="text-xs text-coffee/60">
                       {t(device.source === "qr" ? "admin.devices.viaQr" : "admin.devices.viaCode")} ·{" "}
                       {t("admin.devices.lastSeen").replace("{when}", dateTime(device.lastSeenAt))} · {t("admin.devices.until").replace("{when}", dateTime(device.expiresAt))}

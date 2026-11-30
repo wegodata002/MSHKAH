@@ -44,7 +44,7 @@ export function StepPreview({ pages, menuTemplate, onJump, onExport, exporting }
               type="button"
               onClick={() => setIndex((i) => Math.max(0, i - 1))}
               disabled={safeIndex === 0}
-              className="rounded-full bg-white px-4 py-2 text-coffee shadow-sm disabled:opacity-30"
+              className="rounded-full bg-warm-white px-4 py-2 text-coffee shadow-sm disabled:opacity-30"
             >
               السابق
             </button>
@@ -55,7 +55,7 @@ export function StepPreview({ pages, menuTemplate, onJump, onExport, exporting }
               type="button"
               onClick={() => setIndex((i) => Math.min(total - 1, i + 1))}
               disabled={safeIndex >= total - 1}
-              className="rounded-full bg-white px-4 py-2 text-coffee shadow-sm disabled:opacity-30"
+              className="rounded-full bg-warm-white px-4 py-2 text-coffee shadow-sm disabled:opacity-30"
             >
               التالي
             </button>
@@ -72,7 +72,7 @@ export function StepPreview({ pages, menuTemplate, onJump, onExport, exporting }
         type="button"
         onClick={onExport}
         disabled={exporting || pages.length === 0}
-        className="mt-6 hidden h-12 w-full rounded-2xl bg-[#E8A87C] text-sm font-bold text-white shadow-sm hover:bg-[#de9a6c] disabled:opacity-50 lg:block"
+        className="mt-6 hidden h-12 w-full rounded-2xl bg-[#E8A87C] text-sm font-bold text-espresso shadow-sm hover:bg-[#de9a6c] disabled:opacity-50 lg:block"
       >
         {exporting ? "جارٍ إنشاء ملف PDF..." : "تصدير PDF"}
       </button>
@@ -82,7 +82,7 @@ export function StepPreview({ pages, menuTemplate, onJump, onExport, exporting }
 
 function Jump({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-coffee shadow-sm">
+    <button type="button" onClick={onClick} className="rounded-full bg-warm-white px-3 py-1.5 text-xs font-semibold text-coffee shadow-sm">
       {children}
     </button>
   );

@@ -28,7 +28,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ProductImage } from "@/components/catalog/product-image";
 import { deleteImageByUrl } from "@/services/storageService";
-import { formatPrice, cn } from "@/lib/utils";
+import { displayPrice, cn } from "@/lib/utils";
 import { getLocalizedName } from "@/lib/i18n/localized-content";
 import { useT, useLocale } from "@/components/providers/locale-provider";
 import { AdminPageHeader } from "./components/admin-page-header";
@@ -55,13 +55,13 @@ function AddProductCard({
       aria-label={title}
       className="group flex aspect-[3/4] min-h-[220px] w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-turquoise/45 bg-turquoise/[0.04] px-4 text-center transition-colors duration-200 hover:border-turquoise hover:bg-turquoise/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-turquoise focus-visible:ring-offset-2 dark:bg-turquoise/[0.06]"
     >
-      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-turquoise/10 text-turquoise transition-colors duration-200 group-hover:bg-turquoise group-hover:text-warm-white">
+      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-turquoise/10 text-turquoise transition-colors duration-200 group-hover:bg-turquoise group-hover:text-ivory">
         <Plus className="h-7 w-7" strokeWidth={2} aria-hidden />
       </span>
-      <span className="mt-4 text-base font-semibold text-dark-brown dark:text-warm-white">
+      <span className="mt-4 text-base font-semibold text-dark-brown">
         {title}
       </span>
-      <span className="mt-1 text-sm text-coffee/55 dark:text-warm-white/55">
+      <span className="mt-1 text-sm text-coffee/55">
         {description}
       </span>
     </button>
@@ -307,12 +307,12 @@ export function ProductsAdmin() {
         actions={
           <>
             <div className="relative">
-              <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-coffee/40" />
+              <Search className="absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 text-coffee/40" />
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t("admin.action.search")}
-                className="h-10 w-44 pl-9 sm:w-56"
+                className="h-10 w-44 ps-9 sm:w-56"
               />
             </div>
             <Select value={categoryFilter} onValueChange={setCategoryFilter}>
@@ -505,11 +505,11 @@ export function ProductsAdmin() {
                     event.stopPropagation();
                     toggleSelect(product.id);
                   }}
-                  className="absolute top-2 left-2 rounded-lg bg-warm-white/90 p-1.5 shadow-sm"
+                  className="absolute top-2 end-2 rounded-lg bg-warm-white/90 p-1.5 shadow-sm"
                 >
                   {selected.has(product.id) ? <CheckSquare className="h-4 w-4 text-turquoise" /> : <Square className="h-4 w-4 text-coffee/40" />}
                 </button>
-                <div className="absolute top-2 right-2 flex gap-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
+                <div className="absolute top-2 start-2 flex gap-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
                   <button
                     onClick={(event) => {
                       event.stopPropagation();
@@ -532,13 +532,13 @@ export function ProductsAdmin() {
                   </button>
                 </div>
                 {!product.available && (
-                  <span className="absolute bottom-2 left-2 rounded-full bg-red-500/90 px-2 py-0.5 text-[10px] text-white">
+                  <span className="absolute bottom-2 end-2 rounded-full bg-red-500/90 px-2 py-0.5 text-[10px] text-white">
                     {t("admin.status.unavailable")}
                   </span>
                 )}
               </div>
               <div className="p-3">
-                <p className="truncate text-[18px] font-semibold dark:text-warm-white" dir="rtl">{product.name_ar}</p>
+                <p className="truncate text-[18px] font-semibold" dir="rtl">{product.name_ar}</p>
                 <p className="truncate text-xs text-coffee/50">{product.name_en}</p>
                 <Input
                   type="number"
@@ -563,7 +563,7 @@ export function ProductsAdmin() {
         <div className="overflow-hidden rounded-2xl border border-beige-dark/20 bg-warm-white shadow-soft dark:border-white/10 dark:bg-[#1a1412]">
           <table className="w-full">
             <thead>
-              <tr className="border-b bg-beige/30 text-left text-xs uppercase text-coffee/60 dark:bg-white/5">
+              <tr className="border-b bg-beige/30 text-start text-xs uppercase text-coffee/60 dark:bg-white/5">
                 <th className="px-4 py-3">
                   <button onClick={selectAll} title={t("admin.action.selectAll")}>
                     <Square className="h-4 w-4" />
@@ -573,7 +573,7 @@ export function ProductsAdmin() {
                 <th className="hidden px-4 py-3 md:table-cell">{t("admin.products.category")}</th>
                 <th className="px-4 py-3">{t("admin.products.price")}</th>
                 <th className="hidden px-4 py-3 sm:table-cell">{t("admin.table.status")}</th>
-                <th className="px-4 py-3 text-right">{t("admin.table.actions")}</th>
+                <th className="px-4 py-3 text-end">{t("admin.table.actions")}</th>
               </tr>
             </thead>
             <tbody>
@@ -590,7 +590,7 @@ export function ProductsAdmin() {
                         <ProductImage image={product.image} categoryId={product.categoryId} alt="" thumbnail />
                       </div>
                       <div>
-                        <p className="text-[18px] font-semibold dark:text-warm-white" dir="rtl">{product.name_ar}</p>
+                        <p className="text-[18px] font-semibold" dir="rtl">{product.name_ar}</p>
                         <p className="text-xs text-coffee/50">{product.name_en}</p>
                       </div>
                     </div>

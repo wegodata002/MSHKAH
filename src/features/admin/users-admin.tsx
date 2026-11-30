@@ -105,7 +105,7 @@ function StatusSwitch({
       className="inline-flex min-h-11 items-center gap-2 disabled:cursor-not-allowed disabled:opacity-50"
     >
       <span className={cn("relative h-7 w-12 rounded-full transition-colors", checked ? "bg-turquoise" : "bg-stone-300")}>
-        <span className={cn("absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all", checked ? "start-6" : "start-1")} />
+        <span className={cn("absolute top-1 h-5 w-5 rounded-full bg-warm-white shadow transition-all", checked ? "start-6" : "start-1")} />
       </span>
       <span className={cn("text-xs font-semibold", checked ? "text-emerald-700" : "text-stone-500")}>
         {label}

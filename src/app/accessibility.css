@@ -219,12 +219,6 @@ body:has([data-admin]) .a11y-fab svg {
     0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
-/* ── A11y panel scroll ── */
-.a11y-panel-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(61, 43, 36, 0.25) transparent;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .a11y-fab,
   .a11y-panel {

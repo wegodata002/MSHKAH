@@ -10,7 +10,7 @@ import { AdminCard } from "@/features/admin/components/admin-card";
 import { QuickCreateIngredientPanel } from "@/features/admin/costing/quick-create-ingredient";
 import { useT } from "@/components/providers/locale-provider";
 import { useAuthFetch } from "@/lib/auth/auth-fetch";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import { unitLabelKey } from "@/features/admin/costing/costing-shared";
 import { stockInDisplayUnit } from "@/lib/inventory/issue";
 import type { CostingIngredient } from "@/lib/costing/types";
@@ -529,7 +529,7 @@ export function SmartInvoiceFlow({
     }
     const moneyNow = invoiceMoneyCheck(current);
     if (moneyNow.hasMismatch && !current.moneyGapAccepted) {
-      const amount = formatIls(Math.abs(moneyNow.difference ?? 0));
+      const amount = displayIls(Math.abs(moneyNow.difference ?? 0));
       if (!window.confirm(t("admin.inventory.smart.moneyGapConfirm").replace("{amount}", amount))) {
         setIntakeError(t("admin.inventory.smart.moneyGapReady").replace("{amount}", amount));
         return null;
@@ -755,7 +755,7 @@ export function SmartInvoiceFlow({
           <InvoiceSourcePreview source={invoice.sourceFile} fallbackUrl={preview} fileName={invoice.fileName} />
         </div>
         <div id="invoice-lines" className="mt-3 min-w-0">
-          <p className="mb-2 text-sm font-semibold text-dark-brown dark:text-warm-white">{t("admin.inventory.smart.lines")}</p>
+          <p className="mb-2 text-sm font-semibold text-dark-brown">{t("admin.inventory.smart.lines")}</p>
           <InvoiceLinesReview
             ref={linesRef}
             lines={invoice.lines}
@@ -876,7 +876,7 @@ export function SmartInvoiceFlow({
           )}
           {lineBlockers.length === 0 && moneyCheck.hasMismatch && !invoice.moneyGapAccepted && (
             <p className="text-sm font-medium text-amber-800">
-              {t("admin.inventory.smart.moneyGapReady").replace("{amount}", formatIls(Math.abs(moneyCheck.difference ?? 0)))}
+              {t("admin.inventory.smart.moneyGapReady").replace("{amount}", displayIls(Math.abs(moneyCheck.difference ?? 0)))}
             </p>
           )}
           {lineBlockers.length === 0 && (!moneyCheck.hasMismatch || invoice.moneyGapAccepted) && readyCount > 0 && !stockPosted && !postedDuplicate && (
@@ -1212,7 +1212,7 @@ export function SmartInvoiceFlow({
  */
 function formatMoneyOrDash(value: number | null | undefined, t: (key: string) => string): string {
   if (value == null || !Number.isFinite(value)) return t("admin.inventory.smart.notDetected");
-  return formatIls(value);
+  return displayIls(value);
 }
 
 function Field({

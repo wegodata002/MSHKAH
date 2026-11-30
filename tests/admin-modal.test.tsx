@@ -9,9 +9,14 @@ import {
 } from "@/features/admin/components/admin-modal";
 
 // Mock the locale provider
-vi.mock("@/components/providers/locale-provider", () => ({
-  useLocale: () => ({ locale: "he", dir: "rtl" }),
-}));
+vi.mock("@/components/providers/locale-provider", async () => {
+  const { ADMIN_TRANSLATIONS } = await import("@/data/admin-translations");
+  const { UI_TRANSLATIONS_SEED } = await import("@/data/ui-translations-seed");
+  return {
+    useLocale: () => ({ locale: "he", dir: "rtl" }),
+    useT: () => (key: string) => ADMIN_TRANSLATIONS.he[key] ?? UI_TRANSLATIONS_SEED.he[key] ?? key,
+  };
+});
 
 // Mock cn utility
 vi.mock("@/lib/utils", () => ({
@@ -90,15 +95,25 @@ describe("AdminModal", () => {
     });
   });
 
-  // ─── INVARIANT #2: Panel is opaque white ───
+  // ─── INVARIANT #2: Panel is opaque, in the theme's surface colour ───
   describe("Panel visual properties", () => {
-    it("panel has opaque background", () => {
+    it("panel has an opaque background that follows the theme (never a fixed white)", () => {
       render(<TestModal open={true} />, { container });
       const panel = document.querySelector('[data-slot="admin-modal-panel"]') as HTMLElement;
       expect(panel).not.toBeNull();
-      expect(panel.style.opacity).toBe("1");
-      // backgroundColor can be #FFFFFF or rgb(255,255,255)
-      expect(panel.style.backgroundColor).toBeTruthy();
+      // bg-warm-white is opaque and flips in .dark; an inline #FFFFFF stayed white in dark mode
+      // under text that turned light.
+      expect(panel.className).toContain("bg-warm-white");
+      expect(panel.style.backgroundColor).toBe("");
+    });
+
+    it("✕ sits in the reading-end corner (end-4: left in Hebrew / Arabic), clear of the title", () => {
+      render(<TestModal open={true} />, { container });
+      const header = document.querySelector('[data-slot="admin-modal-header"]') as HTMLElement;
+      const close = screen.getByLabelText("סגור");
+      expect(close.className).toContain("end-4");
+      expect(close.className).not.toContain("start-4");
+      expect(header.className).toContain("pe-12");
     });
   });
 
@@ -125,7 +140,7 @@ describe("AdminModal", () => {
     it("X button triggers onClose", () => {
       const onOpenChange = vi.fn();
       render(<TestModal open={true} onOpenChange={onOpenChange} />, { container });
-      const closeBtn = screen.getByLabelText("Close");
+      const closeBtn = screen.getByLabelText("סגור");
       fireEvent.click(closeBtn);
       expect(onOpenChange).toHaveBeenCalledWith(false);
     });
@@ -167,7 +182,7 @@ describe("AdminModal", () => {
       expect(overlay).not.toBeNull();
       expect(panel).not.toBeNull();
       expect(screen.getByText("לא הצלחנו לטעון את הטופס")).not.toBeNull();
-      expect(screen.getByText("נסה שוב")).not.toBeNull();
+      expect(screen.getByText("נסו שוב")).not.toBeNull();
       consoleSpy.mockRestore();
     });
 
@@ -189,7 +204,7 @@ describe("AdminModal", () => {
       expect(screen.getByText("לא הצלחנו לטעון את הטופס")).not.toBeNull();
 
       shouldCrash = false;
-      fireEvent.click(screen.getByText("נסה שוב"));
+      fireEvent.click(screen.getByText("נסו שוב"));
 
       await waitFor(() => {
         expect(screen.getByText("Recovered content")).not.toBeNull();

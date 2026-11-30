@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/components/providers/locale-provider";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import { suggestPeriodFromFileName } from "@/lib/inventory/pos-parse";
 import { isValidSalesPeriod } from "@/lib/inventory/pos-excel";
 import {
@@ -100,9 +100,9 @@ export function SalesInsightCenter({
       )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <Kpi label={t("admin.insight.revenue")} value={facts.reportedRevenue == null ? "—" : formatIls(facts.reportedRevenue)} />
+        <Kpi label={t("admin.insight.revenue")} value={facts.reportedRevenue == null ? "—" : displayIls(facts.reportedRevenue)} />
         <Kpi label={t("admin.insight.quantity")} value={String(facts.quantity)} />
-        <Kpi label={t("admin.insight.gross")} value={facts.verifiedGross == null ? "—" : formatIls(facts.verifiedGross)} hint={facts.verifiedGross == null ? t("admin.insight.grossMissing") : undefined} />
+        <Kpi label={t("admin.insight.gross")} value={facts.verifiedGross == null ? "—" : displayIls(facts.verifiedGross)} hint={facts.verifiedGross == null ? t("admin.insight.grossMissing") : undefined} />
         <Kpi label={t("admin.insight.margin")} value={margin == null ? "—" : `${margin}%`} />
         <Kpi label={t("admin.insight.products")} value={String(facts.productCount)} />
         <Kpi label={t("admin.insight.exceptions")} value={String(facts.anomalyCount + plan.negativeCount)} />
@@ -114,7 +114,7 @@ export function SalesInsightCenter({
             key={item}
             type="button"
             onClick={() => { setTab(item); setPage(0); }}
-            className={cn("shrink-0 rounded-full px-3 py-1 text-sm", tab === item ? "bg-turquoise text-warm-white" : "bg-beige/70 text-coffee")}
+            className={cn("shrink-0 rounded-full px-3 py-1 text-sm", tab === item ? "bg-turquoise text-ivory" : "bg-beige/70 text-coffee")}
           >
             {t(`admin.insight.tab.${item}`)}
           </button>
@@ -167,10 +167,10 @@ export function SalesInsightCenter({
                   <tr key={row.key} className="cursor-pointer border-t border-beige-dark/10" onClick={() => setOpenKey(openKey === row.key ? null : row.key)}>
                     <td className="px-3 py-2 font-medium">{row.name}</td>
                     <td className="px-3 py-2 text-end">{row.quantity}</td>
-                    <td className="px-3 py-2 text-end">{row.reportedRevenue == null ? "—" : formatIls(row.reportedRevenue)}</td>
-                    <td className="px-3 py-2 text-end">{row.averagePrice == null ? "—" : formatIls(row.averagePrice)}</td>
-                    <td className="px-3 py-2 text-end">{row.verifiedUnitCost == null ? "—" : formatIls(row.verifiedUnitCost)}</td>
-                    <td className="px-3 py-2 text-end">{row.verifiedGross == null ? "—" : formatIls(row.verifiedGross)}</td>
+                    <td className="px-3 py-2 text-end">{row.reportedRevenue == null ? "—" : displayIls(row.reportedRevenue)}</td>
+                    <td className="px-3 py-2 text-end">{row.averagePrice == null ? "—" : displayIls(row.averagePrice)}</td>
+                    <td className="px-3 py-2 text-end">{row.verifiedUnitCost == null ? "—" : displayIls(row.verifiedUnitCost)}</td>
+                    <td className="px-3 py-2 text-end">{row.verifiedGross == null ? "—" : displayIls(row.verifiedGross)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -262,8 +262,8 @@ function ProductCard({ row, open, onOpen }: { row: SalesProductFact; open: boole
   return (
     <button type="button" onClick={onOpen} className="w-full rounded-2xl border border-beige-dark/15 p-3 text-start">
       <p className="font-semibold">{row.name}</p>
-      <p className="text-sm text-coffee/65">{row.quantity} · {row.reportedRevenue == null ? "—" : formatIls(row.reportedRevenue)}</p>
-      {open && <p className="mt-1 text-xs text-coffee/55">{row.averagePrice == null ? "—" : formatIls(row.averagePrice)}</p>}
+      <p className="text-sm text-coffee/65">{row.quantity} · {row.reportedRevenue == null ? "—" : displayIls(row.reportedRevenue)}</p>
+      {open && <p className="mt-1 text-xs text-coffee/55">{row.averagePrice == null ? "—" : displayIls(row.averagePrice)}</p>}
     </button>
   );
 }
@@ -274,9 +274,9 @@ function ProductDetail({ row, products }: { row: SalesProductFact; products: Pro
   const gap = menu && row.averagePrice != null ? Math.round((row.averagePrice - menu.price) * 100) / 100 : null;
   return (
     <div className="rounded-2xl bg-beige/40 px-3 py-2 text-sm">
-      <p>{t("admin.insight.menuPrice")}: {menu ? formatIls(menu.price) : "—"}</p>
-      <p>{t("admin.insight.averagePrice")}: {row.averagePrice == null ? "—" : formatIls(row.averagePrice)}</p>
-      {gap != null && Math.abs(gap) > 0.05 && <p>{t("admin.insight.priceGap")}: {formatIls(gap)}</p>}
+      <p>{t("admin.insight.menuPrice")}: {menu ? displayIls(menu.price) : "—"}</p>
+      <p>{t("admin.insight.averagePrice")}: {row.averagePrice == null ? "—" : displayIls(row.averagePrice)}</p>
+      {gap != null && Math.abs(gap) > 0.05 && <p>{t("admin.insight.priceGap")}: {displayIls(gap)}</p>}
       {Math.abs(gap ?? 0) <= 0.05 && menu && <p>{t("admin.insight.priceMatches")}</p>}
       <p className="text-coffee/60">{t("admin.insight.priceNotUpdated")}</p>
     </div>
@@ -310,8 +310,8 @@ function DiscountBox({
           <Button key={value} type="button" variant={discount === value ? "turquoise" : "outline"} onClick={() => onDiscount(value)}>{value}%</Button>
         ))}
       </div>
-      <p className="mt-3">{t("admin.insight.discountPrice")}: {formatIls(result.discountedPrice)}</p>
-      <p>{t("admin.insight.discountProfit")}: {result.unitProfitAfter == null ? "—" : formatIls(result.unitProfitAfter)}</p>
+      <p className="mt-3">{t("admin.insight.discountPrice")}: {displayIls(result.discountedPrice)}</p>
+      <p>{t("admin.insight.discountProfit")}: {result.unitProfitAfter == null ? "—" : displayIls(result.unitProfitAfter)}</p>
       <p>{t("admin.insight.discountQty")}: {result.quantityToHoldProfit ?? "—"}</p>
       {result.losesMoney && <p className="mt-2 text-red-700">{t("admin.insight.discountLoss")}</p>}
       <p className="mt-2 text-xs text-coffee/55">{t("admin.salesAi.simulationNote")}</p>

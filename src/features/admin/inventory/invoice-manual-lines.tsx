@@ -190,7 +190,7 @@ function ProductPicker(props: {
         }}
       />
       {props.open && !props.locked && (
-        <div className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border bg-white p-1 shadow-lg">
+        <div className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border bg-warm-white p-1 shadow-lg">
           {matches.map((item) => (
             <button key={item.id} type="button" className="block min-h-11 w-full rounded-lg px-2 text-start hover:bg-beige/60" onClick={() => props.onChoose(item)}>
               <span className="font-medium">{item.name}</span>

@@ -45,7 +45,7 @@ export function OpeningHoursEditor({
                   className="h-4 w-4 rounded border-beige-dark text-turquoise focus:ring-turquoise"
                   aria-label={`${dayLabel} – ${t("admin.settings.hoursOpen")}`}
                 />
-                <span className="font-medium text-dark-brown dark:text-warm-white">{dayLabel}</span>
+                <span className="font-medium text-dark-brown">{dayLabel}</span>
               </label>
               {hours.open ? (
                 <div className="flex flex-wrap items-center gap-2 text-sm">

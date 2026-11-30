@@ -24,7 +24,7 @@ import {
 import { ageIsAtLeastOneDay, formatJerusalemDateTime } from "@/lib/orders/time";
 import { formatDuration, formatOrderAge } from "@/lib/orders/format-age";
 import { orderAgeMs, overdueLevel, stageAgeMs } from "@/lib/orders/overdue";
-import { formatDate, formatPrice, cn } from "@/lib/utils";
+import { formatDate, displayPrice, cn } from "@/lib/utils";
 import type { Order, OrderStatus } from "@/types";
 import { ClubMemberBadge } from "@/features/admin/club-member-badge";
 import { pointsHeldOnOrder } from "@/lib/loyalty/redemption";
@@ -58,7 +58,7 @@ function OrderItems({
       {order.items.map((item, index) => (
         <div key={`${item.productId}-${index}`} className="text-sm">
           <div className="flex items-start justify-between gap-2">
-            <p className="font-semibold text-dark-brown dark:text-warm-white">
+            <p className="font-semibold text-dark-brown">
               {item.quantity}× {item.productName}
               {item.bundle && (
                 <span className="ms-1.5 rounded-full bg-[#FBE7E3] px-1.5 py-0.5 text-[10px] font-semibold text-[#9A2B1A]" data-order-item-bundle>
@@ -173,7 +173,7 @@ export function OrderCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-bold text-dark-brown dark:text-warm-white">{order.orderNumber}</span>
+            <span className="font-bold text-dark-brown">{order.orderNumber}</span>
             <Badge variant="outline" className={STATUS_STYLE[status]}>
               {/* A table order is "served", not "delivered". */}
               {t(order.orderType === "dine_in" && status === "delivered" ? "admin.status.served" : `admin.status.${status}`)}
@@ -233,7 +233,7 @@ export function OrderCard({
               </span>
             ) : null}
             {order.orderType === "dine_in" && order.tableArea && order.tableNumber ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-turquoise px-2 py-0.5 text-[11px] font-bold text-warm-white" data-table-chip>
+              <span className="inline-flex items-center gap-1 rounded-full bg-turquoise px-2 py-0.5 text-[11px] font-bold text-ivory" data-table-chip>
                 <UtensilsCrossed className="h-3 w-3" />
                 {tableDisplayName({ area: order.tableArea, number: order.tableNumber }, locale)}
               </span>
@@ -259,7 +259,7 @@ export function OrderCard({
             </span>
           </div>
         </div>
-        <p className="shrink-0 text-lg font-bold text-coffee">{formatPrice(order.total)}</p>
+        <p className="shrink-0 text-lg font-bold text-coffee">{displayPrice(order.total)}</p>
       </div>
 
       <div className="mt-2 flex items-center gap-2">
@@ -355,11 +355,11 @@ export function OrderCard({
                 <p>{t("admin.payment.provider")}: {order.paymentProvider}</p>
               )}
               {paymentStatus === "paid" && (
-                <p>{t("admin.payment.paidAmount")}: {formatPrice(order.total)}</p>
+                <p>{t("admin.payment.paidAmount")}: {displayPrice(order.total)}</p>
               )}
               {(order.pointsRedeemed ?? 0) > 0 && (
                 <p data-order-points>
-                  {t("admin.orders.pointsLine").replace("{points}", String(order.pointsRedeemed))}: −{formatPrice(order.pointsDiscount ?? 0)}
+                  {t("admin.orders.pointsLine").replace("{points}", String(order.pointsRedeemed))}: −{displayPrice(order.pointsDiscount ?? 0)}
                   {order.pointsReleasedAt ? ` · ${t("admin.orders.pointsReturned")}` : ""}
                 </p>
               )}

@@ -15,7 +15,7 @@ import {
   type CostPartSource,
 } from "@/lib/breakeven/product-cost";
 import type { BreakEvenVatBasis, ProductContribution } from "@/lib/breakeven/types";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import { recipeForProduct } from "@/lib/costing/model";
 import type { CostingIngredient, DishRecipe } from "@/lib/costing/types";
 import { completeProductCost } from "@/services/costingService";
@@ -133,12 +133,12 @@ export function CostCompleteDialog({
       </AdminModalHeader>
       <AdminModalBody className="space-y-4">
         <p className="text-sm text-dark-brown">
-          {t("admin.costing.sellingPrice")}: {formatIls(row.sellingPrice)}
+          {t("admin.costing.sellingPrice")}: {displayIls(row.sellingPrice)}
         </p>
         <p className="text-xs text-coffee/60">{basis}</p>
         {current ? (
           <p className="rounded-xl bg-beige/40 px-3 py-2 text-sm">
-            {t("admin.breakeven.cost.current")}: {formatIls(row.foodCost ?? 0)}
+            {t("admin.breakeven.cost.current")}: {displayIls(row.foodCost ?? 0)}
             {row.costBasis ? ` · ${t(`admin.breakeven.basis.${row.costBasis}`)}` : ""}
           </p>
         ) : null}
@@ -214,7 +214,7 @@ export function CostCompleteDialog({
                   <p className="text-xs text-coffee/60">{t("admin.breakeven.cost.noPartial")}</p>
                 </div>
               ) : preview.total != null ? (
-                <p className="text-sm font-semibold">{t("admin.breakeven.cost.summary")}: {formatIls(preview.total)}</p>
+                <p className="text-sm font-semibold">{t("admin.breakeven.cost.summary")}: {displayIls(preview.total)}</p>
               ) : null}
               {partError ? <p className="text-sm text-red-700">{partError}</p> : null}
               <Button type="button" variant="turquoise" className="w-full sm:w-auto" disabled={saving != null || preview.total == null} onClick={() => void saveParts()}>
@@ -252,7 +252,7 @@ function PartRow({
     <tr className="align-top">
       <td className="p-1">
         <select
-          className="mb-1 h-10 w-full rounded-xl border border-beige-dark/40 bg-white px-2 text-base"
+          className="mb-1 h-10 w-full rounded-xl border border-beige-dark/40 bg-warm-white px-2 text-base"
           value={part.source}
           aria-label={t("admin.breakeven.cost.part")}
           onChange={(event) => onChange({ ...part, source: event.target.value as CostPartSource, refId: "", unit: event.target.value === "ingredient" ? part.unit : "unit" })}
@@ -262,7 +262,7 @@ function PartRow({
           <option value="recipe">{t("admin.breakeven.cost.source.recipe")}</option>
         </select>
         <select
-          className="h-10 w-full rounded-xl border border-beige-dark/40 bg-white px-2 text-base"
+          className="h-10 w-full rounded-xl border border-beige-dark/40 bg-warm-white px-2 text-base"
           value={part.refId}
           aria-label={part.source === "recipe" ? t("admin.breakeven.cost.source.recipe") : part.source === "product" ? t("admin.breakeven.cost.source.product") : t("admin.breakeven.cost.source.ingredient")}
           onChange={(event) => {
@@ -296,14 +296,14 @@ function PartRow({
         ) : (
           <MeasureUnitSelect
             value={part.unit}
-            className="h-10 w-full rounded-xl border border-beige-dark/40 bg-white px-2 text-base"
+            className="h-10 w-full rounded-xl border border-beige-dark/40 bg-warm-white px-2 text-base"
             onChange={(unit) => onChange({ ...part, unit })}
           />
         )}
       </td>
       <td className="p-1">
         <p className="flex h-10 items-center whitespace-nowrap text-sm">
-          {rowPreview?.cost == null ? "—" : formatIls(rowPreview.cost)}
+          {rowPreview?.cost == null ? "—" : displayIls(rowPreview.cost)}
         </p>
       </td>
     </tr>

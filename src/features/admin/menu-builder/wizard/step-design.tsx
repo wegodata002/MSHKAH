@@ -30,7 +30,7 @@ export function StepDesign({ draft, logoUrl, hasOrderUrl, categoryNames, onChang
             type="button"
             onClick={() => onChange({ templateId: tmpl.id })}
             className={cn(
-              "rounded-2xl border bg-white p-2 text-start shadow-sm",
+              "rounded-2xl border bg-warm-white p-2 text-start shadow-sm",
               draft.templateId === tmpl.id ? "border-[#E8A87C] ring-2 ring-[#E8A87C]/30" : "border-beige-dark/15"
             )}
           >
@@ -54,7 +54,7 @@ export function StepDesign({ draft, logoUrl, hasOrderUrl, categoryNames, onChang
             type="button"
             onClick={() => onChange({ colorThemeId: theme.id, customColors: theme.colors })}
             className={cn(
-              "flex items-center gap-2 rounded-full border bg-white px-3 py-2 text-xs font-semibold",
+              "flex items-center gap-2 rounded-full border bg-warm-white px-3 py-2 text-xs font-semibold",
               draft.colorThemeId === theme.id ? "border-[#E8A87C] ring-2 ring-[#E8A87C]/25" : "border-beige-dark/15"
             )}
           >
@@ -70,7 +70,7 @@ export function StepDesign({ draft, logoUrl, hasOrderUrl, categoryNames, onChang
           type="button"
           onClick={() => onChange({ colorThemeId: "custom" })}
           className={cn(
-            "rounded-full border bg-white px-3 py-2 text-xs font-semibold",
+            "rounded-full border bg-warm-white px-3 py-2 text-xs font-semibold",
             draft.colorThemeId === "custom" ? "border-[#E8A87C] ring-2 ring-[#E8A87C]/25" : "border-beige-dark/15"
           )}
         >
@@ -79,7 +79,7 @@ export function StepDesign({ draft, logoUrl, hasOrderUrl, categoryNames, onChang
       </div>
 
       {draft.colorThemeId === "custom" && (
-        <div className="mt-4 grid grid-cols-2 gap-3 rounded-2xl bg-white p-4 sm:grid-cols-5">
+        <div className="mt-4 grid grid-cols-2 gap-3 rounded-2xl bg-warm-white p-4 sm:grid-cols-5">
           {(
             [
               ["primary", "أساسي"],
@@ -102,7 +102,7 @@ export function StepDesign({ draft, logoUrl, hasOrderUrl, categoryNames, onChang
         </div>
       )}
 
-      <div className="mt-6 space-y-4 rounded-2xl border border-beige-dark/15 bg-white p-4">
+      <div className="mt-6 space-y-4 rounded-2xl border border-beige-dark/15 bg-warm-white p-4">
         <div>
           <p className="mb-2 text-sm font-bold text-dark-brown">الشعار</p>
           {logoUrl ? (
@@ -127,7 +127,7 @@ export function StepDesign({ draft, logoUrl, hasOrderUrl, categoryNames, onChang
         />
       </div>
 
-      <details className="mt-5 rounded-2xl border border-beige-dark/15 bg-white p-4">
+      <details className="mt-5 rounded-2xl border border-beige-dark/15 bg-warm-white p-4">
         <summary className="cursor-pointer text-sm font-semibold text-coffee/70">إعدادات متقدمة</summary>
         <p className="mt-2 text-xs text-coffee/45">استخدم تصميمًا مختلفًا لصفحة معيّنة.</p>
         <div className="mt-3 space-y-2">
@@ -173,7 +173,7 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
         onClick={() => onChange(!checked)}
         className={cn("relative h-6 w-11 rounded-full", checked ? "bg-[#E8A87C]" : "bg-beige-dark/30")}
       >
-        <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow", checked ? "end-0.5" : "start-0.5")} />
+        <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-warm-white shadow", checked ? "end-0.5" : "start-0.5")} />
       </button>
     </label>
   );

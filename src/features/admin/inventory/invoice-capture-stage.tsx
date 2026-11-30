@@ -86,7 +86,7 @@ export function InvoiceCaptureStage({
       <div className="grid gap-3 sm:grid-cols-2">
         <button
           type="button"
-          className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl bg-turquoise px-4 text-base font-semibold text-warm-white"
+          className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl bg-turquoise px-4 text-base font-semibold text-ivory"
           onClick={() => cameraRef.current?.click()}
         >
           <Camera className="h-7 w-7" />

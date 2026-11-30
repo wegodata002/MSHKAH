@@ -10,7 +10,7 @@ import { AdminPageHeader } from "@/features/admin/components/admin-page-header";
 import { AdminModal, AdminModalBody, AdminModalFooter, AdminModalHeader, AdminModalTitle } from "@/features/admin/components/admin-modal";
 import { clientAdminFetch } from "@/lib/auth/client-admin-fetch";
 import { couponDisplayName, couponStatus, type CouponInput, type CouponStatus, type StoreCoupon } from "@/lib/coupons/store-coupons";
-import { cn, formatPrice } from "@/lib/utils";
+import { cn, displayPrice } from "@/lib/utils";
 
 type Item = StoreCoupon & { uses: number };
 type Filter = "all" | CouponStatus;
@@ -160,7 +160,7 @@ export function CouponsAdmin() {
     } else setNotice({ text: errorText(result.code), tone: "error" });
   };
 
-  const discountText = (item: Pick<StoreCoupon, "type" | "value">) => (item.type === "percent" ? `${item.value}%` : formatPrice(item.value));
+  const discountText = (item: Pick<StoreCoupon, "type" | "value">) => (item.type === "percent" ? `${item.value}%` : displayPrice(item.value));
   const audienceText = (item: Pick<StoreCoupon, "audience">) => t(item.audience === "members" ? "admin.coupons.audience.members" : "admin.coupons.audience.all");
   const statusBadge = (item: Item) => {
     const status = couponStatus(item, now);
@@ -212,7 +212,7 @@ export function CouponsAdmin() {
               type="button"
               onClick={() => setFilter(f)}
               aria-pressed={filter === f}
-              className={cn("h-9 rounded-full border px-3 text-sm font-semibold", filter === f ? "border-turquoise bg-turquoise text-warm-white" : "border-beige-dark/40 bg-warm-white text-coffee/70")}
+              className={cn("h-9 rounded-full border px-3 text-sm font-semibold", filter === f ? "border-turquoise bg-turquoise text-ivory" : "border-beige-dark/40 bg-warm-white text-coffee/70")}
               data-coupon-filter={f}
             >
               {t(f === "all" ? "admin.coupons.filter.all" : `admin.coupons.status.${f}`)}
@@ -242,7 +242,7 @@ export function CouponsAdmin() {
               <li key={item.code} className="rounded-2xl bg-warm-white p-4 shadow-soft dark:bg-white/5" data-coupon={item.code}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-mono text-base font-bold text-dark-brown dark:text-warm-white" dir="ltr">
+                    <p className="font-mono text-base font-bold text-dark-brown" dir="ltr">
                       {item.code}
                       {item.audience === "members" ? <Sparkles className="ms-1.5 inline h-3.5 w-3.5 text-turquoise" /> : null}
                     </p>
@@ -252,7 +252,7 @@ export function CouponsAdmin() {
                 </div>
                 <p className="mt-2 text-sm text-coffee/80">
                   {discountText(item)} · {audienceText(item)}
-                  {item.minOrder > 0 ? ` · ${t("admin.coupons.fromMin").replace("{min}", formatPrice(item.minOrder))}` : ""}
+                  {item.minOrder > 0 ? ` · ${t("admin.coupons.fromMin").replace("{min}", displayPrice(item.minOrder))}` : ""}
                 </p>
                 <p className="mt-0.5 text-xs text-coffee/60">
                   {t("admin.coupons.usedCount").replace("{n}", String(item.uses))} · {item.expiresOn ? t("admin.coupons.until").replace("{date}", dateText(item.expiresOn)) : t("admin.coupons.noExpiry")}
@@ -281,7 +281,7 @@ export function CouponsAdmin() {
                     <td className="px-3 py-2.5">{couponDisplayName(item.name, locale)}</td>
                     <td className="px-3 py-2.5">
                       {discountText(item)}
-                      {item.minOrder > 0 ? <span className="block text-xs text-coffee/55">{t("admin.coupons.fromMin").replace("{min}", formatPrice(item.minOrder))}</span> : null}
+                      {item.minOrder > 0 ? <span className="block text-xs text-coffee/55">{t("admin.coupons.fromMin").replace("{min}", displayPrice(item.minOrder))}</span> : null}
                     </td>
                     <td className="px-3 py-2.5">
                       {item.audience === "members" ? <Sparkles className="me-1 inline h-3.5 w-3.5 text-turquoise" /> : null}

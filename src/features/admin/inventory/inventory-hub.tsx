@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/components/providers/locale-provider";
 import { useAdminPath } from "@/hooks/useAdminPath";
 import { AdminCard } from "@/features/admin/components/admin-card";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import { unitLabelKey } from "@/features/admin/costing/costing-shared";
 import type { CostingIngredient, DishRecipe } from "@/lib/costing/types";
 import { filterUnifiedIngredients } from "@/lib/inventory/ingredient-core";
@@ -62,7 +62,7 @@ function priceUnitKey(unit: PurchaseUnit): string {
 }
 
 function moneyWithUnit(amount: number, unit: PurchaseUnit, t: (key: string) => string): string {
-  return `${formatIls(amount)} ${t(priceUnitKey(unit))}`;
+  return `${displayIls(amount)} ${t(priceUnitKey(unit))}`;
 }
 
 type InventoryPane = "products" | "ledger" | "alerts" | "categories";

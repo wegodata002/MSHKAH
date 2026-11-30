@@ -116,7 +116,7 @@ export function MeasureUnitSelect({
     <div className="space-y-1">
       <div className="flex flex-wrap items-center gap-1">
         <select
-          className={className || "h-10 min-w-0 flex-1 rounded-xl border border-beige-dark/40 bg-white px-2 text-sm"}
+          className={className || "h-10 min-w-0 flex-1 rounded-xl border border-beige-dark/40 bg-warm-white px-2 text-sm"}
           disabled={disabled}
           value={value ?? ""}
           onChange={(event) => onChange(event.target.value)}

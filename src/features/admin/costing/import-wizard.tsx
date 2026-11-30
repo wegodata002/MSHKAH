@@ -14,7 +14,7 @@ import {
 import { useAuth } from "@/components/providers/auth-provider";
 import { useLocale, useT } from "@/components/providers/locale-provider";
 import { useAuthFetch } from "@/lib/auth/auth-fetch";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import { normalizeIngredientName } from "@/lib/costing/names";
 import {
   buildFileDraft,
@@ -502,7 +502,7 @@ export function CostingImportWizard({
                 {item.priceChanged && (
                   <div className="mt-2 rounded-xl bg-amber-50 p-3 text-sm">
                     <p>
-                      {t("admin.costing.import.currentPrice")}: {formatIls(item.currentPrice ?? 0)} → {formatIls(item.newPrice ?? 0)}
+                      {t("admin.costing.import.currentPrice")}: {displayIls(item.currentPrice ?? 0)} → {displayIls(item.newPrice ?? 0)}
                     </p>
                     <p className="text-coffee/65">
                       {t("admin.costing.affectsDishes").replace("{count}", String(item.affectedDishCount))}
@@ -772,7 +772,7 @@ function RecipeReviewCard({
       )}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
         <p>
-          {t("admin.costing.import.knownCost")}: {formatIls(knownRecipeCost(recipe, ingredients))}
+          {t("admin.costing.import.knownCost")}: {displayIls(knownRecipeCost(recipe, ingredients))}
           {missingQuantityCount(recipe) > 0 &&
             ` · ${t("admin.costing.import.missingQty").replace("{count}", String(missingQuantityCount(recipe)))}`}
         </p>

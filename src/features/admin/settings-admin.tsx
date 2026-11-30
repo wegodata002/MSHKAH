@@ -223,7 +223,7 @@ export function SettingsAdmin() {
                 }
                 className="h-4 w-4 rounded border-beige-dark text-turquoise focus:ring-turquoise"
               />
-              <span className="text-sm text-coffee dark:text-warm-white/90">
+              <span className="text-sm text-coffee">
                 {t("admin.settings.showProductThumbnails")}
               </span>
             </label>

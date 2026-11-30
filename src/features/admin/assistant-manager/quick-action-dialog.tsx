@@ -34,11 +34,11 @@ const PICKER_LIST_CLASS = cn(
   "rounded-none",
   "[&_[data-radix-select-viewport]]:overflow-y-scroll!",
   "[&_[data-radix-select-viewport]]:[scrollbar-width:thin]!",
-  "[&_[data-radix-select-viewport]]:[scrollbar-color:rgba(61,43,36,0.4)_transparent]!",
+  "[&_[data-radix-select-viewport]]:[scrollbar-color:var(--scrollbar-thumb)_transparent]!",
   "[&_[data-radix-select-viewport]::-webkit-scrollbar]:block!",
   "[&_[data-radix-select-viewport]::-webkit-scrollbar]:w-2!",
   "[&_[data-radix-select-viewport]::-webkit-scrollbar-thumb]:rounded-full",
-  "[&_[data-radix-select-viewport]::-webkit-scrollbar-thumb]:bg-coffee/40"
+  "[&_[data-radix-select-viewport]::-webkit-scrollbar-thumb]:bg-[var(--scrollbar-thumb)]"
 );
 
 const EMPTY_TEXT: LocalizedText = { he: "", ar: "", en: "" };

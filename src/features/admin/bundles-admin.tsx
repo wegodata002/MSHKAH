@@ -17,7 +17,7 @@ import { isoToIsraelLocal, israelLocalToIso, priceNow, saleUntilText } from "@/l
 import { bundleSeparateRange, MAX_BUNDLE_SLOTS, MAX_SLOT_COUNT, type BundleSlot, type BundleSlotKind } from "@/lib/bundles/bundle";
 import type { BundleError, BundleRecord, BundleStatus } from "@/lib/bundles/admin";
 import { deleteImageByUrl, uploadBannerImage } from "@/services/storageService";
-import { cn, formatPrice } from "@/lib/utils";
+import { cn, displayPrice } from "@/lib/utils";
 import type { Product } from "@/types";
 
 type Item = BundleRecord & { status: BundleStatus };
@@ -114,7 +114,7 @@ function ProductSearch({ products, exclude, onPick, nameOf }: { products: Produc
                 }}
               >
                 <span>{nameOf(p.id)}</span>
-                <span className="text-xs text-coffee/60">{formatPrice(p.price)}</span>
+                <span className="text-xs text-coffee/60">{displayPrice(p.price)}</span>
               </button>
             </li>
           ))}
@@ -169,7 +169,7 @@ export function BundlesAdmin() {
 
   const errorText = (error: BundleError | { code?: string } | undefined): string => {
     const e = error as BundleError | undefined;
-    if (e?.code === "NOT_LOWER") return t("admin.bundles.error.NOT_LOWER").replace("{price}", formatPrice(e.separately));
+    if (e?.code === "NOT_LOWER") return t("admin.bundles.error.NOT_LOWER").replace("{price}", displayPrice(e.separately));
     if (e?.code === "SLOT" || e?.code === "SLOT_EMPTY") return t(`admin.bundles.error.${e.code}`).replace("{n}", String(e.index + 1));
     if (e?.code === "PRODUCT_NOT_FOUND") return t("admin.bundles.error.PRODUCT_NOT_FOUND").replace("{products}", e.productIds.map(nameOf).join(", "));
     if (e?.code === "TOO_MANY_SLOTS") return t("admin.bundles.error.TOO_MANY_SLOTS").replace("{max}", String(e.max));
@@ -314,12 +314,12 @@ export function BundlesAdmin() {
             <li key={b.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-warm-white p-4 shadow-soft dark:bg-white/5" data-bundle={b.id} data-bundle-status={b.status}>
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="font-semibold text-dark-brown dark:text-warm-white">{b.name[locale] || b.name.he}</p>
+                  <p className="font-semibold text-dark-brown">{b.name[locale] || b.name.he}</p>
                   <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", STATUS_STYLE[b.status])}>{t(`admin.sales.status.${b.status}`)}</span>
-                  <span className="rounded-full bg-[#FBE7E3] px-2 py-0.5 text-[11px] font-bold text-[#9A2B1A]">{formatPrice(b.price)}</span>
+                  <span className="rounded-full bg-[#FBE7E3] px-2 py-0.5 text-[11px] font-bold text-[#9A2B1A]">{displayPrice(b.price)}</span>
                   {b.freeDelivery && (
                     <span className="rounded-full bg-turquoise/10 px-2 py-0.5 text-[11px] font-semibold text-turquoise">
-                      🚚 {b.freeDeliveryMin ? t("offers.freeDeliveryFrom").replace("{min}", formatPrice(b.freeDeliveryMin)) : t("offers.freeDelivery")}
+                      🚚 {b.freeDeliveryMin ? t("offers.freeDeliveryFrom").replace("{min}", displayPrice(b.freeDeliveryMin)) : t("offers.freeDelivery")}
                     </span>
                   )}
                   {b.couponsAllowed && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">{t("admin.bundles.couponsAllowed")}</span>}
@@ -359,7 +359,7 @@ export function BundlesAdmin() {
             <div className="space-y-2">
               <div className="flex gap-1" role="tablist">
                 {LANGS.map((l) => (
-                  <button key={l.id} type="button" role="tab" aria-selected={lang === l.id} onClick={() => setLang(l.id)} className={cn("h-9 rounded-full px-3 text-sm", lang === l.id ? "bg-turquoise text-warm-white" : "bg-beige/50 text-coffee/70")}>
+                  <button key={l.id} type="button" role="tab" aria-selected={lang === l.id} onClick={() => setLang(l.id)} className={cn("h-9 rounded-full px-3 text-sm", lang === l.id ? "bg-turquoise text-ivory" : "bg-beige/50 text-coffee/70")}>
                     {l.label}
                   </button>
                 ))}
@@ -511,9 +511,9 @@ export function BundlesAdmin() {
             {range && (
               <p className={cn("rounded-xl px-3 py-2 text-sm", notLower ? "bg-amber-50 text-amber-900" : "bg-emerald-50 text-emerald-900")} data-bundle-preview data-lower={notLower ? "no" : "yes"}>
                 {t("admin.bundles.separately")
-                  .replace("{range}", range.min === range.max ? formatPrice(range.min) : `${formatPrice(range.min)}–${formatPrice(range.max)}`)}
+                  .replace("{range}", range.min === range.max ? displayPrice(range.min) : `${displayPrice(range.min)}–${displayPrice(range.max)}`)}
                 {Number.isFinite(price) && price > 0 && !notLower
-                  ? ` · ${t("admin.bundles.saving").replace("{range}", range.min === range.max ? formatPrice(range.min - price) : `${formatPrice(range.min - price)}–${formatPrice(range.max - price)}`)}`
+                  ? ` · ${t("admin.bundles.saving").replace("{range}", range.min === range.max ? displayPrice(range.min - price) : `${displayPrice(range.min - price)}–${displayPrice(range.max - price)}`)}`
                   : ""}
                 {notLower ? ` · ${t("admin.bundles.notLowerHint")}` : ""}
               </p>

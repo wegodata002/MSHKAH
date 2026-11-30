@@ -46,7 +46,7 @@ import type {
   PendingOptionOverride,
 } from "./product-modifier-pending";
 
-function formatPrice(value: number): string {
+function displayPrice(value: number): string {
   if (!value) return "0";
   return value % 1 === 0 ? String(value) : value.toFixed(2);
 }
@@ -134,11 +134,11 @@ function OptionRow({
   resetVersion: number;
 }) {
   const [name, setName] = useState(option.name_he);
-  const [price, setPrice] = useState(formatPrice(option.priceDelta));
+  const [price, setPrice] = useState(displayPrice(option.priceDelta));
 
   useEffect(() => {
     setName(option.name_he);
-    setPrice(formatPrice(option.priceDelta));
+    setPrice(displayPrice(option.priceDelta));
   }, [option.name_he, option.priceDelta, resetVersion]);
 
   return (
@@ -426,7 +426,7 @@ function ModifierGroupCard({
       onPendingOptionChange(
         option,
         option.name_he,
-        formatPrice(option.priceDelta),
+        displayPrice(option.priceDelta),
         index + 1
       );
     });
@@ -462,7 +462,7 @@ function ModifierGroupCard({
                   setGroupName(next);
                   emitGlobalNameOrLimits(next, minSelections, maxSelections);
                 }}
-                className="h-9 border-0 bg-transparent px-0 text-base font-semibold shadow-none focus-visible:ring-1 dark:text-warm-white"
+                className="h-9 border-0 bg-transparent px-0 text-base font-semibold shadow-none focus-visible:ring-1"
               />
               <p className="mt-0.5 text-xs text-coffee/45">
                 {selectionLabel} • {requiredLabel}
@@ -673,7 +673,7 @@ function ModifierGroupCard({
             >
               <span>{option.name}</span>
               <span className="text-xs text-coffee/45">
-                +{formatPrice(parseFloat(option.price) || 0)} ₪
+                +{displayPrice(parseFloat(option.price) || 0)} ₪
               </span>
             </div>
           ))}
@@ -842,7 +842,7 @@ function NewGroupCard({
   return (
     <div className="rounded-2xl border-2 border-turquoise/30 bg-turquoise/5 p-4 dark:bg-turquoise/10">
       <div className="mb-4 flex items-center justify-between gap-2">
-        <h4 className="text-sm font-semibold text-dark-brown dark:text-warm-white">
+        <h4 className="text-sm font-semibold text-dark-brown">
           {t("admin.productForm.newGroupCardTitle")}
         </h4>
         <button
@@ -930,7 +930,7 @@ function NewGroupCard({
                   dir="rtl"
                 >
                   <span>{opt.nameHe}</span>
-                  <span className="text-xs text-coffee/45">+{formatPrice(opt.priceDelta)} ₪</span>
+                  <span className="text-xs text-coffee/45">+{displayPrice(opt.priceDelta)} ₪</span>
                 </li>
               ))}
             </ul>
@@ -1403,7 +1403,7 @@ export const ProductModifiersPanel = forwardRef<
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <div>
-        <h3 className="text-base font-semibold text-dark-brown dark:text-warm-white">
+        <h3 className="text-base font-semibold text-dark-brown">
           {t("admin.productForm.modifiersTitle")}
         </h3>
         <p className="mt-1 text-sm text-coffee/50">{t("admin.productForm.modifiersSubtitle")}</p>
@@ -1457,7 +1457,7 @@ export const ProductModifiersPanel = forwardRef<
                     }}
                     className="rounded accent-coffee"
                   />
-                  <span className="truncate dark:text-warm-white">{group.name_he}</span>
+                  <span className="truncate">{group.name_he}</span>
                 </label>
               );
             })}
@@ -1559,7 +1559,7 @@ export const ProductModifiersPanel = forwardRef<
                   key={group.id}
                   className="flex items-center justify-between gap-3 rounded-xl bg-beige/20 px-3 py-2 dark:bg-white/5"
                 >
-                  <span className="text-sm font-medium dark:text-warm-white" dir="rtl">
+                  <span className="text-sm font-medium" dir="rtl">
                     {group.name_he}
                   </span>
                   <Button

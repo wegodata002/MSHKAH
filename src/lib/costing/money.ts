@@ -16,6 +16,16 @@ export function formatIls(value: number, digits = 2): string {
   return `₪${n.toFixed(digits)}`;
 }
 
+/**
+ * An amount for the admin screen, in the customer site's format: "3219.50 ₪", wrapped in an
+ * invisible left-to-right isolate (like displayPrice) so it keeps that order inside Hebrew /
+ * Arabic text. {@link formatIls} ("₪3219.50") stays for emails, documents and exports.
+ */
+export function displayIls(value: number, digits = 2): string {
+  const n = Number.isFinite(value) ? value : 0;
+  return `⁦${n.toFixed(digits)} ₪⁩`;
+}
+
 export function formatPercent(value: number | null, digits = 1): string {
   if (value == null || !Number.isFinite(value)) return "—";
   return `${value.toFixed(digits)}%`;

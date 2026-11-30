@@ -2,7 +2,7 @@
 
 import { useT } from "@/components/providers/locale-provider";
 import { AdminCard } from "@/features/admin/components/admin-card";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import { compareExcelToZ } from "@/lib/inventory/pos-z";
 import { priorExcelFinanceWrites, priorExcelStockWrites } from "@/lib/inventory/pos-excel";
 import type { InventoryHubProps } from "@/features/admin/inventory/inventory-hub";
@@ -95,8 +95,8 @@ export function PosHistoryPanel(props: InventoryHubProps & { onOpenExcel?: (item
             return (
               <p key={excel.id} className="text-sm">
                 {excel.fileName}: {state === "no-z" ? t("admin.pos.noZ") : state === "partial" ? t("admin.pos.partialCover") : state === "match" ? t("admin.pos.compareMatch") : t("admin.pos.infoOnly")}
-                {excel.reportedRevenueSum != null ? ` · ${formatIls(excel.reportedRevenueSum)}` : ""}
-                {match?.salesTotal != null ? ` / Z ${formatIls(match.salesTotal)}` : ""}
+                {excel.reportedRevenueSum != null ? ` · ${displayIls(excel.reportedRevenueSum)}` : ""}
+                {match?.salesTotal != null ? ` / Z ${displayIls(match.salesTotal)}` : ""}
               </p>
             );
           })}

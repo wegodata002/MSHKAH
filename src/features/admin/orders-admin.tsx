@@ -27,7 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { formatPrice, cn } from "@/lib/utils";
+import { displayPrice, cn } from "@/lib/utils";
 import {
   effectivePaymentStatus,
   isActiveOrder,
@@ -168,7 +168,7 @@ export function OrdersAdmin() {
       setToasts((current) => [
         ...current,
         createToast(
-          `${t("admin.orders.newReceived")} — ${order.orderNumber} · ${formatPrice(order.total)}`
+          `${t("admin.orders.newReceived")} — ${order.orderNumber} · ${displayPrice(order.total)}`
         ),
       ]);
     });
@@ -451,7 +451,7 @@ export function OrdersAdmin() {
             )}
           >
             <Icon className="mb-2 h-4 w-4 text-turquoise" />
-            <p className="text-2xl font-bold text-dark-brown dark:text-warm-white">{loading && orders.length === 0 ? <Skeleton className="h-8 w-16" /> : value}</p>
+            <p className="text-2xl font-bold text-dark-brown">{loading && orders.length === 0 ? <Skeleton className="h-8 w-16" /> : value}</p>
             <p className="text-sm text-coffee/55">{t(`admin.status.${key}`)}</p>
             <p className="mt-1 text-[11px] leading-4 text-coffee/40">{hint}</p>
             <p className="mt-1 text-[11px] text-coffee/35">{periodLabel}</p>
@@ -460,14 +460,14 @@ export function OrdersAdmin() {
         <div className="min-w-0 rounded-2xl border border-beige-dark/15 bg-warm-white p-4 shadow-soft">
           <Wallet className="mb-2 h-4 w-4 text-turquoise" />
           <p className="text-xl font-bold text-turquoise">
-            {loading && orders.length === 0 ? <Skeleton className="h-7 w-20" /> : stats.todayRevenue == null ? "—" : formatPrice(stats.todayRevenue)}
+            {loading && orders.length === 0 ? <Skeleton className="h-7 w-20" /> : stats.todayRevenue == null ? "—" : displayPrice(stats.todayRevenue)}
           </p>
           <p className="text-sm text-coffee/55">
             {statsPeriod === "today" ? t("admin.orders.todayRevenue") : t("admin.orders.periodRevenue")} · {t("admin.orders.revenue.paid")}
           </p>
           {stats.cashRevenue != null && stats.cardRevenue != null && (
             <p className="mt-1 text-[11px] leading-4 text-coffee/50">
-              {t("admin.orders.cashCard").replace("{cash}", formatPrice(stats.cashRevenue)).replace("{card}", formatPrice(stats.cardRevenue))}
+              {t("admin.orders.cashCard").replace("{cash}", displayPrice(stats.cashRevenue)).replace("{card}", displayPrice(stats.cardRevenue))}
             </p>
           )}
           <p className="mt-1 text-[11px] leading-4 text-coffee/40">{t("admin.orders.kpi.revenueHint")}</p>
@@ -479,7 +479,7 @@ export function OrdersAdmin() {
               )}
             >
               {t("admin.orders.revenue.pending")
-                .replace("{amount}", formatPrice(stats.pendingRevenue))
+                .replace("{amount}", displayPrice(stats.pendingRevenue))
                 .replace("{count}", String(stats.pendingCount))}
             </p>
           )}

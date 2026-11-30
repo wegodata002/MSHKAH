@@ -51,7 +51,7 @@ function Toggle({ checked, onChange, label, disabled }: { checked: boolean; onCh
       className="inline-flex items-center gap-2 text-sm disabled:opacity-50"
     >
       <span className={cn("relative h-6 w-10 rounded-full transition-colors", checked ? "bg-turquoise" : "bg-beige-dark/60")}>
-        <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all", checked ? "end-0.5" : "start-0.5")} />
+        <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-warm-white shadow transition-all", checked ? "end-0.5" : "start-0.5")} />
       </span>
       <span className="text-coffee/80">{label}</span>
     </button>
@@ -269,7 +269,7 @@ export function StaffAdmin() {
                       <Bike className="h-5 w-5" />
                     </span>
                     <div className="min-w-0">
-                      <p className="truncate font-semibold text-dark-brown dark:text-warm-white">{member.name}</p>
+                      <p className="truncate font-semibold text-dark-brown">{member.name}</p>
                       <p className="text-xs text-coffee/60">
                         {t("admin.staff.role.courier")} · <span dir="ltr">{member.phone}</span>
                       </p>
@@ -314,7 +314,7 @@ export function StaffAdmin() {
       {oldWaiters.length > 0 && (
         <section className="space-y-3" data-staff-old-waiters>
           <div>
-            <h2 className="flex items-center gap-2 font-display text-xl font-bold text-dark-brown dark:text-warm-white">
+            <h2 className="flex items-center gap-2 font-display text-xl font-bold text-dark-brown">
               <UtensilsCrossed className="h-5 w-5 text-coffee/50" />
               {t("admin.staff.oldWaiters")}
             </h2>
@@ -324,7 +324,7 @@ export function StaffAdmin() {
             {oldWaiters.map((member) => (
               <li key={member.id} className="flex items-center justify-between gap-3 rounded-2xl border border-dashed border-beige-dark/40 p-4" data-staff-old-waiter={member.name}>
                 <div className="min-w-0">
-                  <p className="truncate font-semibold text-dark-brown dark:text-warm-white">{member.name}</p>
+                  <p className="truncate font-semibold text-dark-brown">{member.name}</p>
                   <p className="text-xs text-coffee/60" dir="ltr">
                     {member.phone}
                   </p>

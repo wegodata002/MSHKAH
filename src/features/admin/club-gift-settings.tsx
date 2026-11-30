@@ -16,7 +16,7 @@ import { welcomeGiftLine } from "@/lib/email/loyalty-templates";
 import { giftLabel, GIFT_LIMITS, readWelcomeGift, welcomeGiftError } from "@/lib/loyalty/gift";
 import { COFFEE_CUPS_LIMITS } from "@/lib/loyalty/coffee";
 import type { LoyaltySettings } from "@/lib/loyalty/types";
-import { cn, formatPrice } from "@/lib/utils";
+import { cn, displayPrice } from "@/lib/utils";
 
 type Lang = "he" | "ar" | "en";
 const LANGS: Array<{ id: Lang; label: string; dir: "rtl" | "ltr" }> = [
@@ -41,7 +41,7 @@ export function WelcomeGiftCard({ draft, patch }: { draft: LoyaltySettings; patc
   const gift = readWelcomeGift(draft);
   const limits = GIFT_LIMITS[draft.welcomeGiftType];
   const dir = LANGS.find((l) => l.id === lang)!.dir;
-  const label = giftLabel(gift, formatPrice);
+  const label = giftLabel(gift, displayPrice);
   return (
     <AdminCard title={t("admin.club.gift.title")}>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" data-welcome-gift>
@@ -105,7 +105,7 @@ export function WelcomeGiftCard({ draft, patch }: { draft: LoyaltySettings; patc
             <p className="text-sm font-semibold">{t("admin.club.gift.preview")}</p>
             <div className="flex gap-1" role="tablist">
               {LANGS.map((l) => (
-                <button key={l.id} type="button" role="tab" aria-selected={lang === l.id} onClick={() => setLang(l.id)} className={cn("h-8 rounded-full px-3 text-xs", lang === l.id ? "bg-turquoise text-warm-white" : "bg-beige/50 text-coffee/70")} data-gift-preview-lang={l.id}>
+                <button key={l.id} type="button" role="tab" aria-selected={lang === l.id} onClick={() => setLang(l.id)} className={cn("h-8 rounded-full px-3 text-xs", lang === l.id ? "bg-turquoise text-ivory" : "bg-beige/50 text-coffee/70")} data-gift-preview-lang={l.id}>
                   {l.label}
                 </button>
               ))}
@@ -117,15 +117,15 @@ export function WelcomeGiftCard({ draft, patch }: { draft: LoyaltySettings; patc
               <p className="text-sm text-coffee/70">
                 <span className="text-base font-extrabold text-dark-brown">🎁 {tIn(lang, "club2.coupon.giftOff").replace("{gift}", label)}</span>
                 {` · ${tIn(lang, "club2.coupon.firstPurchase")}`}
-                {gift.minOrder > 0 ? ` · ${tIn(lang, "club2.coupon.minOrder").replace("{min}", formatPrice(gift.minOrder))}` : ""}
+                {gift.minOrder > 0 ? ` · ${tIn(lang, "club2.coupon.minOrder").replace("{min}", displayPrice(gift.minOrder))}` : ""}
               </p>
               <p className="mt-1 flex items-center gap-2 text-xs text-coffee/65">
-                <span dir="ltr" className="rounded bg-white px-2 py-0.5 font-mono font-bold">MK-XXXX-XXXX</span>
+                <span dir="ltr" className="rounded bg-warm-white px-2 py-0.5 font-mono font-bold">MK-XXXX-XXXX</span>
                 {tIn(lang, "admin.club.gift.validDays").replace("{days}", String(gift.days))}
               </p>
             </div>
             <p className="text-[11px] font-semibold uppercase tracking-wide text-coffee/50">{tIn(lang, "admin.club.gift.previewEmail")}</p>
-            <p className="rounded-xl bg-white p-3 text-sm font-semibold text-turquoise" data-gift-preview-email>🎁 {welcomeGiftLine(gift, lang)}</p>
+            <p className="rounded-xl bg-warm-white p-3 text-sm font-semibold text-turquoise" data-gift-preview-email>🎁 {welcomeGiftLine(gift, lang)}</p>
           </div>
         </div>
       </div>
@@ -202,8 +202,8 @@ export function MemberDiscountsCard() {
                 {couponDisplayName(c.name, locale) ? <span className="text-coffee/65">· {couponDisplayName(c.name, locale)}</span> : null}
               </span>
               <span className="text-xs text-coffee/70">
-                {giftLabel(c, formatPrice)}
-                {c.minOrder > 0 ? ` · ${t("club2.coupon.minOrder").replace("{min}", formatPrice(c.minOrder))}` : ""}
+                {giftLabel(c, displayPrice)}
+                {c.minOrder > 0 ? ` · ${t("club2.coupon.minOrder").replace("{min}", displayPrice(c.minOrder))}` : ""}
                 {` · ${c.expiresOn ? t("admin.club.memberDiscounts.until").replace("{date}", c.expiresOn.split("-").reverse().join(".")) : t("admin.club.memberDiscounts.noEnd")}`}
               </span>
             </li>

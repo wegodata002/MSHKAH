@@ -8,7 +8,7 @@ import { QuickCreateIngredientPanel } from "@/features/admin/costing/quick-creat
 import { useT } from "@/components/providers/locale-provider";
 import type { CostingIngredient } from "@/lib/costing/types";
 import type { PurchaseInvoice, PurchaseInvoiceLine, Supplier } from "@/lib/inventory/types";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import { invoiceLineQuantityBase } from "@/lib/inventory/ingredient-core";
 import { invoiceMoneyCheck, invoiceStockStatus } from "@/lib/inventory/invoice-finance";
 import { intakeFailureMessageKey } from "@/lib/inventory/invoice-intake";
@@ -60,7 +60,7 @@ export function InvoiceStockTransfer({
     const money = invoiceMoneyCheck({ ...invoice, lines });
     let accepted = invoice;
     if (money.hasMismatch && !invoice.moneyGapAccepted) {
-      const amount = formatIls(Math.abs(money.difference ?? 0));
+      const amount = displayIls(Math.abs(money.difference ?? 0));
       if (!window.confirm(t("admin.inventory.smart.moneyGapConfirm").replace("{amount}", amount))) {
         onToast(t("admin.inventory.smart.moneyGapReady").replace("{amount}", amount), "error");
         return;
@@ -162,7 +162,7 @@ export function InvoiceStockTransfer({
         )}
         {lineProblems.length === 0 && money.hasMismatch && !invoice.moneyGapAccepted && (
           <p className="mt-3 text-sm font-medium text-amber-800">
-            {t("admin.inventory.smart.moneyGapReady").replace("{amount}", formatIls(Math.abs(money.difference ?? 0)))}
+            {t("admin.inventory.smart.moneyGapReady").replace("{amount}", displayIls(Math.abs(money.difference ?? 0)))}
           </p>
         )}
         <div className="mt-4 flex flex-wrap justify-end gap-2">

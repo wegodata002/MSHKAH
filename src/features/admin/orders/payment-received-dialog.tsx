@@ -9,7 +9,7 @@ import {
   AdminModalTitle,
 } from "@/features/admin/components/admin-modal";
 import { useT } from "@/components/providers/locale-provider";
-import { formatPrice } from "@/lib/utils";
+import { displayPrice } from "@/lib/utils";
 import type { Order } from "@/types";
 
 /**
@@ -36,7 +36,7 @@ export function PaymentReceivedDialog({
         <p className="text-sm text-coffee/80">
           {t("admin.orders.paymentReceived.body")
             .replace("{number}", order?.orderNumber ?? "")
-            .replace("{amount}", formatPrice(order?.total ?? 0))}
+            .replace("{amount}", displayPrice(order?.total ?? 0))}
         </p>
       </AdminModalBody>
       <AdminModalFooter>

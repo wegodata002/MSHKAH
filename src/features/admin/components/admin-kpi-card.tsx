@@ -40,7 +40,7 @@ export function AdminKpiCard({
             <Icon className={cn("h-4 w-4", colorClass)} />
           </div>
           <p className={cn("text-2xl font-bold tabular-nums md:text-[28px]", colorClass)}>{value}</p>
-          <p className="mt-1 text-sm font-medium text-coffee/70 dark:text-warm-white/70">{label}</p>
+          <p className="mt-1 text-sm font-medium text-coffee/70">{label}</p>
         </>
       )}
     </motion.div>

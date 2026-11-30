@@ -6,7 +6,7 @@ import { Target } from "lucide-react";
 import { AdminCard } from "@/features/admin/components/admin-card";
 import { useT } from "@/components/providers/locale-provider";
 import { useAdminPath } from "@/hooks/useAdminPath";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import { computeBreakEven, monthBounds } from "@/lib/breakeven/compute";
 import { DEFAULT_BREAK_EVEN_SETTINGS, type BreakEvenFixedCost, type BreakEvenSettings, type BreakEvenVariableCost } from "@/lib/breakeven/types";
 import type { CostingIngredient, DishRecipe } from "@/lib/costing/types";
@@ -90,7 +90,7 @@ export function BreakEvenDashboardWidget() {
       ) : (
         <div className="space-y-3">
           <div>
-            <p className="text-2xl font-semibold">{result.breakEvenMonthly == null ? "—" : formatIls(result.breakEvenMonthly)}</p>
+            <p className="text-2xl font-semibold">{result.breakEvenMonthly == null ? "—" : displayIls(result.breakEvenMonthly)}</p>
             <p className="text-xs text-coffee/55">{t("admin.breakeven.perMonth")}</p>
           </div>
           <div className="h-2.5 overflow-hidden rounded-full bg-beige">
@@ -102,7 +102,7 @@ export function BreakEvenDashboardWidget() {
           <div className="grid gap-2 sm:grid-cols-3">
             <Link href={href} className="rounded-xl bg-beige/40 px-3 py-2">
               <p className="text-xs text-coffee/55">{t("admin.breakeven.sold")}</p>
-              <p className="font-semibold">{result.revenue == null ? "—" : formatIls(result.revenue)}</p>
+              <p className="font-semibold">{result.revenue == null ? "—" : displayIls(result.revenue)}</p>
             </Link>
             <Link href={href} className="rounded-xl bg-beige/40 px-3 py-2">
               <p className="text-xs text-coffee/55">{result.achieved ? t("admin.breakeven.above") : t("admin.breakeven.short")}</p>
@@ -110,15 +110,15 @@ export function BreakEvenDashboardWidget() {
                 {result.achieved
                   ? result.aboveBreakEven == null
                     ? "—"
-                    : formatIls(result.aboveBreakEven)
+                    : displayIls(result.aboveBreakEven)
                   : result.gap == null
                     ? "—"
-                    : formatIls(result.gap)}
+                    : displayIls(result.gap)}
               </p>
             </Link>
             <Link href={href} className="rounded-xl bg-beige/40 px-3 py-2">
               <p className="text-xs text-coffee/55">{t("admin.breakeven.dailyTarget")}</p>
-              <p className="font-semibold">{result.breakEvenDaily == null ? "—" : formatIls(result.breakEvenDaily)}</p>
+              <p className="font-semibold">{result.breakEvenDaily == null ? "—" : displayIls(result.breakEvenDaily)}</p>
             </Link>
           </div>
         </div>

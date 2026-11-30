@@ -24,12 +24,9 @@ export function PreviewModal({ open, onClose, pages, template, onExport, debug =
   const page = pages[currentPage];
 
   return createPortal(
-    <div className="fixed inset-0 z-[2000] flex flex-col bg-dark-brown/95 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[2000] flex flex-col bg-espresso/95 backdrop-blur-sm">
       <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
         <div className="flex items-center gap-3">
-          <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-white/70 hover:bg-white/10 hover:text-white">
-            <X className="h-5 w-5" />
-          </button>
           <span className="text-sm font-medium text-white/70">معاينة القائمة</span>
         </div>
 
@@ -61,6 +58,9 @@ export function PreviewModal({ open, onClose, pages, template, onExport, debug =
           >
             <Download className="h-3.5 w-3.5" />
             تصدير PDF
+          </button>
+          <button type="button" onClick={onClose} aria-label="إغلاق" className="rounded-lg p-1.5 text-white/70 hover:bg-white/10 hover:text-white">
+            <X className="h-5 w-5" />
           </button>
         </div>
       </div>

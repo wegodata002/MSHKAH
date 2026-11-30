@@ -12,7 +12,7 @@ import { clientAdminFetch } from "@/lib/auth/client-admin-fetch";
 import { COFFEE_MAX_ADD, type ScanSummary } from "@/lib/loyalty/coffee";
 import { CoffeeStamps } from "@/features/club/club-coffee-card";
 import { QrCamera } from "@/features/admin/club-scan/qr-camera";
-import { cn, formatPrice } from "@/lib/utils";
+import { cn, displayPrice } from "@/lib/utils";
 
 const DATE_LOCALES = { he: "he-IL", ar: "ar-u-nu-latn", en: "en-GB" } as const;
 
@@ -254,8 +254,8 @@ export function ClubScanAdmin() {
                   <div>
                     <p className="flex items-center gap-2 font-bold text-dark-brown">
                       <Ticket className="h-5 w-5 text-turquoise" />
-                      {t("club3.scan.couponAvailable").replace("{gift}", giftLabel(coupon.terms ?? { type: "percent", value: coupon.percent }, formatPrice))}
-                      {coupon.terms?.minOrder ? <span className="text-sm font-semibold text-coffee/70">· {t("club2.coupon.minOrder").replace("{min}", formatPrice(coupon.terms.minOrder))}</span> : null}
+                      {t("club3.scan.couponAvailable").replace("{gift}", giftLabel(coupon.terms ?? { type: "percent", value: coupon.percent }, displayPrice))}
+                      {coupon.terms?.minOrder ? <span className="text-sm font-semibold text-coffee/70">· {t("club2.coupon.minOrder").replace("{min}", displayPrice(coupon.terms.minOrder))}</span> : null}
                     </p>
                     <p className="mt-0.5 text-sm text-coffee/65">
                       <span className="font-mono" dir="ltr">

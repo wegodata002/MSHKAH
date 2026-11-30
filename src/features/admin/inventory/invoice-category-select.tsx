@@ -105,7 +105,7 @@ export function InvoiceCategorySelect({
         />
       </div>
       {open && !disabled && (
-        <div className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-beige-dark/20 bg-white p-1 text-sm shadow-lg">
+        <div className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-beige-dark/20 bg-warm-white p-1 text-sm shadow-lg">
           {filtered.map((row) => (
             <button key={row.id} type="button" className={cn("block min-h-11 w-full rounded-lg px-2 text-start hover:bg-beige/60", row.name === value && "bg-turquoise/10")} onClick={() => choose(row)}>
               {row.name}

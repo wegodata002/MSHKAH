@@ -114,7 +114,7 @@ export function InvoiceSourcePreview({
                 </a>
                 <button
                   type="button"
-                  className="inline-flex h-9 items-center gap-1 rounded-lg bg-white px-3 text-sm font-medium text-dark-brown"
+                  className="inline-flex h-9 items-center gap-1 rounded-lg bg-ivory px-3 text-sm font-medium text-espresso"
                   onClick={() => setOpen(false)}
                 >
                   <X className="h-4 w-4" />

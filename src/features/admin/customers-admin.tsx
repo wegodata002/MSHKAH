@@ -26,7 +26,7 @@ import {
   AdminModalTitle,
 } from "@/features/admin/components/admin-modal";
 import { Badge } from "@/components/ui/badge";
-import { getInitials, formatDateShort, formatPrice } from "@/lib/utils";
+import { getInitials, formatDateShort, displayPrice } from "@/lib/utils";
 import { useT } from "@/components/providers/locale-provider";
 import { AdminPageHeader } from "./components/admin-page-header";
 import type { Customer, OrderStatus } from "@/types";
@@ -118,7 +118,7 @@ export function CustomersAdmin() {
         subtitle={t("admin.customers.subtitle")}
         actions={
           <div className="flex items-center gap-2">
-            <label className="flex items-center gap-1.5 rounded-xl border border-beige-dark/30 bg-warm-white px-2.5 py-1.5 text-xs text-coffee/80 dark:bg-white/5 dark:text-warm-white/80">
+            <label className="flex items-center gap-1.5 rounded-xl border border-beige-dark/30 bg-warm-white px-2.5 py-1.5 text-xs text-coffee/80 dark:bg-white/5">
               <input
                 type="checkbox"
                 checked={onlyMembers}
@@ -165,7 +165,7 @@ export function CustomersAdmin() {
                   <th className="px-4 py-3">{t("admin.customers.orders")}</th>
                   <th className="hidden px-4 py-3 sm:table-cell">{t("admin.customers.spending")}</th>
                   <th className="hidden px-4 py-3 lg:table-cell">{t("admin.customers.lastVisit")}</th>
-                  <th className="px-4 py-3 text-right">{t("admin.table.actions")}</th>
+                  <th className="px-4 py-3 text-end">{t("admin.table.actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -190,7 +190,7 @@ export function CustomersAdmin() {
                             </AvatarFallback>
                           </Avatar>
                           <div>
-                            <p className="text-sm font-medium text-dark-brown dark:text-warm-white">{customer.name}</p>
+                            <p className="text-sm font-medium text-dark-brown">{customer.name}</p>
                             <p className="text-xs text-coffee/50 md:hidden">{customer.phone}</p>
                           </div>
                         </button>
@@ -202,7 +202,7 @@ export function CustomersAdmin() {
                     <td className="hidden px-4 py-3 text-sm text-coffee/60 md:table-cell">{customer.phone}</td>
                     <td className="px-4 py-3 text-sm font-medium text-coffee">{customer.ordersCount}</td>
                     <td className="hidden px-4 py-3 text-sm text-coffee sm:table-cell">
-                      {formatPrice(customer.totalSpending || totalSpendingFor(customer, orders))}
+                      {displayPrice(customer.totalSpending || totalSpendingFor(customer, orders))}
                     </td>
                     <td className="hidden px-4 py-3 text-sm text-coffee/50 lg:table-cell">
                       {formatDateShort(customer.lastOrder)}
@@ -246,11 +246,11 @@ export function CustomersAdmin() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-xl bg-beige/30 p-3 dark:bg-white/5">
                   <p className="text-xs text-coffee/50">{t("admin.customers.totalOrders")}</p>
-                  <p className="text-xl font-bold text-dark-brown dark:text-warm-white">{profile.ordersCount}</p>
+                  <p className="text-xl font-bold text-dark-brown">{profile.ordersCount}</p>
                 </div>
                 <div className="rounded-xl bg-beige/30 p-3 dark:bg-white/5">
                   <p className="text-xs text-coffee/50">{t("admin.customers.totalSpending")}</p>
-                  <p className="text-xl font-bold text-coffee">{formatPrice(totalSpending || profile.totalSpending)}</p>
+                  <p className="text-xl font-bold text-coffee">{displayPrice(totalSpending || profile.totalSpending)}</p>
                 </div>
               </div>
               <div className="space-y-2 text-sm">
@@ -293,7 +293,7 @@ export function CustomersAdmin() {
                           <p className="text-xs text-coffee/50">{formatDateShort(order.createdAt)}</p>
                         </div>
                         <Badge variant={order.status as "pending"}>{statusLabel(order.status)}</Badge>
-                        <span className="font-semibold text-coffee">{formatPrice(order.total)}</span>
+                        <span className="font-semibold text-coffee">{displayPrice(order.total)}</span>
                       </div>
                     ))}
                   </div>

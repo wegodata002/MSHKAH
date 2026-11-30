@@ -4,7 +4,7 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useLocale } from "@/components/providers/locale-provider";
+import { useLocale, useT } from "@/components/providers/locale-provider";
 
 // ─────────────────────────────────────────────────────────────
 // Z-INDEX HIERARCHY
@@ -32,6 +32,26 @@ const SIZE_STYLES: Record<AdminModalSize, string> = {
 // ─────────────────────────────────────────────────────────────
 // ERROR BOUNDARY — keeps the panel visible on child crash
 // ─────────────────────────────────────────────────────────────
+/** The boundary is a class (no hooks), so the translated message lives in this small component. */
+function AdminModalErrorFallback({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const t = useT();
+  return (
+    <div className="flex min-h-[200px] flex-col items-center justify-center gap-4 px-6 py-10 text-center">
+      <p className="text-base font-semibold text-red-700 dark:text-red-400">{t("admin.modal.loadError")}</p>
+      <p className="max-w-sm text-sm text-coffee/60">{message}</p>
+      <div className="flex gap-3">
+        <button
+          type="button"
+          onClick={onRetry}
+          className="rounded-xl bg-turquoise px-4 py-2 text-sm font-medium text-ivory transition-colors hover:bg-turquoise/90"
+        >
+          {t("admin.modal.retry")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 interface ErrorBoundaryState {
   error: Error | null;
 }
@@ -56,25 +76,7 @@ class AdminModalErrorBoundary extends React.Component<
   render() {
     if (this.state.error) {
       if (this.props.fallback) return this.props.fallback;
-      return (
-        <div className="flex min-h-[200px] flex-col items-center justify-center gap-4 px-6 py-10 text-center">
-          <p className="text-base font-semibold text-red-700">
-            לא הצלחנו לטעון את הטופס
-          </p>
-          <p className="max-w-sm text-sm text-coffee/60">
-            {this.state.error.message}
-          </p>
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={this.reset}
-              className="rounded-xl bg-turquoise px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-turquoise/90"
-            >
-              נסה שוב
-            </button>
-          </div>
-        </div>
-      );
+      return <AdminModalErrorFallback message={this.state.error.message} onRetry={this.reset} />;
     }
     return this.props.children;
   }
@@ -250,14 +252,10 @@ export function AdminModal({
             "pointer-events-auto relative flex shrink-0 flex-col",
             "max-h-[calc(100dvh-16px)] sm:max-h-[calc(100dvh-48px)]",
             "overflow-hidden rounded-[20px]",
-            "border border-black/[0.06] shadow-elevated outline-none",
+            "border border-black/[0.06] bg-warm-white shadow-elevated outline-none dark:border-white/10",
             SIZE_STYLES[size],
             className
           )}
-          style={{
-            backgroundColor: "#FFFFFF",
-            opacity: 1,
-          }}
           onClick={(e) => e.stopPropagation()}
         >
           <AdminModalErrorBoundary
@@ -283,12 +281,12 @@ export function AdminModalHeader({
   onClose,
   ...props
 }: React.HTMLAttributes<HTMLDivElement> & { onClose?: () => void }) {
-  const { dir } = useLocale();
+  const t = useT();
   return (
     <div
       data-slot="admin-modal-header"
       className={cn(
-        "relative shrink-0 border-b border-beige-dark/20 bg-white px-5 py-4 pe-12 text-start sm:px-6 dark:border-white/10 dark:bg-[#1a1412]",
+        "relative shrink-0 border-b border-beige-dark/20 bg-warm-white px-5 py-4 pe-12 text-start sm:px-6 dark:border-white/10 dark:bg-[#1a1412]",
         className
       )}
       {...props}
@@ -300,9 +298,11 @@ export function AdminModalHeader({
           onClick={onClose}
           className={cn(
             "absolute top-4 z-10 rounded-lg p-1 text-coffee/60 transition-colors hover:bg-beige/60 hover:text-dark-brown focus:outline-none",
-            dir === "rtl" ? "start-4" : "end-4"
+            // The reading-end corner (left in Hebrew / Arabic, right in English); the header's pe-12
+            // keeps the title clear of it.
+            "end-4"
           )}
-          aria-label="Close"
+          aria-label={t("common.close")}
         >
           <X className="h-4 w-4" />
         </button>
@@ -347,7 +347,7 @@ export function AdminModalFooter({
     <div
       data-slot="admin-modal-footer"
       className={cn(
-        "flex shrink-0 items-center justify-end gap-3 border-t border-beige-dark/20 bg-white px-5 py-4 sm:px-6 dark:border-white/10 dark:bg-[#1a1412]",
+        "flex shrink-0 items-center justify-end gap-3 border-t border-beige-dark/20 bg-warm-white px-5 py-4 sm:px-6 dark:border-white/10 dark:bg-[#1a1412]",
         className
       )}
       {...props}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { MoreHorizontal } from "lucide-react";
+import { Maximize2, Minimize2, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AdminModal, AdminModalBody, AdminModalHeader, AdminModalTitle } from "@/features/admin/components/admin-modal";
@@ -9,7 +9,7 @@ import { MeasureUnitDialog } from "@/features/admin/measure-unit-select";
 import { useMeasureUnits } from "@/features/admin/measure-units-provider";
 import { useT } from "@/components/providers/locale-provider";
 import { clientAdminFetch } from "@/lib/auth/client-admin-fetch";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import { unitLabelKey } from "@/features/admin/costing/costing-shared";
 import type { CostingIngredient, PurchaseUnit } from "@/lib/costing/types";
 import { stockInDisplayUnit } from "@/lib/inventory/issue";
@@ -246,7 +246,7 @@ export function InventorySheet({
     if (id === "lastPrice") return <PriceCell row={row} part="ex" onEdit={() => setEditor({ kind: "price", row })} />;
     if (id === "priceInc") return <PriceCell row={row} part="inc" onEdit={() => setEditor({ kind: "price", row })} />;
     if (id === "best") return <button type="button" className="max-w-full truncate" title={row.bestText || t("admin.inventory.sheet.bestHint")} onClick={() => onOpenDetails(row.item.id)}>{row.bestText || "—"}</button>;
-    if (id === "paid") return <button type="button" className="tabular-nums" onClick={() => setEditor({ kind: "price", row })}>{row.paid != null ? formatIls(row.paid) : "—"}</button>;
+    if (id === "paid") return <button type="button" className="tabular-nums" onClick={() => setEditor({ kind: "price", row })}>{row.paid != null ? displayIls(row.paid) : "—"}</button>;
     if (id === "status") return <span className="truncate" title={statusText(row, t)}>{statusText(row, t)}</span>;
     if (id === "conversion") return <PackCell row={row} onSave={(packCount, packContentUnit) => void patchOne(row, { packCount, packContentUnit })} />;
     if (id === "notes") return <NotesCell row={row} open={cell?.id === row.item.id && cell.field === "notes"} onClose={() => setCell(null)} onOpen={() => setCell({ id: row.item.id, field: "notes" })} onSave={(notes) => void patchOne(row, { notes })} />;
@@ -256,12 +256,22 @@ export function InventorySheet({
   return (
     <div className={cn("flex min-h-0 flex-col gap-3", full && "fixed inset-0 z-[80] overflow-hidden bg-cream p-3 dark:bg-[#120e0c]")}>
       <div className="sticky top-0 z-30 flex shrink-0 flex-wrap items-center gap-2 bg-cream/95 py-1 dark:bg-[#120e0c]/95">
-        <Button type="button" variant={full ? "turquoise" : "outline"} onClick={() => view.setMode(full ? "normal" : "full")}>
-          {full ? t("admin.inventory.view.exit") : t("admin.inventory.view.enter")}
+        {/* One icon toggles full screen: expand ↔ shrink (replaces "Enter full screen" + "Full screen"). */}
+        <Button
+          type="button"
+          size="icon"
+          variant={full ? "turquoise" : "outline"}
+          className="h-9 w-9 shrink-0"
+          onClick={() => view.setMode(full ? "normal" : "full")}
+          aria-label={full ? t("admin.inventory.view.exit") : t("admin.inventory.view.enter")}
+          aria-pressed={full}
+          title={full ? t("admin.inventory.view.exit") : t("admin.inventory.view.enter")}
+          data-inventory-fullscreen-toggle
+        >
+          {full ? <Minimize2 className="h-4 w-4" aria-hidden /> : <Maximize2 className="h-4 w-4" aria-hidden />}
         </Button>
         <Button type="button" variant={view.prefs.mode === "normal" ? "turquoise" : "outline"} onClick={() => view.setMode("normal")}>{t("admin.inventory.view.normal")}</Button>
         <Button type="button" variant={view.prefs.mode === "wide" ? "turquoise" : "outline"} onClick={() => view.setMode("wide")}>{t("admin.inventory.view.wide")}</Button>
-        <Button type="button" variant={full ? "turquoise" : "outline"} onClick={() => view.setMode("full")}>{t("admin.inventory.view.full")}</Button>
         {onSearch ? <Input value={search} onChange={(event) => onSearch(event.target.value)} placeholder={t("admin.inventory.searchAlsoAlias")} className="h-9 max-w-xs" /> : null}
         {onCategory ? (
           <select className="h-9 rounded-xl border px-2 text-sm" value={category} onChange={(event) => onCategory(event.target.value)}>
@@ -310,7 +320,7 @@ export function InventorySheet({
       </div>
       </div>
       {columnsOpen ? (
-        <div className="flex flex-wrap gap-2 rounded-2xl border border-beige-dark/20 bg-white p-3">
+        <div className="flex flex-wrap gap-2 rounded-2xl border border-beige-dark/20 bg-warm-white p-3">
           {columnsPicker.map((id) => (
             <label key={id} className="flex items-center gap-1 text-sm">
               <input type="checkbox" checked={!view.prefs.hidden.includes(id)} onChange={() => view.toggleColumn(id)} />
@@ -340,7 +350,7 @@ export function InventorySheet({
 
       <div className={cn("min-h-0 space-y-2 overflow-auto md:hidden", full && "flex-1")}>
         {queried.map((row) => (
-          <article key={row.item.id} className="space-y-2 rounded-2xl border border-beige-dark/20 bg-white p-3">
+          <article key={row.item.id} className="space-y-2 rounded-2xl border border-beige-dark/20 bg-warm-white p-3">
             <div className="flex items-start justify-between gap-2">
               <NameCell row={row} open={cell?.id === row.item.id && cell.field === "name"} onClose={() => setCell(null)} onOpen={() => setCell({ id: row.item.id, field: "name" })} onTab={() => tabFrom(row.item.id, "name")} onSave={saveName} />
               <MenuButton row={row} onOpen={setMenu} />
@@ -377,11 +387,11 @@ export function InventorySheet({
           <tbody>
             {queried.map((row) => (
               <tr key={row.item.id} style={{ height: view.prefs.rowHeight }}>
-                <Body className="sticky start-0 z-10 bg-white">
+                <Body className="sticky start-0 z-10 bg-warm-white">
                   <input type="checkbox" checked={selected.includes(row.item.id)} onChange={() => setSelected((current) => current.includes(row.item.id) ? current.filter((id) => id !== row.item.id) : [...current, row.item.id])} />
                 </Body>
                 {columns.map((id) => (
-                  <Body key={id} align={numericColumn(id) ? "end" : "start"} className={id === "product" ? "sticky start-10 z-10 bg-white" : ""}>
+                  <Body key={id} align={numericColumn(id) ? "end" : "start"} className={id === "product" ? "sticky start-10 z-10 bg-warm-white" : ""}>
                     <div className="truncate" style={{ width: columnWidth(view.prefs, id) }}>{renderColumn(id, row)}</div>
                   </Body>
                 ))}
@@ -393,7 +403,7 @@ export function InventorySheet({
       </div>
 
       {menu && menuRow ? (
-        <div className="fixed z-50 w-56 rounded-xl border border-beige-dark/20 bg-white p-1 shadow-lg" style={{ top: menu.top, left: menu.left }} onClick={(event) => event.stopPropagation()}>
+        <div className="fixed z-50 w-56 rounded-xl border border-beige-dark/20 bg-warm-white p-1 shadow-lg" style={{ top: menu.top, left: menu.left }} onClick={(event) => event.stopPropagation()}>
           <MenuItem label={t("common.edit")} onClick={() => { onEditProduct(menuRow.item); setMenu(null); }} />
           <MenuItem label={t("admin.inventory.sheet.editSource")} onClick={() => { onOpenSource(menuRow.item.id); setMenu(null); }} />
           <MenuItem label={t("admin.inventory.sheet.adjust")} onClick={() => { setEditor({ kind: "adjust", row: menuRow }); setMenu(null); }} />
@@ -500,7 +510,7 @@ function StockEditor({
       <AdminModalBody className="space-y-3">
         {editor.kind === "price" ? (
           <>
-            <p className="text-sm">{t("admin.inventory.priceExVat")}: {row.lastPrice?.excludingVat != null ? formatIls(row.lastPrice.excludingVat) : "—"} · {t("admin.inventory.priceIncVat")}: {row.lastPrice?.includingVat != null ? formatIls(row.lastPrice.includingVat) : "—"}</p>
+            <p className="text-sm">{t("admin.inventory.priceExVat")}: {row.lastPrice?.excludingVat != null ? displayIls(row.lastPrice.excludingVat) : "—"} · {t("admin.inventory.priceIncVat")}: {row.lastPrice?.includingVat != null ? displayIls(row.lastPrice.includingVat) : "—"}</p>
             <p className="text-xs text-coffee/60">{row.supplierName}{row.lastPrice?.purchaseDate ? ` · ${row.lastPrice.purchaseDate.slice(0, 10)}` : ""}</p>
             <select className="h-10 w-full rounded-xl border px-2" value={basis} onChange={(event) => setBasis(event.target.value as typeof basis)}>
               <option value="excluding">{t("admin.inventory.priceBasis.excluding")}</option>
@@ -644,7 +654,7 @@ function PackCell({ row, onSave }: { row: InventorySheetRow; onSave: (count: num
 function PriceCell({ row, part = "ex", onEdit }: { row: InventorySheetRow; part?: "ex" | "inc"; onEdit: () => void }) {
   const amount = part === "inc" ? row.lastPrice?.includingVat : row.lastPrice?.excludingVat;
   const title = [row.supplierName, row.lastPrice?.purchaseDate?.slice(0, 10)].filter(Boolean).join(" · ");
-  return <button type="button" className="whitespace-nowrap tabular-nums" title={title} onClick={onEdit}>{amount != null ? formatIls(amount) : "—"}</button>;
+  return <button type="button" className="whitespace-nowrap tabular-nums" title={title} onClick={onEdit}>{amount != null ? displayIls(amount) : "—"}</button>;
 }
 
 function UnitSelect({ value, onChange }: { value: string; onChange: (unit: string) => void }) {
@@ -653,7 +663,7 @@ function UnitSelect({ value, onChange }: { value: string; onChange: (unit: strin
   const [open, setOpen] = useState(false);
   return (
     <div className="flex items-center gap-1">
-      <select className="h-8 max-w-[7rem] rounded-lg border bg-white px-1 text-sm" value={value} title={t("admin.inventory.sheet.unitNoConvert")} onChange={(event) => onChange(event.target.value)}>
+      <select className="h-8 max-w-[7rem] rounded-lg border bg-warm-white px-1 text-sm" value={value} title={t("admin.inventory.sheet.unitNoConvert")} onChange={(event) => onChange(event.target.value)}>
         <option value="">—</option>
         {units.filter((unit) => unit.active || unit.id === value).map((unit) => (
           <option key={unit.id} value={unit.id}>{unit.abbreviation || unit.nameHe}</option>

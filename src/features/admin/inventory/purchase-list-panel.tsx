@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/components/providers/locale-provider";
 import { AdminCard } from "@/features/admin/components/admin-card";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import {
   isWritablePurchaseRow,
   planPurchaseList,
@@ -200,7 +200,7 @@ export function PurchaseListPanel(props: InventoryHubProps) {
                       <span className={row.pack.needsReview ? "text-amber-800" : undefined}>{row.pack.note}</span>
                     </td>
                     <td className="p-2 align-top">
-                      {row.lineNet != null ? formatIls(row.lineNet) : row.unitPrice != null ? formatIls(row.unitPrice) : "—"}
+                      {row.lineNet != null ? displayIls(row.lineNet) : row.unitPrice != null ? displayIls(row.unitPrice) : "—"}
                     </td>
                     <td className="p-2 align-top">{row.quantity ?? "—"}</td>
                     <td className="p-2 align-top">

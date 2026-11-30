@@ -24,7 +24,7 @@ export function CategorySettingsPanel({ category, onUpdate }: CategorySettingsPa
   return (
     <div className="space-y-3">
       {/* Header */}
-      <div className="rounded-2xl border border-beige-dark/15 bg-white p-4 shadow-sm">
+      <div className="rounded-2xl border border-beige-dark/15 bg-warm-white p-4 shadow-sm">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-dark-brown">{category.category.name}</h3>
           <button
@@ -44,7 +44,7 @@ export function CategorySettingsPanel({ category, onUpdate }: CategorySettingsPa
       </div>
 
       {/* Display settings */}
-      <div className="rounded-2xl border border-beige-dark/15 bg-white p-4 shadow-sm">
+      <div className="rounded-2xl border border-beige-dark/15 bg-warm-white p-4 shadow-sm">
         <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-coffee/40">العرض</h4>
         <div className="space-y-2.5">
           <ToggleRow label="عنوان الفئة" checked={setting.showTitle} onChange={(v) => onUpdate({ showTitle: v })} />
@@ -57,7 +57,7 @@ export function CategorySettingsPanel({ category, onUpdate }: CategorySettingsPa
       </div>
 
       {/* Layout */}
-      <div className="rounded-2xl border border-beige-dark/15 bg-white p-4 shadow-sm">
+      <div className="rounded-2xl border border-beige-dark/15 bg-warm-white p-4 shadow-sm">
         <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-coffee/40">التخطيط</h4>
         <div className="grid grid-cols-3 gap-1.5">
           {LAYOUT_OPTIONS.map((opt) => (
@@ -79,7 +79,7 @@ export function CategorySettingsPanel({ category, onUpdate }: CategorySettingsPa
       </div>
 
       {/* Colors */}
-      <div className="rounded-2xl border border-beige-dark/15 bg-white p-4 shadow-sm">
+      <div className="rounded-2xl border border-beige-dark/15 bg-warm-white p-4 shadow-sm">
         <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-coffee/40">الألوان</h4>
         <div className="space-y-2.5">
           <ColorRow label="خلفية" value={setting.backgroundColor} onChange={(v) => onUpdate({ backgroundColor: v })} />
@@ -90,7 +90,7 @@ export function CategorySettingsPanel({ category, onUpdate }: CategorySettingsPa
       </div>
 
       {/* Background image */}
-      <div className="rounded-2xl border border-beige-dark/15 bg-white p-4 shadow-sm">
+      <div className="rounded-2xl border border-beige-dark/15 bg-warm-white p-4 shadow-sm">
         <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-coffee/40">صورة الخلفية</h4>
         <input
           type="text"
@@ -137,7 +137,7 @@ function ToggleRow({
       >
         <span
           className={cn(
-            "absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all",
+            "absolute top-0.5 h-4 w-4 rounded-full bg-warm-white shadow transition-all",
             checked ? "end-0.5" : "start-0.5"
           )}
         />

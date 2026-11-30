@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Eye, EyeOff, GripVertical, Lock } from "lucide-react";
+import { DRAG_HANDLE_CLASS } from "@/components/admin/sortable-list";
 import { cn } from "@/lib/utils";
 import type {
   PdfMenuCategoryWithProducts,
@@ -86,7 +87,7 @@ export function CategoriesPanel({
   };
 
   return (
-    <div className="rounded-2xl border border-beige-dark/15 bg-white shadow-sm">
+    <div className="rounded-2xl border border-beige-dark/15 bg-warm-white shadow-sm">
       <div className="border-b border-beige-dark/10 px-4 py-3">
         <h2 className="text-sm font-bold text-dark-brown">الفئات</h2>
         <p className="mt-0.5 text-[11px] text-coffee/50">
@@ -118,7 +119,7 @@ export function CategoriesPanel({
               )}
             >
               <div className="flex items-start gap-2">
-                <GripVertical className="mt-0.5 h-4 w-4 shrink-0 cursor-grab text-coffee/25" />
+                <span className={cn(DRAG_HANDLE_CLASS, "-my-2 -ms-2")}><GripVertical className="h-5 w-5" aria-hidden /></span>
 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">

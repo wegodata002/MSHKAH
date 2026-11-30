@@ -38,7 +38,7 @@ import { AdminKpiCard } from "@/features/admin/components/admin-kpi-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/components/providers/locale-provider";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import { cn } from "@/lib/utils";
 import { getProductDisplayName } from "@/lib/i18n/localized-content";
 import type { Category, Product } from "@/types";
@@ -110,7 +110,7 @@ function foodCostLabel(row: DishPricingRow): string {
 
 function moneyOrDash(value: number | null | undefined): string {
   if (value == null || !Number.isFinite(value)) return "—";
-  return formatIls(value);
+  return displayIls(value);
 }
 
 export function DishPricingPanel({
@@ -283,7 +283,7 @@ export function DishPricingPanel({
             onClick={() => setQuickFilter(id)}
             className={cn(
               "shrink-0 rounded-full px-3 py-2 text-sm font-semibold",
-              quickFilter === id ? "bg-turquoise text-warm-white" : "bg-warm-white text-coffee"
+              quickFilter === id ? "bg-turquoise text-ivory" : "bg-warm-white text-coffee"
             )}
           >
             {t(`admin.dishPricing.quick.${id}`)} · {count}
@@ -506,7 +506,7 @@ function PricingRow(props: {
             onClick={() => props.onStartEdit(row)}
             className="group inline-flex min-h-11 items-center gap-1 rounded-md px-2 py-1 hover:bg-beige/50"
           >
-            <span className="text-xl font-bold tabular-nums">{formatIls(row.product.price)}</span>
+            <span className="text-xl font-bold tabular-nums">{displayIls(row.product.price)}</span>
             <Edit3 className="h-4 w-4 text-coffee/40 opacity-0 transition-opacity group-hover:opacity-100" />
           </button>
         )}
@@ -620,7 +620,7 @@ function PricingMobileCard(props: {
               onClick={() => props.onStartEdit(row)}
               className="min-h-11 rounded-lg bg-beige/50 px-3 py-2 text-xl font-bold tabular-nums"
             >
-              {formatIls(row.product.price)}
+              {displayIls(row.product.price)}
             </button>
           )}
         </div>
@@ -769,13 +769,13 @@ function ControlTabBody(props: {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <AdminKpiCard
           label={t("admin.dishPricing.kpi.averagePrice")}
-          value={summary.averagePriceIls == null ? "—" : formatIls(summary.averagePriceIls)}
+          value={summary.averagePriceIls == null ? "—" : displayIls(summary.averagePriceIls)}
           icon={Tag}
           index={0}
         />
         <AdminKpiCard
           label={t("admin.dishPricing.kpi.averageCost")}
-          value={summary.averageCostIls == null ? "—" : formatIls(summary.averageCostIls)}
+          value={summary.averageCostIls == null ? "—" : displayIls(summary.averageCostIls)}
           icon={Tag}
           index={1}
         />
@@ -811,7 +811,7 @@ function ControlTabBody(props: {
                 className={cn(
                   "flex items-center gap-2 rounded-full border px-3 py-1 text-sm transition-colors",
                   active
-                    ? "border-turquoise bg-turquoise text-warm-white"
+                    ? "border-turquoise bg-turquoise text-ivory"
                     : "border-beige-dark/30 bg-warm-white text-coffee hover:border-turquoise/40"
                 )}
               >

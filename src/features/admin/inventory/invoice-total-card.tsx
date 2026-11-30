@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { AdminModal, AdminModalBody, AdminModalFooter, AdminModalHeader, AdminModalTitle } from "@/features/admin/components/admin-modal";
 import { isAdminRole } from "@/lib/auth/roles";
 import { clientAdminFetch } from "@/lib/auth/client-admin-fetch";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import { compareInvoiceTotals } from "@/lib/inventory/invoice-finance";
 import {
   changedTotalFields,
@@ -37,7 +37,7 @@ const FIELDS: Array<{ key: TotalField; label: string; percent?: boolean }> = [
 
 function moneyText(value: number | null | undefined, missing: string): string {
   if (value == null || !Number.isFinite(value)) return missing;
-  return formatIls(value);
+  return displayIls(value);
 }
 
 export function InvoiceTotalCard({
@@ -159,7 +159,7 @@ export function InvoiceTotalCard({
           {matched
             ? t("admin.inventory.smart.matchMessage")
             : gap != null
-              ? t("admin.inventory.totals.mismatchOf").replace("{amount}", formatIls(Math.abs(gap)))
+              ? t("admin.inventory.totals.mismatchOf").replace("{amount}", displayIls(Math.abs(gap)))
               : t("admin.inventory.smart.mismatchMessage")}
         </p>
       </div>
@@ -171,7 +171,7 @@ export function InvoiceTotalCard({
           ) : null}
           <Button type="button" variant="outline" className="h-9 justify-start text-xs" disabled={disabled || gap == null} onClick={() => {
             if (gap == null) return;
-            const amount = formatIls(Math.round(-gap * 100) / 100);
+            const amount = displayIls(Math.round(-gap * 100) / 100);
             const accepted = window.confirm(t("admin.inventory.totals.adjustmentConfirm").replace("{amount}", amount));
             if (!accepted) return;
             void confirm(true, totalDraftFromInvoice(invoice));

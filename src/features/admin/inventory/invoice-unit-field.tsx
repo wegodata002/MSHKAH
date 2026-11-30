@@ -9,7 +9,7 @@ import type { BaseUnit, PurchaseUnit } from "@/lib/costing/types";
 import { isPackUnit, resolveUnitFactor } from "@/lib/costing/units";
 import { MeasureUnitDialog } from "@/features/admin/measure-unit-select";
 import { useMeasureUnits } from "@/features/admin/measure-units-provider";
-import { formatIls } from "@/lib/costing/money";
+import { displayIls } from "@/lib/costing/money";
 import { costPerBaseFromPack } from "@/lib/inventory/pack-cost";
 
 export type SavedPurchaseUnit = {
@@ -111,7 +111,7 @@ export function InvoiceUnitField({
   return (
     <div className="space-y-1">
       <select
-        className="h-11 w-full rounded-xl border border-beige-dark/40 bg-white px-2 text-base"
+        className="h-11 w-full rounded-xl border border-beige-dark/40 bg-warm-white px-2 text-base"
         disabled={disabled}
         value={selected}
         onChange={(event) => {
@@ -158,7 +158,7 @@ export function InvoiceUnitField({
             onChange={(event) => applyPack(unit!, event.target.value ? Number(event.target.value) : null, packContentUnit ?? null)}
           />
           <select
-            className="h-11 rounded-xl border border-beige-dark/40 bg-white px-2 text-base"
+            className="h-11 rounded-xl border border-beige-dark/40 bg-warm-white px-2 text-base"
             disabled={disabled}
             value={packContentUnit ?? ""}
             onChange={(event) => applyPack(unit!, packCount ?? null, (event.target.value || null) as PurchaseUnit | null)}
@@ -171,7 +171,7 @@ export function InvoiceUnitField({
         </div>
       )}
       {preview && preview.ok && lineTotal > 0 && (
-        <p className="text-xs text-coffee/70">{t("admin.invoice.manual.baseCost")}: {formatIls(preview.cost, preview.cost < 1 ? 4 : 2)} / {t(unitLabelKey(preview.base))}</p>
+        <p className="text-xs text-coffee/70">{t("admin.invoice.manual.baseCost")}: {displayIls(preview.cost, preview.cost < 1 ? 4 : 2)} / {t(unitLabelKey(preview.base))}</p>
       )}
       {error && <p className="text-xs text-red-700">{error}</p>}
       {dialog ? (
