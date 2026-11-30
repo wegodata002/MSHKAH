@@ -121,3 +121,11 @@ export function useLocale() {
 export function useT() {
   return useLocale().t;
 }
+
+/**
+ * The translate function, or null outside LocaleProvider (shared pieces that can also render before
+ * the providers, such as the loading screen). Never throws.
+ */
+export function useOptionalT() {
+  return useContext(LocaleContext)?.t ?? null;
+}

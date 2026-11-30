@@ -18,13 +18,18 @@ const COLORS = {
 
 export type EmailBadgeKind = "new" | "updated" | "cancelled" | "critical" | "test";
 
-const BADGE: Record<EmailBadgeKind, { bg: string; color: string; label: string }> = {
-  new: { bg: "#E6F6F7", color: COLORS.accent, label: "הזמנה חדשה" },
-  updated: { bg: "#EFF8FF", color: COLORS.info, label: "עדכון הזמנה" },
-  cancelled: { bg: "#FEF3F2", color: COLORS.danger, label: "ביטול הזמנה" },
-  critical: { bg: "#FFFAEB", color: COLORS.warning, label: "תקלה" },
-  test: { bg: "#F5F0EA", color: COLORS.muted, label: "בדיקה" },
+const BADGE: Record<EmailBadgeKind, { bg: string; color: string; label: Record<"he" | "ar" | "en", string> }> = {
+  new: { bg: "#E6F6F7", color: COLORS.accent, label: { he: "הזמנה חדשה", ar: "طلب جديد", en: "New order" } },
+  updated: { bg: "#EFF8FF", color: COLORS.info, label: { he: "עדכון הזמנה", ar: "تحديث الطلب", en: "Order updated" } },
+  cancelled: { bg: "#FEF3F2", color: COLORS.danger, label: { he: "ביטול הזמנה", ar: "إلغاء الطلب", en: "Order cancelled" } },
+  critical: { bg: "#FFFAEB", color: COLORS.warning, label: { he: "תקלה", ar: "خلل", en: "Problem" } },
+  test: { bg: "#F5F0EA", color: COLORS.muted, label: { he: "בדיקה", ar: "اختبار", en: "Test" } },
 };
+
+/** The badge's text in the email's language (customer emails follow the customer; staff emails stay Hebrew). */
+export function emailBadgeLabel(kind: EmailBadgeKind, locale: "he" | "ar" | "en" = "he"): string {
+  return BADGE[kind].label[locale] ?? BADGE[kind].label.he;
+}
 
 export function escapeHtml(value: string): string {
   return value
@@ -72,7 +77,7 @@ export function emailShell(opts: {
               <div style="margin-top:10px;font-size:20px;font-weight:700;letter-spacing:0.04em;color:${COLORS.warmWhite};">MISHKAT CAFE</div>
               ${
                 badge
-                  ? `<div style="margin-top:12px;display:inline-block;padding:6px 14px;border-radius:999px;background:${badge.bg};color:${badge.color};font-size:12px;font-weight:700;">${escapeHtml(badge.label)}</div>`
+                  ? `<div style="margin-top:12px;display:inline-block;padding:6px 14px;border-radius:999px;background:${badge.bg};color:${badge.color};font-size:12px;font-weight:700;">${escapeHtml(badge.label[lang] ?? badge.label.he)}</div>`
                   : ""
               }
             </td>

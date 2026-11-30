@@ -14,6 +14,12 @@ import { ServiceError, type ServiceResult, success, failure } from "@/lib/errors
 import type { FirestoreSettings } from "@/types/firestore";
 import { BRAND } from "@/lib/brand";
 import {
+  normalizeLocalizedExtra,
+  normalizeLocalizedText,
+  type LocalizedExtra,
+  type LocalizedText,
+} from "@/lib/settings/localized";
+import {
   DEFAULT_OPENING_HOURS,
   resolveOpeningHours,
   type OpeningHours,
@@ -26,6 +32,8 @@ import {
 
 export interface AppSettings {
   storeName: string;
+  /** Arabic / English; `storeName` is the Hebrew (as saved until now). */
+  storeNameI18n: LocalizedExtra;
   logoUrl: string;
   storeImageUrl: string;
   /** The picture on the admin login page; empty = the store image (then the built-in picture). */
@@ -33,7 +41,13 @@ export interface AppSettings {
   showProductThumbnails: boolean;
   phone: string;
   address: string;
+  /** Arabic / English; `address` is the Hebrew. */
+  addressI18n: LocalizedExtra;
   hours: string;
+  /** Optional note under the opening hours, per language. */
+  hoursNote: LocalizedText;
+  /** Short description of the business (footer), per language; empty = the built-in text. */
+  about: LocalizedText;
   /**
    * Weekly schedule shown on the site. Null only when no schedule is stored and the legacy
    * `hours` text was customised (that text is then shown as before).
@@ -55,6 +69,10 @@ export interface AppSettings {
 
 const DEFAULT_SETTINGS: AppSettings = {
   storeName: BRAND.name,
+  storeNameI18n: {},
+  addressI18n: {},
+  hoursNote: {},
+  about: {},
   logoUrl: BRAND.logo,
   storeImageUrl: BRAND.store,
   adminLoginImageUrl: "",
@@ -80,6 +98,10 @@ function mapSettings(data: FirestoreSettings | undefined): AppSettings {
   if (!data) return DEFAULT_SETTINGS;
   return {
     storeName: data.storeName ?? DEFAULT_SETTINGS.storeName,
+    storeNameI18n: normalizeLocalizedExtra(data.storeNameI18n),
+    addressI18n: normalizeLocalizedExtra(data.addressI18n),
+    hoursNote: normalizeLocalizedText(data.hoursNote),
+    about: normalizeLocalizedText(data.about),
     logoUrl: data.logoUrl ?? DEFAULT_SETTINGS.logoUrl,
     storeImageUrl: data.storeImageUrl ?? DEFAULT_SETTINGS.storeImageUrl,
     adminLoginImageUrl: typeof data.adminLoginImageUrl === "string" ? data.adminLoginImageUrl : "",

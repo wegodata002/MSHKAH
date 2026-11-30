@@ -118,7 +118,7 @@ export function ProductCarousel({
             type="button"
             onClick={() => scroll("left")}
             className="flex h-10 w-10 items-center justify-center rounded-full border border-beige-dark/25 bg-warm-white shadow-soft transition-all hover:scale-105 hover:shadow-elevated"
-            aria-label="Scroll left"
+            aria-label={t("common.scrollLeft")}
           >
             <ChevronLeft className="h-4 w-4" strokeWidth={1.75} />
           </button>
@@ -126,7 +126,7 @@ export function ProductCarousel({
             type="button"
             onClick={() => scroll("right")}
             className="flex h-10 w-10 items-center justify-center rounded-full border border-beige-dark/25 bg-warm-white shadow-soft transition-all hover:scale-105 hover:shadow-elevated"
-            aria-label="Scroll right"
+            aria-label={t("common.scrollRight")}
           >
             <ChevronRight className="h-4 w-4" strokeWidth={1.75} />
           </button>

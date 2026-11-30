@@ -100,6 +100,7 @@ export function renderCustomerPaymentSuccessEmail(
   const html = emailShell({
     title: subject,
     badge: "new",
+    locale,
     preheader: `${t.successLead} #${payload.orderNumber}`,
     bodyHtml: `
       <h1 style="margin:0 0 8px;font-size:22px;text-align:center;color:${COLORS.primary};">${t.successTitle}</h1>
@@ -133,6 +134,7 @@ export function renderCustomerPaymentFailedEmail(
   const html = emailShell({
     title: subject,
     badge: "cancelled",
+    locale,
     preheader: t.failLead,
     bodyHtml: `
       <h1 style="margin:0 0 8px;font-size:22px;text-align:center;color:${COLORS.primary};">${t.failTitle}</h1>

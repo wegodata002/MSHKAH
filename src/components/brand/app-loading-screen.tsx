@@ -3,8 +3,10 @@
 import { useEffect } from "react";
 import { AppLogo } from "@/components/brand/app-logo";
 import { cn } from "@/lib/utils";
+import { useOptionalT } from "@/components/providers/locale-provider";
 
 export function AppLoadingScreen({ className }: { className?: string }) {
+  const t = useOptionalT();
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -30,7 +32,7 @@ export function AppLoadingScreen({ className }: { className?: string }) {
           className="h-auto max-h-none w-[128px] sm:w-[164px]"
         />
         <span className="mt-6 h-6 w-6 animate-spin rounded-full border-2 border-beige-dark/35 border-t-turquoise" />
-        <span className="sr-only">Loading</span>
+        <span className="sr-only">{t ? t("common.loading") : "טוען…"}</span>
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
 import type { Category, Product } from "@/types";
+import { localizedField } from "@/lib/settings/localized";
 import type {
   MenuPage,
   PageCustomSettings,
@@ -147,7 +148,7 @@ export function buildWizardMenuTemplate(
       enabled: draft.showCover,
       logoUrl: draft.showLogo ? draft.logoOverrideUrl || settings.logoUrl : "",
       backgroundUrl: settings.storeImageUrl,
-      businessName: settings.storeName,
+      businessName: localizedField(settings.storeName, settings.storeNameI18n, "ar"),
       subtitle: "القائمة",
       phone: settings.phone,
       instagram: settings.social.instagram,
@@ -158,7 +159,7 @@ export function buildWizardMenuTemplate(
     footerSettings: {
       ...DEFAULT_FOOTER_SETTINGS,
       enabled: true,
-      businessName: settings.storeName,
+      businessName: localizedField(settings.storeName, settings.storeNameI18n, "ar"),
       phone: settings.phone,
       instagram: settings.social.instagram,
       website: orderUrl,

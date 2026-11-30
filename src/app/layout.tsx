@@ -17,13 +17,14 @@ import { AssistantWidget } from "@/features/assistant/assistant-widget";
 import { ClientSiteFooter } from "@/components/layout/client-site-footer";
 import { LocaleHtmlScript } from "@/components/providers/locale-html-sync";
 import { LocaleProvider } from "@/components/providers/locale-provider";
+import { LocalizedDocumentTitle } from "@/components/providers/localized-document-title";
+import { DEFAULT_SITE_DESCRIPTION, DEFAULT_SITE_TITLE, SITE_NAME } from "@/lib/site-title";
 import { CartProvider } from "@/features/cart/cart-context";
 import { CartDrawer } from "@/features/cart/cart-drawer";
 import { CheckoutFab } from "@/features/cart/checkout-fab";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { PwaManager } from "@/components/pwa/pwa-manager";
 import { BrandSplash } from "@/components/brand/brand-splash";
-import { BRAND } from "@/lib/brand";
 import { PWA_APP_NAME, PWA_ICONS } from "@/lib/pwa/config";
 import "./globals.css";
 
@@ -83,8 +84,8 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
-  title: "Mishkat Cafe | مشكاة كافيه",
-  description: `${BRAND.taglineAlt} — ${BRAND.tagline}`,
+  title: DEFAULT_SITE_TITLE,
+  description: DEFAULT_SITE_DESCRIPTION,
   applicationName: PWA_APP_NAME,
   appleWebApp: {
     capable: true,
@@ -103,16 +104,16 @@ export const metadata: Metadata = {
     apple: [{ url: PWA_ICONS.appleTouch, sizes: "180x180", type: "image/png" }],
   },
   openGraph: {
-    title: "Mishkat Cafe | مشكاة كافيه",
-    description: BRAND.taglineAlt,
-    images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "Mishkat Cafe" }],
+    title: DEFAULT_SITE_TITLE,
+    description: DEFAULT_SITE_DESCRIPTION,
+    images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: DEFAULT_SITE_TITLE }],
     type: "website",
-    siteName: "Mishkat Cafe",
+    siteName: SITE_NAME.en,
   },
   twitter: {
     card: "summary_large_image",
-    title: "Mishkat Cafe | مشكاة كافيه",
-    description: BRAND.taglineAlt,
+    title: DEFAULT_SITE_TITLE,
+    description: DEFAULT_SITE_DESCRIPTION,
     images: ["/og-image.jpg"],
   },
 };
@@ -137,6 +138,7 @@ export default function RootLayout({
         <ThemeProvider>
           <AccessibilityProvider>
             <LocaleProvider>
+              <LocalizedDocumentTitle />
               <FirebaseProvider>
                 <AuthProvider>
                   <CartProvider>

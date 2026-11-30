@@ -1,4 +1,4 @@
-import type { PageTemplateId, PdfMenuCategoryWithProducts, PdfMenuProductView } from "@/types/pdf-menu";
+import type { PageTemplateId, PdfLanguage, PdfMenuCategoryWithProducts, PdfMenuProductView } from "@/types/pdf-menu";
 
 export const IMAGE_COVERAGE_THRESHOLD = 0.7;
 export const PAGE_BODY_HEIGHT_PX = 980;
@@ -103,9 +103,30 @@ export function continuationCategoryId(id: string, chunkIndex: number): string {
   return `${sourceCategoryId(id)}__p${chunkIndex + 1}`;
 }
 
+/** "continued" after a category that goes on to the next page, in the menu's language. */
+export const CONTINUATION_SUFFIX: Record<PdfLanguage, string> = { he: "המשך", ar: "متابعة", en: "continued" };
+
+/** Any suffix already in a name (pages saved before always carried the Arabic one). */
+const CONTINUATION_SUFFIX_RE = /\s*—\s*(?:متابعة|המשך|continued)\s*$/i;
+
+/** The category name without a "— continued" suffix in any language. */
+export function baseCategoryName(name: string): string {
+  return name.replace(CONTINUATION_SUFFIX_RE, "").trim();
+}
+
+/**
+ * The page-split data keeps the name clean (the `continuation` flag marks the part on a new page);
+ * the suffix is added only when drawing, where the menu's language is known. Was: "— متابعة"
+ * stitched into the name, so a Hebrew or English menu showed Arabic.
+ */
 export function continuationTitle(name: string): string {
-  const base = name.replace(/\s*—\s*متابعة\s*$/, "").trim();
-  return `${base} — متابعة`;
+  return baseCategoryName(name);
+}
+
+/** The title to draw: "<name> — המשך / متابعة / continued" on a continuation, else the plain name. */
+export function displayCategoryName(name: string, continuation: boolean | undefined, language: PdfLanguage): string {
+  const base = baseCategoryName(name);
+  return continuation || CONTINUATION_SUFFIX_RE.test(name) ? `${base} — ${CONTINUATION_SUFFIX[language]}` : base;
 }
 
 export function getProductPresentation(
@@ -441,7 +462,8 @@ export function expandCategoriesForDescriptionFit(
         },
         category: {
           ...cat.category,
-          name: index > 0 ? continuationTitle(cat.category.name) : cat.category.name.replace(/\s*—\s*متابعة\s*$/, ""),
+          // Clean name; the parts after the first carry `continuation` (suffix added when drawing).
+          name: baseCategoryName(cat.category.name),
         },
       });
     });

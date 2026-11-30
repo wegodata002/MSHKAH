@@ -26,6 +26,7 @@ import { useT } from "@/components/providers/locale-provider";
 import { AdminPageHeader } from "./components/admin-page-header";
 import { AdminCard } from "./components/admin-card";
 import { adminInput } from "./components/admin-styles";
+import { LocalizedFields } from "./localized-fields";
 import { UnsavedChangesBar, useUnsavedChangesGuard } from "./components/unsaved-changes-bar";
 
 /** JSON with sorted object keys, so field order from the database never counts as a change. */
@@ -144,14 +145,20 @@ export function SettingsAdmin() {
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <AdminCard title={t("admin.settings.businessInfo")}>
           <div className="space-y-4">
-            <div>
-              <Label>{t("admin.settings.storeName")}</Label>
-              <Input
-                value={settings.storeName}
-                onChange={(e) => setSettings({ ...settings, storeName: e.target.value })}
-                className={`mt-1 ${adminInput}`}
-              />
-            </div>
+            {/* Hebrew = the field saved until now; Arabic / English next to it (empty → the Hebrew). */}
+            <LocalizedFields
+              field="storeName"
+              label={t("admin.settings.storeName")}
+              hint={t("admin.settings.localizedHint")}
+              values={{ he: settings.storeName, ...settings.storeNameI18n }}
+              onChange={(locale, value) =>
+                setSettings(
+                  locale === "he"
+                    ? { ...settings, storeName: value }
+                    : { ...settings, storeNameI18n: { ...settings.storeNameI18n, [locale]: value } }
+                )
+              }
+            />
             <div>
               <Label>{t("admin.settings.phone")}</Label>
               <Input
@@ -160,14 +167,26 @@ export function SettingsAdmin() {
                 className={`mt-1 ${adminInput}`}
               />
             </div>
-            <div>
-              <Label>{t("admin.settings.address")}</Label>
-              <Input
-                value={settings.address}
-                onChange={(e) => setSettings({ ...settings, address: e.target.value })}
-                className={`mt-1 ${adminInput}`}
-              />
-            </div>
+            <LocalizedFields
+              field="address"
+              label={t("admin.settings.address")}
+              values={{ he: settings.address, ...settings.addressI18n }}
+              onChange={(locale, value) =>
+                setSettings(
+                  locale === "he"
+                    ? { ...settings, address: value }
+                    : { ...settings, addressI18n: { ...settings.addressI18n, [locale]: value } }
+                )
+              }
+            />
+            <LocalizedFields
+              field="about"
+              multiline
+              label={t("admin.settings.about")}
+              hint={t("admin.settings.aboutHint")}
+              values={settings.about}
+              onChange={(locale, value) => setSettings({ ...settings, about: { ...settings.about, [locale]: value } })}
+            />
             <div>
               <Label className="mb-1 block">{t("admin.settings.hours")}</Label>
               <OpeningHoursEditor
@@ -179,6 +198,13 @@ export function SettingsAdmin() {
                 }
               />
             </div>
+            <LocalizedFields
+              field="hoursNote"
+              label={t("admin.settings.hoursNote")}
+              hint={t("admin.settings.hoursNoteHint")}
+              values={settings.hoursNote}
+              onChange={(locale, value) => setSettings({ ...settings, hoursNote: { ...settings.hoursNote, [locale]: value } })}
+            />
           </div>
         </AdminCard>
 

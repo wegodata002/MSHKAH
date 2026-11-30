@@ -4,7 +4,7 @@ import {
   isLocalAdminHost,
   isMenuBlockedApiPath,
   isMenuHost,
-  isOrderingPath,
+  menuHostRedirectUrl,
   isPortalHost,
   shouldBlockAdminOnHost,
   toInternalAdminPath,
@@ -55,16 +55,9 @@ export function middleware(request: NextRequest) {
       return NextResponse.next();
     }
 
-    if (isOrderingPath(pathname)) {
-      return redirectHome(request);
-    }
-
-    if (pathname === "/" || pathname === "/menu-display") {
-      return rewrite(request, "/menu-display");
-    }
-
-    // Unknown paths → menu home
-    return redirectHome(request);
+    // Every page → the current menu on the store (/catalog), query kept (?table=…). Temporary
+    // (307) so browsers don't remember it for good. /menu-display stays on the main domain.
+    return NextResponse.redirect(menuHostRedirectUrl(request.nextUrl.search), 307);
   }
 
   // --- Admin portal host ---

@@ -8,6 +8,7 @@ import { useSettings } from "@/hooks/useSettings";
 import { useFloatingButtonsFooter } from "@/hooks/useFooterInView";
 import { BRAND } from "@/lib/brand";
 import { openingHoursText } from "@/lib/settings/opening-hours";
+import { localizedBusiness } from "@/lib/settings/localized";
 import { whatsappUrl } from "@/lib/assistant/fulfillment-answers";
 import { useAccessibility } from "@/components/providers/accessibility-provider";
 import { useInfoPages } from "@/hooks/useInfoPages";
@@ -30,7 +31,9 @@ export function SiteFooter() {
   const { setPanelOpen } = useAccessibility();
 
   const phone = settings?.phone ?? "";
-  const address = settings?.address ?? "";
+  // Business details in the page language (Settings → Business; missing language → Hebrew).
+  const business = localizedBusiness(settings, locale);
+  const address = business.address;
   const hours = openingHoursText(settings, locale);
   // Only when a WhatsApp number is entered in the settings; "0587887090" opens wa.me/972587887090.
   const whatsappHref = whatsappUrl(settings?.social?.whatsapp);
@@ -55,6 +58,7 @@ export function SiteFooter() {
             ) : (
               <p className="text-body text-coffee/40">—</p>
             )}
+            {business.hoursNote ? <p className="text-caption mt-1 text-xs" data-hours-note>{business.hoursNote}</p> : null}
           </div>
 
           {/* Contact */}
@@ -140,13 +144,13 @@ export function SiteFooter() {
           {/* Logo */}
           <div className="order-4 col-span-2 flex items-center gap-3 lg:order-none lg:col-span-1 lg:flex-col lg:items-start lg:gap-3">
             <Logo size="md" href="/" priority className="h-9 w-auto shrink-0 lg:h-11" />
-            <p className="text-caption max-w-xs text-xs leading-relaxed">{t("footer.about")}</p>
+            <p className="text-caption max-w-xs text-xs leading-relaxed">{business.about || t("footer.about")}</p>
           </div>
         </div>
 
         <div className="mt-5 text-center sm:text-start">
           <p className="text-caption">
-            © {new Date().getFullYear()} {settings?.storeName ?? BRAND.name}. {t("footer.rights")}
+            © {new Date().getFullYear()} {business.storeName || BRAND.name}. {t("footer.rights")}
           </p>
         </div>
         {/* Short page (no scrolling): the floating buttons stay, so keep room for them under the text.

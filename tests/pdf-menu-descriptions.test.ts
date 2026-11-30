@@ -8,6 +8,7 @@ import { DEFAULT_CATEGORY_SETTING, DEFAULT_PAGE_CUSTOM_SETTINGS, DEFAULT_PDF_DRA
 import {
   estimateLines,
   estimateProductHeight,
+  displayCategoryName,
   expandCategoriesForDescriptionFit,
   getCategoryPresentation,
   getProductPresentation,
@@ -133,7 +134,10 @@ describe("product description presentation", () => {
     expect(expanded.length).toBeGreaterThan(1);
     expect(expanded[0]?.setting.categoryId).toBe("breakfast");
     expect(expanded[1]?.continuation).toBe(true);
-    expect(expanded[1]?.category.name).toContain("متابعة");
+    // The name stays clean; "— continued" is added when drawing, in the menu's language.
+    expect(expanded[1]?.category.name).toBe("فطور");
+    expect(displayCategoryName(expanded[1]!.category.name, expanded[1]!.continuation, "ar")).toBe("فطور — متابعة");
+    expect(displayCategoryName(expanded[1]!.category.name, expanded[1]!.continuation, "he")).toBe("فطور — המשך");
     expect(expanded.flatMap((c) => c.products).map((p) => p.id)).toHaveLength(8);
   });
 

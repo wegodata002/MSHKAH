@@ -10,6 +10,7 @@ import { useSettings } from "@/hooks/useSettings";
 import { useFulfillmentAvailability } from "@/features/checkout/use-fulfillment-availability";
 import { publishedText, textBlocks, type InfoPageId, type TextBlock } from "@/lib/info-pages/content";
 import { openingHoursText } from "@/lib/settings/opening-hours";
+import { localizedBusiness } from "@/lib/settings/localized";
 import { zoneName } from "@/lib/fulfillment/settings";
 import { displayPrice } from "@/lib/utils";
 import { BackLink } from "@/components/layout/back-link";
@@ -48,6 +49,7 @@ function LiveFacts() {
   const { settings } = useSettings();
   const availability = useFulfillmentAvailability();
   const hours = openingHoursText(settings, locale);
+  const hoursNote = localizedBusiness(settings, locale).hoursNote;
   return (
     <div className="grid gap-4 md:grid-cols-2" data-info-live>
       <div className={card}>
@@ -55,6 +57,7 @@ function LiveFacts() {
           <Clock className="h-4 w-4 text-turquoise" strokeWidth={1.75} /> {t("footer.hours")}
         </h2>
         <p className="mt-3 text-sm leading-relaxed text-coffee/80">{hours ? <OpeningHoursText text={hours} /> : "—"}</p>
+        {hoursNote ? <p className="mt-1 text-xs text-coffee/60" data-hours-note>{hoursNote}</p> : null}
       </div>
       <div className={card}>
         <h2 className="flex items-center gap-2 text-sm font-semibold">

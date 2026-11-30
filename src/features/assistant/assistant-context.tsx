@@ -19,6 +19,7 @@ import {
 import { subscribeToAssistantConfig } from "@/services/assistantService";
 import { subscribeToSettings, type AppSettings } from "@/services/settingsService";
 import { DEFAULT_OPENING_HOURS, openingHoursText } from "@/lib/settings/opening-hours";
+import { localizedField, localizedText, withHoursNote } from "@/lib/settings/localized";
 import { DEFAULT_FULFILLMENT } from "@/lib/fulfillment/settings";
 import { buildAssistantContext } from "@/lib/assistant/build-context";
 import { cartReply, processMessage, processQuickAction } from "@/lib/assistant/engine";
@@ -99,8 +100,8 @@ function clientContext(
     banners: [],
     store: {
       phone: settings?.phone ?? "",
-      address: settings?.address ?? "",
-      hoursText: openingHoursText(settings, locale),
+      address: localizedField(settings?.address, settings?.addressI18n, locale),
+      hoursText: withHoursNote(openingHoursText(settings, locale), localizedText(settings?.hoursNote, locale)),
       whatsapp: settings?.social?.whatsapp?.trim() ?? "",
       mapsUrl: settings?.mapsUrl ?? "",
       fulfillment: settings?.fulfillment ?? DEFAULT_FULFILLMENT,

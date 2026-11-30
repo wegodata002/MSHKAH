@@ -1,13 +1,14 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
-import type { MenuPage, PageTemplateId, PdfMenuCategoryWithProducts, PdfMenuProductView, PdfMenuTemplate } from "@/types/pdf-menu";
+import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
+import type { MenuPage, PageTemplateId, PdfLanguage, PdfMenuCategoryWithProducts, PdfMenuProductView, PdfMenuTemplate } from "@/types/pdf-menu";
 import { A4_HEIGHT_PX, A4_SAFE_PX, A4_WIDTH_PX, MENU_ARABIC_FONT, formatMenuPrice } from "@/lib/pdf-menu/a4";
 import { productDensity, visibleProducts } from "@/lib/pdf-menu/page-content";
 import { hexToRgba, isDarkColor, mixHexWithWhite } from "@/lib/pdf-menu/pdf-safe-color";
 import { hasMenuImageFailed, resolveMenuImageSrc, sanitizeMenuImageUrl } from "@/lib/pdf-menu/menu-image";
 import {
   estimateProductHeight,
+  displayCategoryName,
   getCategoryPresentation,
   getProductPresentation,
   PRODUCT_DESCRIPTION_TEXT,
@@ -103,6 +104,9 @@ function makePalette(page: MenuPage, isCover: boolean): Palette {
   };
 }
 
+/** The menu's language, for words the renderer adds itself ("— continued" on a split category). */
+const MenuLanguageContext = createContext<PdfLanguage>("ar");
+
 export function MenuPageRenderer({ page, menuTemplate, mode = "preview", debug = false }: MenuPageRendererProps) {
   const showDebug = debug && process.env.NODE_ENV !== "production";
   const isExport = mode === "pdf" || mode === "export";
@@ -131,6 +135,7 @@ export function MenuPageRenderer({ page, menuTemplate, mode = "preview", debug =
   };
 
   return (
+    <MenuLanguageContext.Provider value={menuTemplate?.language ?? "ar"}>
     <div
       className={isExport ? "menu-pdf-page pdf-export-mode" : "menu-pdf-page"}
       data-page-id={page.id}
@@ -183,6 +188,7 @@ export function MenuPageRenderer({ page, menuTemplate, mode = "preview", debug =
         )}
       </div>
     </div>
+    </MenuLanguageContext.Provider>
   );
 }
 
@@ -507,6 +513,7 @@ function SplitBody({
   debug: boolean;
   mode: MenuPageMode;
 }) {
+  const language = useContext(MenuLanguageContext);
   const cat = page.categories[0];
   const image =
     workingImage(cat?.category.image) ||
@@ -525,9 +532,9 @@ function SplitBody({
         }}
       >
         {image ? (
-          <SafeMenuImage src={image} alt={cat?.category.name || ""} mode={mode} style={{ width: "100%", height: "100%" }} />
+          <SafeMenuImage src={image} alt={cat ? displayCategoryName(cat.category.name, cat.continuation, language) : ""} mode={mode} style={{ width: "100%", height: "100%" }} />
         ) : (
-          <DecorativePanel palette={palette} title={cat?.category.name || ""} />
+          <DecorativePanel palette={palette} title={cat ? displayCategoryName(cat.category.name, cat.continuation, language) : ""} />
         )}
       </div>
       <div data-pdf-unconstrain="" style={{ minHeight: 0, overflow: "visible" }}>
@@ -810,6 +817,7 @@ function CategorySection({
   mode?: MenuPageMode;
   narrow?: boolean;
 }) {
+  const language = useContext(MenuLanguageContext);
   useMenuImageHealthVersion();
   const products = category.products.filter((p) => p.visible);
   const templateId = page.pageTemplateId;
@@ -863,7 +871,7 @@ function CategorySection({
       >
       {category.setting.showTitle !== false && (
         <CategoryHeader
-          name={category.category.name}
+          name={displayCategoryName(category.category.name, category.continuation, language)}
           palette={palette}
           templateId={templateId}
           titleSize={presentation.titleSize}

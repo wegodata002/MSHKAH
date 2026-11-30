@@ -9,6 +9,7 @@ import { useFavorites } from "@/hooks/useFavorites";
 import { hasClubHint } from "@/lib/loyalty/club-hint";
 import { useActiveOrderCount } from "@/lib/orders/my-order-views";
 import { openingHoursText } from "@/lib/settings/opening-hours";
+import { localizedBusiness } from "@/lib/settings/localized";
 import { whatsappUrl } from "@/lib/assistant/fulfillment-answers";
 import { scrollToAbout } from "@/lib/scroll-to-about";
 import { cn } from "@/lib/utils";
@@ -29,7 +30,8 @@ export function AccountScreen() {
   useEffect(() => setClubMember(hasClubHint()), []);
 
   const phone = settings?.phone ?? "";
-  const address = settings?.address ?? "";
+  const business = localizedBusiness(settings, locale);
+  const address = business.address;
   const hours = openingHoursText(settings, locale);
   const whatsappHref = whatsappUrl(settings?.social?.whatsapp);
   const mapsUrl = settings?.mapsUrl ?? "";
@@ -105,9 +107,12 @@ export function AccountScreen() {
         {hours && (
           <div className="flex items-start gap-2.5 border-t border-beige-dark/15 pt-3 text-sm text-coffee/75">
             <Clock className="mt-0.5 h-4 w-4 shrink-0 text-turquoise" strokeWidth={1.75} />
-            <p data-account-hours>
+<div>
+                        <p data-account-hours>
               <OpeningHoursText text={hours} />
             </p>
+            {business.hoursNote ? <p className="mt-1 text-xs text-coffee/60" data-hours-note>{business.hoursNote}</p> : null}
+            </div>
           </div>
         )}
       </section>

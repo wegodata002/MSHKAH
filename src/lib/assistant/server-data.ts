@@ -11,6 +11,7 @@ import type { Category, Product } from "@/types";
 import type { FirestoreSettings } from "@/types/firestore";
 import { parseAssistantConfig } from "@/lib/assistant/parse-config";
 import { DEFAULT_OPENING_HOURS, openingHoursText, resolveOpeningHours } from "@/lib/settings/opening-hours";
+import { localizedField, localizedText, withHoursNote } from "@/lib/settings/localized";
 import { normalizeFulfillmentSettings } from "@/lib/fulfillment/settings";
 import { ASSISTANT_DOC_ID, type AssistantContext } from "@/lib/assistant/types";
 import { buildAssistantContext } from "@/lib/assistant/build-context";
@@ -78,10 +79,11 @@ export async function loadAssistantContext(locale: Locale): Promise<AssistantCon
     banners,
     store: {
       phone: settingsData?.phone ?? "",
-      address: settingsData?.address ?? "",
-      hoursText: openingHoursText(
-        { openingHours: resolveOpeningHours(settingsData), hours: settingsData?.hours ?? "" },
-        locale
+      // Address and the hours note in the chat's language (missing language → Hebrew).
+      address: localizedField(settingsData?.address, settingsData?.addressI18n, locale),
+      hoursText: withHoursNote(
+        openingHoursText({ openingHours: resolveOpeningHours(settingsData), hours: settingsData?.hours ?? "" }, locale),
+        localizedText(settingsData?.hoursNote, locale)
       ),
       // Only a WhatsApp number entered in the settings; never the phone as a stand-in.
       whatsapp: settingsData?.social?.whatsapp?.trim() ?? "",
