@@ -15,6 +15,7 @@ import { scrollToAbout } from "@/lib/scroll-to-about";
 import { cn } from "@/lib/utils";
 import { BackLink } from "@/components/layout/back-link";
 import { OpeningHoursText } from "@/components/layout/opening-hours-text";
+import { MemberOrderDetails } from "./member-order-details";
 
 /**
  * The person icon in the header: the customer's own page — the club, "My orders", favourites, and how
@@ -70,6 +71,9 @@ export function AccountScreen() {
           {favorites > 0 && <span className="rounded-full bg-turquoise px-1.5 text-[11px] font-bold text-ivory">{favorites}</span>}
         </Link>
       </div>
+
+      {/* Club member on this device: phone, area, address, link for the next order (renders nothing otherwise). */}
+      <MemberOrderDetails />
 
       {/* Contact */}
       <section id="contact" className="scroll-mt-20 space-y-3 rounded-2xl bg-warm-white p-4 shadow-soft" data-account-contact>

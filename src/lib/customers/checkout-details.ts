@@ -22,6 +22,14 @@ export type CheckoutDetails = {
   locationUrl?: string;
 };
 
+/** The address field's limit (checkout, "My account", server). */
+export const ADDRESS_MAX_LENGTH = 300;
+
+/** A phone field as typed: digits only, at most 10 (club sign-up, "My account"). */
+export function cleanPhoneInput(value: string): string {
+  return value.replace(/\D/g, "").slice(0, 10);
+}
+
 export const SAVED_DETAILS_KEY = "mishkat-checkout-details";
 export const SAVED_DETAILS_TTL_MS = 180 * 24 * 60 * 60 * 1000;
 

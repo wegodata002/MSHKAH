@@ -14,6 +14,9 @@ import { ClubCard, ClubHero, ClubPerk } from "@/features/club/club-ui";
 import type { LoyaltyMeResponse } from "@/lib/loyalty/types";
 import { BackLink } from "@/components/layout/back-link";
 import { earnRateBadge, earnRateText, pointValueText } from "@/features/club/club-rate";
+import { normalizeIsraeliPhone } from "@/lib/customers/phone";
+import { cleanPhoneInput } from "@/lib/customers/checkout-details";
+import { rememberJoinPhone } from "@/lib/loyalty/join-phone";
 
 type Mode = "join" | "login";
 
@@ -27,10 +30,13 @@ export default function ClubJoinPage() {
   const router = useRouter();
   const nameId = useId();
   const emailId = useId();
+  const phoneId = useId();
   const [me, setMe] = useState<LoyaltyMeResponse | null>(null);
   const [mode, setMode] = useState<Mode>("join");
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
+  // Optional: up to 10 digits, saved on the member (fills the checkout phone).
+  const [phone, setPhone] = useState("");
   const [sending, setSending] = useState(false);
   // Until we know whether this device is logged in to the club, show nothing (no form flash).
   const [checked, setChecked] = useState(false);
@@ -71,7 +77,8 @@ export default function ClubJoinPage() {
   const enrollmentClosed = settings ? !settings.enrollmentEnabled : false;
   // When sign-up is closed, members can still log in.
   const effectiveMode: Mode = enrollmentClosed ? "login" : mode;
-  const canSend = Boolean(email.trim()) && (effectiveMode === "login" || Boolean(name.trim()));
+  const phoneInvalid = effectiveMode === "join" && phone.length > 0 && !normalizeIsraeliPhone(phone);
+  const canSend = Boolean(email.trim()) && (effectiveMode === "login" || (Boolean(name.trim()) && !phoneInvalid));
   // "N points for every ₪S" and, while points can be used, "Each point is worth ₪X" (Club settings).
   const pointValue = pointValueText(t, settings);
   const pointsPerk = pointValue ? `${earnRateText(t, settings)} · ${pointValue}` : earnRateText(t, settings);
@@ -96,6 +103,8 @@ export default function ClubJoinPage() {
     }
     const target = new URLSearchParams({ email: email.trim() });
     if (effectiveMode === "join" && name.trim()) target.set("name", name.trim());
+    // Kept in this tab only (not in the address), sent with the code on the next page.
+    rememberJoinPhone(effectiveMode === "join" ? phone : "");
     router.push(`/club/verify?${target.toString()}`);
   }
 
@@ -186,6 +195,31 @@ export default function ClubJoinPage() {
                   className="mt-1 h-12"
                   required
                 />
+              </div>
+            ) : null}
+            {effectiveMode === "join" ? (
+              <div>
+                <Label htmlFor={phoneId}>
+                  {t("club2.form.phone")} <span className="text-xs font-normal text-coffee/50">({t("checkout.optional")})</span>
+                </Label>
+                <Input
+                  id={phoneId}
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  dir="ltr"
+                  value={phone}
+                  maxLength={10}
+                  onChange={(event) => setPhone(cleanPhoneInput(event.target.value))}
+                  placeholder="0501234567"
+                  className="mt-1 h-12 rtl:text-right"
+                  aria-invalid={phoneInvalid || undefined}
+                  aria-describedby={`${phoneId}-hint`}
+                  data-club-phone
+                />
+                <p id={`${phoneId}-hint`} className={cn("mt-1 text-xs", phoneInvalid ? "text-red-700 dark:text-red-400" : "text-coffee/55")}>
+                  {t(phoneInvalid ? "checkout.phoneInvalid" : "club2.form.phoneHint")}
+                </p>
               </div>
             ) : null}
             <div>
