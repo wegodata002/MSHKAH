@@ -10,6 +10,7 @@ import { formatLocalTime } from "@/lib/fulfillment/availability";
 import { tableAreaName, tableDisplayName, tablesByArea, zoneName, type DeliveryZone, type DineInTable, type TableArea } from "@/lib/fulfillment/settings";
 import { describeNext, type FulfillmentNow } from "./use-fulfillment-availability";
 import { PICKUP_TIMES_PAGE, initialVisibleTimes, moreVisibleTimes } from "./pickup-time-list";
+import { MyLocationButton } from "./my-location-button";
 
 export type CheckoutOrderType = "pickup" | "delivery" | "dine_in";
 
@@ -397,6 +398,7 @@ export function DeliveryZonePicker({
             data-location-link
           />
           <p className="text-xs text-coffee/55">{t("checkout.locationLinkHint")}</p>
+          <MyLocationButton onLink={onLocationLinkChange} />
         </div>
       ) : null}
     </div>

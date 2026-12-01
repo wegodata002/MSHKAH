@@ -19,6 +19,7 @@ import { coffeeCardView } from "@/lib/loyalty/coffee";
 import { forgetClubOrders } from "@/lib/orders/my-order-views";
 import { BackLink } from "@/components/layout/back-link";
 import { ShowMoreList } from "@/components/ui/show-more";
+import { MemberOrderDetails } from "@/features/account/member-order-details";
 
 /** Points history: the first 10, then "Show more". */
 const CLUB_HISTORY_STEP = 10;
@@ -306,6 +307,9 @@ function ClubMemberContent() {
         {settings?.coffeeCardEnabled ? <ClubCoffeeCard cups={member.coffeeCups ?? 0} glowFrom={glowFrom} cupsForGift={settings?.coffeeCupsForGift} /> : null}
 
         {(me!.coupons?.length ?? 0) + (me!.memberCoupons?.length ?? 0) > 0 ? <ClubCoupons coupons={me!.coupons ?? []} memberCoupons={me!.memberCoupons ?? []} /> : null}
+
+        {/* Phone, area, address and link the checkout fills next time (same card as My account). */}
+        <MemberOrderDetails />
 
         <ClubCard compact>
           <h2 className="font-display text-base font-bold text-dark-brown">{t("club.me.historyTitle")}</h2>

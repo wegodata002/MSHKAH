@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { useLocale, useT } from "@/components/providers/locale-provider";
 import { ClubCard } from "@/features/club/club-ui";
 import { BackLink } from "@/components/layout/back-link";
+import { forgetJoinPhone, readJoinPhone } from "@/lib/loyalty/join-phone";
 
 type VerifyError =
   | "mismatch"
@@ -20,7 +21,8 @@ type VerifyError =
   | "enrollment_disabled"
   | "name_required"
   | "server_error"
-  | "already_member";
+  | "already_member"
+  | "phone_invalid";
 
 /**
  * Enter the emailed code. Joining is free, so a correct code goes straight to the member page
@@ -49,6 +51,8 @@ function ClubVerifyContent() {
         email: email.trim(),
         code: code.trim(),
         displayName: name || undefined,
+        // The optional phone from the join form (kept in this tab, never in the address).
+        phone: name ? readJoinPhone() || undefined : undefined,
         locale,
         mode: name ? "join" : "login",
       }),
@@ -59,6 +63,7 @@ function ClubVerifyContent() {
       | null;
     setBusy(false);
     if (data?.ok) {
+      forgetJoinPhone();
       router.replace(name ? "/club/me?welcome=1" : "/club/me");
       return;
     }
@@ -132,7 +137,7 @@ function ClubVerifyContent() {
         ) : error ? (
           <p className="mt-3 rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-900" role="alert">
             {t(
-              error === "name_required" || error === "server_error"
+              error === "name_required" || error === "server_error" || error === "phone_invalid"
                 ? `club2.verify.err.${error}`
                 : `club.verify.err.${error}`
             )}

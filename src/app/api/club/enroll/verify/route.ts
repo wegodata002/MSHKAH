@@ -17,6 +17,7 @@ import { ensureWelcomeCoupon } from "@/lib/loyalty/admin/coupons";
 import { clubEmailLocale } from "@/lib/email/loyalty-templates";
 import { clubHintCookie } from "@/lib/loyalty/club-hint";
 import { isJoinedMember } from "@/lib/loyalty/state";
+import { normalizeIsraeliPhone } from "@/lib/customers/phone";
 
 export const runtime = "nodejs";
 
@@ -45,6 +46,10 @@ export async function POST(request: NextRequest) {
   const code = body?.code?.trim();
   if (!email || !EMAIL_REGEX.test(email) || !code || !CODE_REGEX.test(code)) {
     return Response.json({ ok: false, reason: "mismatch" }, { status: 400 });
+  }
+  // The optional join phone: refused before the one-time code is used, so the customer can fix it.
+  if (body?.phone?.trim() && !normalizeIsraeliPhone(body.phone)) {
+    return Response.json({ ok: false, reason: "phone_invalid" }, { status: 400 });
   }
   try {
     return await verifyAndOpenSession(email, code, body);
@@ -95,7 +100,8 @@ async function verifyAndOpenSession(
     return Response.json({ ok: false, reason: "name_required" }, { status: 400 });
   }
   // Creates the member, or fills in a missing name on an existing one.
-  const phone = body?.phone?.trim().slice(0, 40) || undefined;
+  // Clean "0501234567" (checked above); kept on the member, it fills the checkout phone.
+  const phone = normalizeIsraeliPhone(body?.phone) ?? undefined;
   const locale = clubEmailLocale(body?.locale);
   let member = await upsertVerifiedMember(db, { email, displayName, phone, locale });
 
