@@ -1,11 +1,13 @@
 "use client";
 
 import { Check } from "lucide-react";
+import { useLocale } from "@/components/providers/locale-provider";
 import { cn } from "@/lib/utils";
 import type { Category } from "@/types";
 import { getLocalizedName } from "@/lib/i18n/localized-content";
 import type { Locale } from "@/lib/i18n/types";
 import { SafeMenuImage } from "../safe-menu-image";
+import { fillText } from "./wizard-text";
 
 interface StepCategoriesProps {
   categories: Category[];
@@ -16,6 +18,7 @@ interface StepCategoriesProps {
 }
 
 export function StepCategories({ categories, productCounts, selectedIds, locale, onChange }: StepCategoriesProps) {
+  const { t } = useLocale();
   const selected = new Set(selectedIds);
   const toggle = (id: string) => {
     const next = selected.has(id) ? selectedIds.filter((x) => x !== id) : [...selectedIds, id];
@@ -24,20 +27,20 @@ export function StepCategories({ categories, productCounts, selectedIds, locale,
 
   return (
     <div>
-      <h2 className="text-2xl font-bold text-dark-brown">اختر الفئات التي تريد إضافتها إلى القائمة</h2>
-      <p className="mt-1 text-sm text-coffee/55">يمكنك تحديد أكثر من فئة. التغيير لا يؤثر على الموقع.</p>
+      <h2 className="text-2xl font-bold text-dark-brown">{t("admin.pdfMenu.categories.title")}</h2>
+      <p className="mt-1 text-sm text-coffee/55">{t("admin.pdfMenu.categories.hint")}</p>
 
       <div className="mt-4 flex gap-2">
         <button type="button" onClick={() => onChange(categories.map((c) => c.id))} className="rounded-full bg-warm-white px-3 py-1.5 text-xs font-semibold text-coffee shadow-sm">
-          تحديد الكل
+          {t("admin.pdfMenu.selectAll")}
         </button>
         <button type="button" onClick={() => onChange([])} className="rounded-full bg-warm-white px-3 py-1.5 text-xs font-semibold text-coffee shadow-sm">
-          إلغاء تحديد الكل
+          {t("admin.pdfMenu.clearAll")}
         </button>
       </div>
 
       {categories.length === 0 && (
-        <p className="mt-6 text-sm text-coffee/50">لا توجد فئات بعد. أضف فئات من لوحة الإدارة أولاً.</p>
+        <p className="mt-6 text-sm text-coffee/50">{t("admin.pdfMenu.categories.empty")}</p>
       )}
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -59,7 +62,7 @@ export function StepCategories({ categories, productCounts, selectedIds, locale,
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-bold text-dark-brown">{getLocalizedName(cat, locale)}</p>
-                <p className="text-xs text-coffee/50">{count} منتج</p>
+                <p className="text-xs text-coffee/50">{count === 1 ? t("admin.pdfMenu.productCount.one") : fillText(t("admin.pdfMenu.productCount"), { count })}</p>
               </div>
               <span className={cn("grid h-7 w-7 place-items-center rounded-full border", on ? "border-[#E8A87C] bg-[#E8A87C] text-espresso" : "border-beige-dark/30")}>
                 {on && <Check className="h-4 w-4" />}

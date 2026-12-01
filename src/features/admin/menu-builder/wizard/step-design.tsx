@@ -1,27 +1,65 @@
 "use client";
 
+import { useLocale } from "@/components/providers/locale-provider";
 import { cn } from "@/lib/utils";
-import type { PageTemplateId, PdfMenuCustomColors, PdfMenuDraft } from "@/types/pdf-menu";
+import type { PageTemplateId, PdfLanguage, PdfMenuCustomColors, PdfMenuDraft } from "@/types/pdf-menu";
+import type { PageTemplateDefinition } from "@/lib/pdf-menu/page-templates";
 import { WIZARD_TEMPLATES } from "@/lib/pdf-menu/page-templates";
 import { PDF_COLOR_THEMES } from "@/lib/pdf-menu/color-themes";
 import { TemplateThumbnail } from "../template-thumbnail";
 import { ImageUpload } from "@/features/admin/image-upload";
 import { uploadSettingsImage } from "@/services/storageService";
 import { SafeMenuImage } from "../safe-menu-image";
+import { MENU_LANGUAGE_OPTIONS, fillText } from "./wizard-text";
 
 interface StepDesignProps {
   draft: PdfMenuDraft;
+  /** The language the printed menu is in now (picked, or the interface language). */
+  menuLanguage: PdfLanguage;
   logoUrl: string;
   hasOrderUrl: boolean;
   categoryNames: Record<string, string>;
   onChange: (patch: Partial<PdfMenuDraft>) => void;
+  onMenuLanguage: (language: PdfLanguage) => void;
 }
 
-export function StepDesign({ draft, logoUrl, hasOrderUrl, categoryNames, onChange }: StepDesignProps) {
+function templateName(tmpl: PageTemplateDefinition, locale: string): string {
+  return locale === "he" ? tmpl.nameHe : locale === "en" ? tmpl.nameEn : tmpl.nameAr;
+}
+
+export function StepDesign({ draft, menuLanguage, logoUrl, hasOrderUrl, categoryNames, onChange, onMenuLanguage }: StepDesignProps) {
+  const { t, locale } = useLocale();
   return (
     <div>
-      <h2 className="text-2xl font-bold text-dark-brown">اختر تصميم القائمة</h2>
-      <p className="mt-1 text-sm text-coffee/55">تصميم واحد لكل القائمة. يمكنك تغيير الألوان مباشرة.</p>
+      <h2 className="text-2xl font-bold text-dark-brown">{t("admin.pdfMenu.design.title")}</h2>
+      <p className="mt-1 text-sm text-coffee/55">{t("admin.pdfMenu.design.hint")}</p>
+
+      <div className="mt-5 rounded-2xl border border-beige-dark/15 bg-warm-white p-4" data-testid="pdf-menu-language">
+        <p id="pdf-menu-language-label" className="text-sm font-bold text-dark-brown">{t("admin.pdfMenu.design.language")}</p>
+        <p className="mt-0.5 text-xs text-coffee/50">{t("admin.pdfMenu.design.languageHint")}</p>
+        <div role="radiogroup" aria-labelledby="pdf-menu-language-label" className="mt-3 flex flex-wrap gap-2">
+          {MENU_LANGUAGE_OPTIONS.map((option) => {
+            const on = menuLanguage === option.id;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                lang={option.id}
+                dir={option.dir}
+                onClick={() => onMenuLanguage(option.id)}
+                className={cn(
+                  "min-h-11 rounded-full border px-4 py-2 text-sm font-semibold",
+                  on ? "border-[#E8A87C] bg-[#E8A87C] text-espresso" : "border-beige-dark/20 bg-[#FFF8F3] text-coffee"
+                )}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {WIZARD_TEMPLATES.map((tmpl) => (
@@ -36,17 +74,17 @@ export function StepDesign({ draft, logoUrl, hasOrderUrl, categoryNames, onChang
           >
             <TemplateThumbnail templateId={tmpl.id} />
             <p className="mt-2 flex items-center gap-2 text-sm font-bold text-dark-brown">
-              {tmpl.nameAr}
+              {templateName(tmpl, locale)}
               {tmpl.id === "elegant" && (
-                <span className="rounded-full bg-[#E8A87C]/20 px-1.5 py-0.5 text-[10px] font-bold text-[#9B4B5A]">موصى به</span>
+                <span className="rounded-full bg-[#E8A87C]/20 px-1.5 py-0.5 text-[10px] font-bold text-[#9B4B5A]">{t("admin.pdfMenu.recommended")}</span>
               )}
             </p>
-            <p className="line-clamp-2 text-[11px] text-coffee/50">{tmpl.descriptionAr}</p>
+            <p className="line-clamp-2 text-[11px] text-coffee/50">{t(`admin.pdfMenu.template.${tmpl.id}.desc`)}</p>
           </button>
         ))}
       </div>
 
-      <h3 className="mt-8 text-lg font-bold text-dark-brown">اختر الألوان</h3>
+      <h3 className="mt-8 text-lg font-bold text-dark-brown">{t("admin.pdfMenu.design.colors")}</h3>
       <div className="mt-3 flex flex-wrap gap-2">
         {PDF_COLOR_THEMES.map((theme) => (
           <button
@@ -58,12 +96,12 @@ export function StepDesign({ draft, logoUrl, hasOrderUrl, categoryNames, onChang
               draft.colorThemeId === theme.id ? "border-[#E8A87C] ring-2 ring-[#E8A87C]/25" : "border-beige-dark/15"
             )}
           >
-            <span className="flex -space-x-1 space-x-reverse">
+            <span className="flex -space-x-1 rtl:space-x-reverse">
               {theme.swatches.map((c) => (
                 <span key={c} className="h-4 w-4 rounded-full border border-white" style={{ background: c }} />
               ))}
             </span>
-            {theme.nameAr}
+            {t(`admin.pdfMenu.theme.${theme.id}`)}
           </button>
         ))}
         <button
@@ -74,7 +112,7 @@ export function StepDesign({ draft, logoUrl, hasOrderUrl, categoryNames, onChang
             draft.colorThemeId === "custom" ? "border-[#E8A87C] ring-2 ring-[#E8A87C]/25" : "border-beige-dark/15"
           )}
         >
-          مخصص
+          {t("admin.pdfMenu.design.custom")}
         </button>
       </div>
 
@@ -82,15 +120,15 @@ export function StepDesign({ draft, logoUrl, hasOrderUrl, categoryNames, onChang
         <div className="mt-4 grid grid-cols-2 gap-3 rounded-2xl bg-warm-white p-4 sm:grid-cols-5">
           {(
             [
-              ["primary", "أساسي"],
-              ["secondary", "ثانوي"],
-              ["background", "خلفية"],
-              ["text", "نص"],
-              ["accent", "تمييز"],
+              "primary",
+              "secondary",
+              "background",
+              "text",
+              "accent",
             ] as const
-          ).map(([key, label]) => (
+          ).map((key) => (
             <label key={key} className="text-xs text-coffee/60">
-              {label}
+              {t(`admin.pdfMenu.color.${key}`)}
               <input
                 type="color"
                 className="mt-1 h-10 w-full cursor-pointer rounded-lg border"
@@ -104,7 +142,7 @@ export function StepDesign({ draft, logoUrl, hasOrderUrl, categoryNames, onChang
 
       <div className="mt-6 space-y-4 rounded-2xl border border-beige-dark/15 bg-warm-white p-4">
         <div>
-          <p className="mb-2 text-sm font-bold text-dark-brown">الشعار</p>
+          <p className="mb-2 text-sm font-bold text-dark-brown">{t("admin.pdfMenu.design.logo")}</p>
           {logoUrl ? (
             <div className="mb-3 flex h-20 w-20 items-center justify-center overflow-hidden rounded-xl bg-[#FFF8F3]">
               <SafeMenuImage src={logoUrl} alt="" className="max-h-full max-w-full object-contain" style={{ maxHeight: "100%", maxWidth: "100%", objectFit: "contain" }} />
@@ -117,24 +155,24 @@ export function StepDesign({ draft, logoUrl, hasOrderUrl, categoryNames, onChang
               onUpload={async (file, onProgress) => uploadSettingsImage(file, "logo", onProgress)}
             />
           )}
-          <Toggle label="إظهار الشعار" checked={draft.showLogo} onChange={(v) => onChange({ showLogo: v })} />
+          <Toggle label={t("admin.pdfMenu.design.showLogo")} checked={draft.showLogo} onChange={(v) => onChange({ showLogo: v })} />
         </div>
-        <Toggle label="إضافة صفحة غلاف" checked={draft.showCover} onChange={(v) => onChange({ showCover: v })} />
+        <Toggle label={t("admin.pdfMenu.design.showCover")} checked={draft.showCover} onChange={(v) => onChange({ showCover: v })} />
         <Toggle
-          label={hasOrderUrl ? "إظهار QR للطلب" : "إظهار QR (أضف رابط المتجر)"}
+          label={hasOrderUrl ? t("admin.pdfMenu.design.showQr") : t("admin.pdfMenu.design.showQrNoUrl")}
           checked={draft.showQr}
           onChange={(v) => onChange({ showQr: v })}
         />
       </div>
 
       <details className="mt-5 rounded-2xl border border-beige-dark/15 bg-warm-white p-4">
-        <summary className="cursor-pointer text-sm font-semibold text-coffee/70">إعدادات متقدمة</summary>
-        <p className="mt-2 text-xs text-coffee/45">استخدم تصميمًا مختلفًا لصفحة معيّنة.</p>
+        <summary className="cursor-pointer text-sm font-semibold text-coffee/70">{t("admin.pdfMenu.advanced")}</summary>
+        <p className="mt-2 text-xs text-coffee/45">{t("admin.pdfMenu.design.pageTemplateHint")}</p>
         <div className="mt-3 space-y-2">
           {draft.pageOrder.map((page, index) => (
             <label key={page.id} className="flex items-center justify-between gap-3 text-sm">
               <span className="min-w-0 truncate font-medium text-dark-brown">
-                صفحة {index + 1} — {page.categoryIds.map((id) => categoryNames[id] ?? id).join("، ")}
+                {fillText(t("admin.pdfMenu.page"), { n: index + 1 })} — {page.categoryIds.map((id) => categoryNames[id] ?? id).join(locale === "ar" ? "، " : ", ")}
               </span>
               <select
                 className="rounded-xl border border-beige-dark/20 bg-[#FFF8F3] px-2 py-1 text-xs"
@@ -148,9 +186,9 @@ export function StepDesign({ draft, logoUrl, hasOrderUrl, categoryNames, onChang
                   })
                 }
               >
-                {WIZARD_TEMPLATES.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.nameAr}
+                {WIZARD_TEMPLATES.map((tmpl) => (
+                  <option key={tmpl.id} value={tmpl.id}>
+                    {templateName(tmpl, locale)}
                   </option>
                 ))}
               </select>

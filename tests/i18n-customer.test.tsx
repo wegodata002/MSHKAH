@@ -208,7 +208,8 @@ describe("business details in three languages", () => {
     expect(read("src/features/catalog/hero-banner.tsx")).toContain("localizedField(settings?.storeName, settings?.storeNameI18n, locale)");
     expect(read("src/lib/assistant/server-data.ts")).toContain("localizedField(settingsData?.address, settingsData?.addressI18n, locale)");
     expect(read("src/features/assistant/assistant-context.tsx")).toContain("localizedField(settings?.address, settings?.addressI18n, locale)");
-    expect(read("src/lib/pdf-menu/build-wizard-pages.ts").match(/localizedField\(settings\.storeName, settings\.storeNameI18n, "ar"\)/g)?.length).toBe(2);
+    // Printed menu: the business name in the menu's own language (since fix/i18n-print-menu; it was Arabic only).
+    expect(read("src/lib/pdf-menu/build-wizard-pages.ts")).toContain("localizedField(settings.storeName, settings.storeNameI18n, language)");
   });
 
   it("Settings form: a box per language, each in its own direction; Hebrew edits the saved field", async () => {
