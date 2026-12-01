@@ -31,6 +31,8 @@ export type OrderDashboardStats = {
   todayRevenue: number | null;
   cashRevenue: number | null;
   cardRevenue: number | null;
+  /** The same revenue by where it was taken (sums to todayRevenue). Null when payments have not loaded. */
+  paymentBreakdown: Record<PaymentBucket, number> | null;
   /** Total of orders still waiting for a cash payment (created in the period). */
   pendingRevenue: number;
   /** Number of orders behind pendingRevenue. */
@@ -88,7 +90,7 @@ function revenueForOrder(
   payments: VerifiedPayment[],
   period: OrderStatsPeriod,
   now: Date
-): { cash: number; card: number } | null {
+): { cash: number; card: number; bucket?: PaymentBucket } | null {
   if (isTestOrder(order) || operationalStatusOf(order) === "cancelled") return { cash: 0, card: 0 };
   const related = payments.filter((payment) => payment.orderId === order.id);
   const paidDocs = related.filter((payment) => payment.status === "paid");
@@ -103,7 +105,36 @@ function revenueForOrder(
   const refunded = related.reduce((sum, payment) => sum + (Number(payment.refundAmount) || 0), 0);
   const base = status === "refunded" ? 0 : Number(order.total) || Number(paidDocs[0]?.amount) || 0;
   const net = roundMoney(Math.max(0, base - refunded));
-  return isCardOrder(order, paidDocs) ? { cash: 0, card: net } : { cash: net, card: 0 };
+  const bucket = paymentBucket(order, paidDocs);
+  return CASH_BUCKETS.has(bucket) ? { cash: net, card: 0, bucket } : { cash: 0, card: net, bucket };
+}
+
+/**
+ * Where the money was taken, from how the order was actually paid (`paidVia`), so the counter's
+ * total matches the counter: cash / card at the counter, card on the site, and what the waiters and
+ * couriers took (cash / card). A paid order without `paidVia`: card on the site when it is a card
+ * order, otherwise cash at the counter (older orders).
+ */
+export const PAYMENT_BUCKETS = ["counterCash", "counterCard", "online", "waiterCash", "waiterCard", "courierCash", "courierCard"] as const;
+export type PaymentBucket = (typeof PAYMENT_BUCKETS)[number];
+const CASH_BUCKETS = new Set<PaymentBucket>(["counterCash", "waiterCash", "courierCash"]);
+const BUCKET_BY_PAID_VIA: Record<string, PaymentBucket> = {
+  cash_counter: "counterCash",
+  counter_card: "counterCard",
+  waiter_cash: "waiterCash",
+  waiter_card: "waiterCard",
+  courier_cash: "courierCash",
+  courier_card: "courierCard",
+};
+
+export function paymentBucket(order: Order, payments: VerifiedPayment[] = []): PaymentBucket {
+  const byPaidVia = order.paidVia ? BUCKET_BY_PAID_VIA[order.paidVia] : undefined;
+  if (byPaidVia) return byPaidVia;
+  return isCardOrder(order, payments) ? "online" : "counterCash";
+}
+
+function emptyBreakdown(): Record<PaymentBucket, number> {
+  return Object.fromEntries(PAYMENT_BUCKETS.map((b) => [b, 0])) as Record<PaymentBucket, number>;
 }
 
 export function computeOrderDashboard(
@@ -136,12 +167,14 @@ export function computeOrderDashboard(
   const paymentsKnown = payments !== null;
   let cashRevenue: number | null = paymentsKnown ? 0 : null;
   let cardRevenue: number | null = paymentsKnown ? 0 : null;
-  if (paymentsKnown && cashRevenue != null && cardRevenue != null) {
+  const paymentBreakdown = paymentsKnown ? emptyBreakdown() : null;
+  if (paymentsKnown && cashRevenue != null && cardRevenue != null && paymentBreakdown) {
     for (const order of business) {
       const part = revenueForOrder(order, payments, period, now);
       if (!part) continue;
       cashRevenue = roundMoney(cashRevenue + part.cash);
       cardRevenue = roundMoney(cardRevenue + part.card);
+      if (part.bucket) paymentBreakdown[part.bucket] = roundMoney(paymentBreakdown[part.bucket] + part.cash + part.card);
     }
   }
 
@@ -173,6 +206,7 @@ export function computeOrderDashboard(
     todayRevenue: cashRevenue == null || cardRevenue == null ? null : roundMoney(cashRevenue + cardRevenue),
     cashRevenue,
     cardRevenue,
+    paymentBreakdown,
     pendingRevenue,
     pendingCount: pendingOrders.length,
     averagePrepMinutes,

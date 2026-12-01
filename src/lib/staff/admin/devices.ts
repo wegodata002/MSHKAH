@@ -78,7 +78,7 @@ export type JoinResult =
 
 /**
  * A device scanned the waiters' QR. A device already joined with the current QR gets 90 more days
- * (same name); any other device is added as "טלפון מלצרית N".
+ * (same name); any other device is added as "מכשיר צוות N".
  */
 export async function joinWaiterDevice(
   db: Firestore,

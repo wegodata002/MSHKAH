@@ -5,7 +5,7 @@ import { requireServerSecret } from "@/lib/server-secrets";
  * The waiters' QR: `<store>/staff/join?k=<secret>`, printed and kept in the work area only.
  * Scanning it signs the device in to the waiter screen for 90 days (scanning again renews), with
  * no code and no "who is working now". Actions are recorded under the device's name
- * ("טלפון מלצרית 1").
+ * ("מכשיר צוות 1").
  *
  * The secret is kept server-side in `staffJoinKeys/waiter` (no browser access; the admin reads it
  * through the admin-only API to download and print it again). "Replace QR" makes a new secret and
@@ -16,7 +16,7 @@ export const WAITER_DEVICE_TTL_SECONDS = 90 * 24 * 60 * 60;
 /** 24 random bytes → 32 base64url characters. */
 export const JOIN_KEY_PATTERN = /^[A-Za-z0-9_-]{32}$/;
 export const JOIN_RATE_LIMIT = { windowSeconds: 15 * 60, limit: 20 } as const;
-export const WAITER_DEVICE_NAME_PREFIX = "טלפון מלצרית";
+export const WAITER_DEVICE_NAME_PREFIX = "מכשיר צוות";
 
 /** Stored in `staffJoinKeys/waiter` (server only). */
 export type WaiterJoinKeyDoc = {
@@ -51,7 +51,7 @@ export function waiterJoinUrl(storeOrigin: string, key: string): string {
   return `${storeOrigin.replace(/\/+$/, "")}/staff/join?k=${encodeURIComponent(key)}`;
 }
 
-/** "טלפון מלצרית N" with the lowest number not used by a connected device. */
+/** "מכשיר צוות N" (was "טלפון מלצרית N"; devices named before keep their name) with the lowest number not used by a connected device. */
 export function nextWaiterDeviceName(connectedNames: readonly string[]): string {
   const used = new Set<number>();
   for (const name of connectedNames) {

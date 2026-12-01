@@ -108,6 +108,51 @@ export function useWorkAlerts() {
   return { notify, soundReady, enableSound, visible, unseen };
 }
 
+/** Staff screens: how often to check while the page is seen, and while it is hidden (screen off, another app). */
+export const STAFF_POLL_VISIBLE_MS = 10_000;
+export const STAFF_POLL_HIDDEN_MS = 60_000;
+
+/** The next wait: short while the page is seen, long while it is hidden. */
+export function staffPollDelay(visibility: DocumentVisibilityState, visibleMs = STAFF_POLL_VISIBLE_MS, hiddenMs = STAFF_POLL_HIDDEN_MS): number {
+  return visibility === "visible" ? visibleMs : hiddenMs;
+}
+
+/**
+ * Checks for new work: now, then every 10 s while the page is seen and every 60 s while it is hidden
+ * (fewer reads; a new order may then beep up to a minute late), and right away when the page is seen
+ * again. One check at a time; the next one is planned when the last one ends.
+ */
+export function useStaffPolling(load: () => unknown, visibleMs = STAFF_POLL_VISIBLE_MS, hiddenMs = STAFF_POLL_HIDDEN_MS) {
+  useEffect(() => {
+    let stopped = false;
+    let timer: number | undefined;
+    const schedule = () => {
+      if (stopped) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(tick, staffPollDelay(document.visibilityState, visibleMs, hiddenMs));
+    };
+    const tick = () => {
+      if (stopped) return;
+      void Promise.resolve()
+        .then(load)
+        .catch(() => undefined)
+        .finally(schedule);
+    };
+    const onVisibility = () => {
+      window.clearTimeout(timer);
+      if (document.visibilityState === "visible") tick();
+      else schedule();
+    };
+    tick();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [load, visibleMs, hiddenMs]);
+}
+
 /** One per staff screen, shared by its tabs (one sound, one "turn on sound" button, one title count). */
 export type WorkAlerts = ReturnType<typeof useWorkAlerts>;
 

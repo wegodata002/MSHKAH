@@ -10,6 +10,61 @@ import { clientAdminFetch, isPermissionDenied } from "@/lib/auth/client-admin-fe
 import { createQrPngDataUrl } from "@/lib/admin-qr-image";
 import { ADMIN_QR_DOWNLOAD_PX, ADMIN_QR_PREVIEW_PX } from "@/lib/admin-qr-links";
 import { ADMIN_TRANSLATIONS } from "@/data/admin-translations";
+import { joinLinkForOrigin } from "@/lib/staff/join-link";
+
+/**
+ * Testing on a Vercel Preview (or the computer): the printed QR leads to the live store, so a device
+ * would join there. This shows the same link on the address the admin is open at — a small QR and a
+ * copy button. Nothing changes on the printed QR. Shown only when this is not the store's address.
+ */
+function DeviceLinkHere({ qrUrl }: { qrUrl: string }) {
+  const t = useT();
+  const [link, setLink] = useState<string | null>(null);
+  const [image, setImage] = useState("");
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    setLink(joinLinkForOrigin(qrUrl, window.location.origin));
+  }, [qrUrl]);
+  useEffect(() => {
+    let cancelled = false;
+    if (link) void createQrPngDataUrl(link, 180).then((url) => !cancelled && setImage(url));
+    return () => {
+      cancelled = true;
+    };
+  }, [link]);
+  if (!link) return null;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <div className="w-full rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900 dark:border-sky-400/30 dark:bg-sky-500/10 dark:text-sky-100" data-device-link-here>
+      <p className="font-semibold">{t("admin.waiterQr.hereTitle")}</p>
+      <p className="mt-1 text-xs opacity-80">{t("admin.waiterQr.hereHint")}</p>
+      <div className="mt-2 flex items-center gap-3">
+        {image ? (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img src={image} alt={t("admin.waiterQr.hereTitle")} className="h-28 w-28 shrink-0 rounded-lg bg-white p-1" data-device-link-here-qr />
+        ) : null}
+        <div className="min-w-0 flex-1">
+          <bdi dir="ltr" className="block truncate font-mono text-xs" data-device-link-here-url>
+            {link.replace(/k=.*/, "k=…")}
+          </bdi>
+          <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void copy()} data-device-link-here-copy>
+            {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+            {copied ? t("admin.qr.copied") : t("admin.qr.copy")}
+          </Button>
+        </div>
+      </div>
+      <p className="mt-2 text-xs opacity-80">{t("admin.waiterQr.hereVercel")}</p>
+    </div>
+  );
+}
 
 type WaiterQr = { url: string; version: number; createdAt: string; disconnected: number };
 
@@ -197,6 +252,7 @@ export function WaiterQrCard({ index = 0, allowReplace = true }: { index?: numbe
               <Lock className="h-3.5 w-3.5 shrink-0" />
               {t("admin.waiterQr.copyNote")}
             </p>
+            <DeviceLinkHere qrUrl={qr.url} />
             {printBlocked && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" data-waiter-qr-print-blocked>{t("admin.qr.tables.popupBlocked")}</p>}
             {allowReplace && confirming && (
               <div className="w-full rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800" data-waiter-qr-confirm>

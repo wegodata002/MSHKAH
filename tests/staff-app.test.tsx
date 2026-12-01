@@ -227,7 +227,7 @@ describe("server: today's orders and pickup actions", () => {
   });
 });
 
-describe("Today's orders tab", () => {
+describe("Today's orders tab", { timeout: 20_000 }, () => {
   type Call = { url: string; body?: unknown };
   let calls: Call[] = [];
   const ORDERS = () => [

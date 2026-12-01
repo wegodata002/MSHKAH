@@ -8,7 +8,7 @@ import { AdminCard } from "@/features/admin/components/admin-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLocale, useT } from "@/components/providers/locale-provider";
-import { clientAdminFetch } from "@/lib/auth/client-admin-fetch";
+import { clientAdminFetch, type AdminFetchResult } from "@/lib/auth/client-admin-fetch";
 import { COFFEE_MAX_ADD, type ScanSummary } from "@/lib/loyalty/coffee";
 import { CoffeeStamps } from "@/features/club/club-coffee-card";
 import { QrCamera } from "@/features/admin/club-scan/qr-camera";
@@ -24,11 +24,21 @@ function requestId(): string {
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+/** How the screen reaches the server: the admin (Firebase sign-in) or the staff device (its cookie). */
+export type ScanTransport = {
+  post: <T>(path: string, body: unknown) => Promise<AdminFetchResult<T>>;
+  scanPath: string;
+  coffeePath: string;
+};
+
+const ADMIN_TRANSPORT: ScanTransport = { post: clientAdminFetch, scanPath: "/api/admin/club/scan", coffeePath: "/api/admin/club/coffee" };
+
 /**
- * Staff "scan card" screen (Admin / Manager / Employee): camera or member number → name, member
- * number, masked email; coffee cups (+ cups, free cup), the 10% code "used", history with undo.
+ * Staff "scan card" screen (Admin / Manager / Employee, or a staff device): camera or member number →
+ * name, member number, masked email; coffee cups (+ cups, free cup), the 10% code "used", history
+ * with undo. On the staff screen (`embedded`) it has no admin page header.
  */
-export function ClubScanAdmin() {
+export function ClubScanAdmin({ transport = ADMIN_TRANSPORT, embedded = false }: { transport?: ScanTransport; embedded?: boolean } = {}) {
   const t = useT();
   const { locale } = useLocale();
   const [camera, setCamera] = useState(false);
@@ -55,7 +65,7 @@ export function ClubScanAdmin() {
     setMessage(null);
     setRecent(null);
     setConfirmCoupon(null);
-    const result = await clientAdminFetch<{ summary: ScanSummary }>("/api/admin/club/scan", input);
+    const result = await transport.post<{ summary: ScanSummary }>(transport.scanPath, input);
     setLoading(false);
     if (result.ok && result.data?.summary) {
       setSummary(result.data.summary);
@@ -70,7 +80,7 @@ export function ClubScanAdmin() {
     if (!summary) return;
     setBusy(true);
     setMessage(null);
-    const result = await clientAdminFetch<ActionAnswer>("/api/admin/club/coffee", { memberId: summary.member.id, ...body });
+    const result = await transport.post<ActionAnswer>(transport.coffeePath, { memberId: summary.member.id, ...body });
     setBusy(false);
     const answer = (result.data ?? {}) as ActionAnswer;
     if (answer.summary) setSummary(answer.summary);
@@ -92,7 +102,11 @@ export function ClubScanAdmin() {
 
   return (
     <div className="space-y-6">
-      <AdminPageHeader title={t("club3.scan.title")} subtitle={t("club3.scan.subtitle")} />
+      {embedded ? (
+        <h1 className="font-display text-2xl font-bold text-dark-brown">{t("club3.scan.title")}</h1>
+      ) : (
+        <AdminPageHeader title={t("club3.scan.title")} subtitle={t("club3.scan.subtitle")} />
+      )}
 
       <AdminCard>
         {camera ? (

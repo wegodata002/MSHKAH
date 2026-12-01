@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, Loader2, Pencil, Tablet, Unplug, X } from "lucide-react";
+import { Check, Loader2, Pencil, QrCode, Tablet, Unplug, X } from "lucide-react";
 import { useT } from "@/components/providers/locale-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { clientAdminFetch } from "@/lib/auth/client-admin-fetch";
 import type { StaffDeviceView } from "@/lib/staff/device";
+import { isActiveNow, sortDevicesByActivity } from "@/lib/staff/device-list";
 
 function dateTime(iso: string | null): string {
   if (!iso) return "—";
@@ -25,10 +26,13 @@ export function StaffDevicesSection() {
   const [busy, setBusy] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** "New QR": asks first — every device is disconnected and the printed QR stops working. */
+  const [confirmQr, setConfirmQr] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const result = await clientAdminFetch<{ devices: StaffDeviceView[] }>("/api/admin/staff", { action: "devices" });
-    setDevices(result.ok && result.data ? result.data.devices : []);
+    setDevices(result.ok && result.data ? sortDevicesByActivity(result.data.devices) : []);
   }, []);
 
   useEffect(() => {
@@ -42,6 +46,19 @@ export function StaffDevicesSection() {
     setBusy(null);
     if (result.ok) await load();
     else setError(t("admin.staff.error.generic"));
+  };
+
+  const replaceQr = async () => {
+    setBusy("qr");
+    setError(null);
+    setNotice(null);
+    const result = await clientAdminFetch<{ qr: { disconnected: number } }>("/api/admin/staff", { action: "rotate-waiter-qr" });
+    setBusy(null);
+    setConfirmQr(false);
+    if (result.ok && result.data) {
+      setNotice(t("admin.waiterQr.replaced").replace("{n}", String(result.data.qr.disconnected)));
+      await load();
+    } else setError(t("admin.staff.error.generic"));
   };
 
   const rename = async () => {
@@ -74,6 +91,32 @@ export function StaffDevicesSection() {
       </div>
 
       {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {notice && (
+        <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800" role="status" data-devices-notice>
+          {notice}
+        </p>
+      )}
+
+      {/* "New QR" here too (it was only on the QR page): asks first. */}
+      <div className="flex flex-wrap items-center gap-2" data-devices-new-qr>
+        {confirmQr ? (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-400/30 dark:bg-red-500/10 dark:text-red-200" role="alert">
+            <span>{t("admin.devices.newQrConfirm")}</span>
+            <Button type="button" size="sm" className="bg-red-700 text-white hover:bg-red-800" disabled={busy === "qr"} onClick={() => void replaceQr()} data-devices-new-qr-confirm>
+              {busy === "qr" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <QrCode className="h-3.5 w-3.5" />}
+              {t("admin.devices.newQrYes")}
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setConfirmQr(false)}>
+              {t("admin.staff.cancel")}
+            </Button>
+          </div>
+        ) : (
+          <Button type="button" size="sm" variant="outline" className="border-red-200 text-red-700 dark:border-red-400/40 dark:text-red-300" onClick={() => setConfirmQr(true)} data-devices-new-qr-start>
+            <QrCode className="h-3.5 w-3.5" />
+            {t("admin.devices.newQr")}
+          </Button>
+        )}
+      </div>
 
       {devices === null ? (
         <Loader2 className="h-5 w-5 animate-spin text-turquoise" />
@@ -102,7 +145,15 @@ export function StaffDevicesSection() {
               ) : (
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-semibold text-dark-brown">{device.name}</p>
+                    <p className="flex items-center gap-2 font-semibold text-dark-brown">
+                      {device.name}
+                      {isActiveNow(device.lastSeenAt) && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-200" data-device-active>
+                          <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden />
+                          {t("admin.devices.activeNow")}
+                        </span>
+                      )}
+                    </p>
                     <p className="text-xs text-coffee/60">
                       {t(device.source === "qr" ? "admin.devices.viaQr" : "admin.devices.viaCode")} ·{" "}
                       {t("admin.devices.lastSeen").replace("{when}", dateTime(device.lastSeenAt))} · {t("admin.devices.until").replace("{when}", dateTime(device.expiresAt))}

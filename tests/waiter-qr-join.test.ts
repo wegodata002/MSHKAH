@@ -41,9 +41,9 @@ describe("waiters' QR secret", () => {
 
   it("link and device names", () => {
     expect(waiterJoinUrl("https://mishkatcafe.dev/", "abc")).toBe("https://mishkatcafe.dev/staff/join?k=abc");
-    expect(nextWaiterDeviceName([])).toBe("טלפון מלצרית 1");
-    expect(nextWaiterDeviceName(["טלפון מלצרית 1", "טלפון מלצרית 3", "טאבלט בר"])).toBe("טלפון מלצרית 2");
-    expect(nextWaiterDeviceName(["טלפון מלצרית 1", "טלפון מלצרית 2"])).toBe("טלפון מלצרית 3");
+    expect(nextWaiterDeviceName([])).toBe("מכשיר צוות 1");
+    expect(nextWaiterDeviceName(["מכשיר צוות 1", "מכשיר צוות 3", "טאבלט בר"])).toBe("מכשיר צוות 2");
+    expect(nextWaiterDeviceName(["מכשיר צוות 1", "מכשיר צוות 2"])).toBe("מכשיר צוות 3");
   });
 });
 
@@ -59,7 +59,7 @@ describe("joining, renewing, replacing (in-memory database)", () => {
     expect(stored.keyHash).toBe(joinKeyHash(a.key));
   });
 
-  it("scan → connected for 90 days as 'טלפון מלצרית N'; a wrong or missing key connects nothing", async () => {
+  it("scan → connected for 90 days as 'מכשיר צוות N'; a wrong or missing key connects nothing", async () => {
     const { key } = await devices.getOrCreateWaiterJoinKey(db, { actor: "admin", now: NOW });
     expect(await devices.joinWaiterDevice(db, { key: newJoinKey(), now: NOW })).toEqual({ ok: false, code: "INVALID_KEY" });
     expect(await devices.joinWaiterDevice(db, { key: undefined, now: NOW })).toEqual({ ok: false, code: "INVALID_KEY" });
@@ -68,12 +68,12 @@ describe("joining, renewing, replacing (in-memory database)", () => {
     const two = await devices.joinWaiterDevice(db, { key, now: NOW });
     expect(one.ok && two.ok).toBe(true);
     if (!one.ok || !two.ok) return;
-    expect([one.device.name, two.device.name]).toEqual(["טלפון מלצרית 1", "טלפון מלצרית 2"]);
+    expect([one.device.name, two.device.name]).toEqual(["מכשיר צוות 1", "מכשיר צוות 2"]);
     expect(one.device.source).toBe("qr");
     expect(Date.parse(one.device.expiresAt) - NOW.getTime()).toBe(90 * DAY);
     expect(one.cookie.maxAgeSeconds).toBe(90 * 24 * 60 * 60);
     const seen = await devices.readStaffDevice(db, one.cookie.value, NOW);
-    expect(seen?.name).toBe("טלפון מלצרית 1");
+    expect(seen?.name).toBe("מכשיר צוות 1");
   });
 
   it("scanning again on the same device renews it (same device, same name, 90 days from now)", async () => {
@@ -85,7 +85,7 @@ describe("joining, renewing, replacing (in-memory database)", () => {
     if (!again.ok) throw new Error("renew");
     expect(again.renewed).toBe(true);
     expect(again.device.id).toBe(first.device.id);
-    expect(again.device.name).toBe("טלפון מלצרית 1");
+    expect(again.device.name).toBe("מכשיר צוות 1");
     expect(Date.parse(again.device.expiresAt) - later.getTime()).toBe(90 * DAY);
     expect(readDeviceSession(again.cookie.value, later.getTime())?.deviceId).toBe(first.device.id);
     expect((await devices.listDevices(db, later)).length).toBe(1);
@@ -117,8 +117,8 @@ describe("joining, renewing, replacing (in-memory database)", () => {
     expect(await devices.joinWaiterDevice(db, { key: oldKey, now: NOW })).toEqual({ ok: false, code: "INVALID_KEY" });
     // An old QR device scanning the new QR is added again (its old sign-in is not renewed).
     const back = await devices.joinWaiterDevice(db, { key: next.key, deviceCookie: a.cookie.value, now: NOW });
-    expect(back.ok && !back.renewed && back.device.name === "טלפון מלצרית 1").toBe(true);
-    expect((await devices.listDevices(db, NOW)).map((d) => d.name).sort()).toEqual(["טאבלט בר", "טלפון מלצרית 1"]);
+    expect(back.ok && !back.renewed && back.device.name === "מכשיר צוות 1").toBe(true);
+    expect((await devices.listDevices(db, NOW)).map((d) => d.name).sort()).toEqual(["טאבלט בר", "מכשיר צוות 1"]);
   });
 
   it("rename and disconnect one device", async () => {

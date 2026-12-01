@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Armchair, Loader2, PlusCircle, ReceiptText, Tablet } from "lucide-react";
+import { Armchair, Loader2, PlusCircle, ReceiptText, ScanLine, ShoppingBag, Tablet } from "lucide-react";
 import { useLocale, useT } from "@/components/providers/locale-provider";
 import { cn } from "@/lib/utils";
 import { tableAreaName, tablesByArea, type DineInTable } from "@/lib/fulfillment/settings";
@@ -9,24 +9,45 @@ import { WaiterTables } from "@/features/staff/waiter-tables";
 import { WaiterNewOrder } from "@/features/staff/waiter-new-order";
 import { TodayOrders } from "@/features/staff/today-orders";
 import { SoundButton } from "@/features/staff/sound-button";
+import { ClubScanAdmin, type ScanTransport } from "@/features/admin/club-scan/club-scan-admin";
+import type { AdminFetchResult } from "@/lib/auth/client-admin-fetch";
 // The screen stays on through the tables tab (always mounted): useScreenWakeLock there.
 import { useWorkAlerts } from "@/features/staff/use-work-alerts";
 
-export type StaffTab = "tables" | "orders" | "new";
+export type StaffTab = "tables" | "orders" | "new" | "scan";
 const TABS: { id: StaffTab; icon: typeof Armchair }[] = [
   { id: "tables", icon: Armchair },
   { id: "orders", icon: ReceiptText },
   { id: "new", icon: PlusCircle },
+  { id: "scan", icon: ScanLine },
 ];
+const TAB_IDS = new Set<string>(TABS.map((tab) => tab.id));
+
+/** The club card from a staff device: its cookie signs the request (no Firebase sign-in). */
+async function staffPost<T>(path: string, body: unknown): Promise<AdminFetchResult<T>> {
+  try {
+    const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const data = (await res.json().catch(() => undefined)) as T | undefined;
+    return { ok: res.ok, status: res.status, data };
+  } catch {
+    return { ok: false, status: 0 };
+  }
+}
+export const STAFF_SCAN_TRANSPORT: ScanTransport = { post: staffPost, scanPath: "/api/staff/club/scan", coffeePath: "/api/staff/club/coffee" };
 /** The tab this device opens on (kept on the device). */
 export const STAFF_TAB_KEY = "mishkat-staff-tab";
 
-/** "New order" tab: pick a table, then the same order form as from a table. */
+/**
+ * "New order" tab: at a table (pick the table) or pickup at the counter (the customer's name, phone
+ * optional; paid at the counter) — then the same order form. No delivery from here.
+ */
 function NewOrderTab({ onSignedOut, onSent }: { onSignedOut: () => void; onSent: (orderNumber: string) => void }) {
   const t = useT();
   const { locale } = useLocale();
   const [data, setData] = useState<{ tables: DineInTable[]; dineInEnabled: boolean } | null>(null);
+  const [kind, setKind] = useState<"dine_in" | "pickup">("dine_in");
   const [table, setTable] = useState<DineInTable | null>(null);
+  const [ordering, setOrdering] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -50,14 +71,18 @@ function NewOrderTab({ onSignedOut, onSent }: { onSignedOut: () => void; onSent:
       </div>
     );
   }
-  if (table) {
+  if (ordering) {
     return (
       <WaiterNewOrder
-        table={table}
-        onBack={() => setTable(null)}
+        table={kind === "pickup" ? null : table}
+        onBack={() => {
+          setOrdering(false);
+          setTable(null);
+        }}
         onSignedOut={onSignedOut}
         onSent={(orderNumber) => {
           onSent(orderNumber);
+          setOrdering(false);
           setTable(null);
           setNotice(t("waiter.newOrder.sent").replace("{number}", orderNumber));
         }}
@@ -69,12 +94,49 @@ function NewOrderTab({ onSignedOut, onSent }: { onSignedOut: () => void; onSent:
       <h1 id="new-order-title" className="mb-1 font-display text-2xl font-bold text-dark-brown">
         {t("staffApp.tab.new")}
       </h1>
-      <p className="mb-4 text-sm text-coffee/65">{t("staffApp.pickTable")}</p>
+      <div role="radiogroup" aria-label={t("staffApp.orderKind")} className="mb-4 grid max-w-md grid-cols-2 gap-2">
+        {(["dine_in", "pickup"] as const).map((value) => (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={kind === value}
+            onClick={() => setKind(value)}
+            data-order-kind={value}
+            className={cn(
+              "flex h-12 items-center justify-center gap-2 rounded-xl border-2 font-bold",
+              kind === value ? "border-turquoise bg-turquoise text-white" : "border-beige-dark/40 bg-warm-white text-dark-brown"
+            )}
+          >
+            {value === "pickup" ? <ShoppingBag className="h-4 w-4" /> : <Armchair className="h-4 w-4" />}
+            {t(value === "pickup" ? "staffApp.kind.pickup" : "staffApp.kind.table")}
+          </button>
+        ))}
+      </div>
       {notice && (
         <p className="mb-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800" role="status" data-order-sent>
           {notice}
         </p>
       )}
+      {kind === "pickup" ? (
+        <div className="max-w-md rounded-2xl bg-warm-white p-4 shadow-soft" data-pickup-start>
+          <p className="text-sm text-coffee/70">{t("staffApp.pickupHint")}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setNotice(null);
+              setOrdering(true);
+            }}
+            className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-turquoise font-bold text-white"
+            data-pickup-begin
+          >
+            <ShoppingBag className="h-5 w-5" />
+            {t("staffApp.pickupBegin")}
+          </button>
+        </div>
+      ) : (
+        <>
+      <p className="mb-3 text-sm text-coffee/65">{t("staffApp.pickTable")}</p>
       {!data.dineInEnabled && <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">{t("waiter.dineInOff")}</p>}
       {tablesByArea(data.tables).map((group) => (
         <div key={group.area} className="mb-4">
@@ -88,6 +150,7 @@ function NewOrderTab({ onSignedOut, onSent }: { onSignedOut: () => void; onSent:
                   onClick={() => {
                     setNotice(null);
                     setTable(tb);
+                    setOrdering(true);
                   }}
                   data-pick-table={tb.id}
                   className="flex h-16 w-full items-center justify-center rounded-2xl border-2 border-beige-dark/40 bg-warm-white text-xl font-bold text-dark-brown shadow-soft disabled:opacity-50"
@@ -99,6 +162,8 @@ function NewOrderTab({ onSignedOut, onSent }: { onSignedOut: () => void; onSent:
           </ul>
         </div>
       ))}
+        </>
+      )}
     </section>
   );
 }
@@ -130,7 +195,7 @@ function TabButton({ tab, active, badge, onSelect, children }: { tab: StaffTab; 
 
 /**
  * The staff screen for a device that joined with the staff QR (store iPad, a waiter's phone): one
- * screen, three tabs — tables, today's orders, new order. One sound for all tabs; every tab keeps
+ * screen, four tabs — tables, today's orders, new order, club card. One sound for all tabs; every tab keeps
  * checking in the background so new work still beeps. iPad / desktop: tabs in a side rail; phone: a
  * bottom bar.
  */
@@ -144,7 +209,7 @@ export function StaffApp({ deviceName, onSignedOut }: { deviceName: string; onSi
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(STAFF_TAB_KEY);
-      if (saved === "tables" || saved === "orders" || saved === "new") setTab(saved);
+      if (saved && TAB_IDS.has(saved)) setTab(saved as StaffTab);
     } catch {
       // not kept on this device
     }
@@ -198,6 +263,10 @@ export function StaffApp({ deviceName, onSignedOut }: { deviceName: string; onSi
         </div>
         <div role="tabpanel" id="staff-panel-new" aria-labelledby="staff-tab-new" hidden={tab !== "new"}>
           {tab === "new" ? <NewOrderTab onSignedOut={onSignedOut} onSent={onSent} /> : null}
+        </div>
+        <div role="tabpanel" id="staff-panel-scan" aria-labelledby="staff-tab-scan" hidden={tab !== "scan"}>
+          {/* The camera only while this tab is open. */}
+          {tab === "scan" ? <ClubScanAdmin transport={STAFF_SCAN_TRANSPORT} embedded /> : null}
         </div>
       </div>
     </div>

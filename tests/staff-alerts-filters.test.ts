@@ -104,9 +104,10 @@ describe("wiring", () => {
       expect(src, file).toContain("useWorkAlerts()");
       expect(src, file).toContain("<SoundButton");
     }
-    for (const file of ["src/features/staff/courier-deliveries.tsx", "src/features/staff/waiter-tables.tsx", "src/features/staff/today-orders.tsx"]) {
-      expect(read(file), file).toMatch(/setInterval\(\(\) => void load\(\), (COURIER|WAITER|TODAY)_POLL_MS\)/);
-    }
+    expect(read("src/features/staff/courier-deliveries.tsx")).toMatch(/setInterval\(\(\) => void load\(\), COURIER_POLL_MS\)/);
+    // Staff device tabs: 10 s while seen, 60 s while hidden (useStaffPolling).
+    expect(read("src/features/staff/waiter-tables.tsx")).toContain("useStaffPolling(load, WAITER_POLL_MS)");
+    expect(read("src/features/staff/today-orders.tsx")).toContain("useStaffPolling(load, TODAY_POLL_MS)");
     expect(read("src/features/staff/waiter-tables.tsx")).not.toContain("useWorkAlerts()");
     expect(read("src/features/staff/courier-deliveries.tsx")).toContain("newCourierWork(known.current, list)");
     expect(read("src/features/staff/waiter-tables.tsx")).toContain("newWaiterWork(lastStages.current, json.orders, sentHere.current)");
