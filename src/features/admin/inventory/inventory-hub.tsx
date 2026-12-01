@@ -69,16 +69,28 @@ type InventoryPane = "products" | "ledger" | "alerts" | "categories";
 type PurchasePane = "invoices" | "suppliers" | "compare";
 type PosPane = "excel" | "z" | "history";
 
-export function InventorySection(props: InventoryHubProps & {
+type InventorySectionProps = InventoryHubProps & {
   pane: InventoryPane;
   /** From the admin search: the search filled in and the item whose details open. */
   initialSearch?: string;
   initialDetailsId?: string;
-}) {
-  const t = useT();
+};
+
+/**
+ * "Categories" is its own panel; the other panes share the items table. Two components, so every
+ * hook below runs on every render (Rules of Hooks). An early return before them only held because
+ * the one hook above it read context; a stateful hook there would crash the switch to Categories
+ * ("Rendered fewer hooks than expected").
+ */
+export function InventorySection(props: InventorySectionProps) {
   if (props.pane === "categories") {
     return <IngredientCategoriesPanel ingredients={props.ingredients} movements={props.movements} onToast={props.onToast} />;
   }
+  return <InventoryItemsSection {...props} />;
+}
+
+function InventoryItemsSection(props: InventorySectionProps) {
+  const t = useT();
   const adminPath = useAdminPath();
   const [search, setSearch] = useState(props.initialSearch ?? "");
   const [missingOnly, setMissingOnly] = useState(false);
