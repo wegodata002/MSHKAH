@@ -6,12 +6,12 @@ import { useLocale, useT } from "@/components/providers/locale-provider";
 import { formatPrice, cn } from "@/lib/utils";
 import { tableAreaName, tableDisplayName, tablesByArea, type DineInTable, type TableArea } from "@/lib/fulfillment/settings";
 import { WaiterNewOrder } from "@/features/staff/waiter-new-order";
-import { useScreenWakeLock, useSeenHighlight, type WorkAlerts } from "@/features/staff/use-work-alerts";
+import { STAFF_POLL_VISIBLE_MS, useScreenWakeLock, useSeenHighlight, useStaffPolling, type WorkAlerts } from "@/features/staff/use-work-alerts";
 import { newWaiterWork } from "@/lib/staff/alerts";
 import { tableHasWork, summarizeTable, type PaidWith, type TableSummary, type WaiterOrder } from "@/lib/waiter/tables";
 
-/** How often the waiter screen asks for updates (all waiters see each other's changes). */
-export const WAITER_POLL_MS = 10_000;
+/** How often the waiter screen asks for updates while it is seen (all waiters see each other's changes). */
+export const WAITER_POLL_MS = STAFF_POLL_VISIBLE_MS;
 /** Left over from "Who is working now?" (removed): cleared from the device. */
 const OLD_DEVICE_WAITER_KEY = "mishkat-device-waiter";
 /** "Only tables with work": kept on this device until turned off. */
@@ -252,17 +252,8 @@ export function WaiterTables({
     }
   }, [flashOrder, notify, onSignedOut, sentHere]);
 
-  useEffect(() => {
-    void load();
-    // Also in the background, so new work still alerts (the browser may slow this to about once a minute).
-    const timer = window.setInterval(() => void load(), WAITER_POLL_MS);
-    const onVisible = () => document.visibilityState === "visible" && void load();
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [load]);
+  // Every 10 s while seen, every 60 s while hidden (still alerts, with fewer reads), at once when seen again.
+  useStaffPolling(load, WAITER_POLL_MS);
 
   const groups = useMemo(() => tablesByArea(data?.tables ?? []), [data?.tables]);
   const summaries = useMemo(() => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
+import { useCallback, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { Bike, Check, Banknote, Loader2, PackageCheck, ShoppingBag, UtensilsCrossed } from "lucide-react";
 import { useLocale, useT } from "@/components/providers/locale-provider";
 import { cn, formatPrice } from "@/lib/utils";
@@ -14,11 +14,11 @@ import {
   type TypeFilter,
 } from "@/lib/staff/today-orders";
 import { PaySheet } from "@/features/staff/waiter-tables";
-import { useSeenHighlight, type WorkAlerts } from "@/features/staff/use-work-alerts";
+import { STAFF_POLL_VISIBLE_MS, useSeenHighlight, useStaffPolling, type WorkAlerts } from "@/features/staff/use-work-alerts";
 import type { PaidWith } from "@/lib/waiter/tables";
 
-/** How often "Today's orders" asks for updates. */
-export const TODAY_POLL_MS = 10_000;
+/** How often "Today's orders" asks for updates while it is seen (60 s while hidden). */
+export const TODAY_POLL_MS = STAFF_POLL_VISIBLE_MS;
 
 const TYPE_FILTERS: TypeFilter[] = ["all", "dine_in", "pickup", "delivery"];
 const STAGE_FILTERS: StageFilter[] = ["all", "new", "preparing", "ready", "done"];
@@ -224,16 +224,8 @@ export function TodayOrders({
     }
   }, [flashOrders, notify, onNewCount, onSignedOut, sentHere]);
 
-  useEffect(() => {
-    void load();
-    const timer = window.setInterval(() => void load(), TODAY_POLL_MS);
-    const onVisible = () => document.visibilityState === "visible" && void load();
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [load]);
+  // Every 10 s while seen, every 60 s while hidden, at once when seen again.
+  useStaffPolling(load, TODAY_POLL_MS);
 
   const counts = useMemo(() => staffOrderCounts(orders ?? [], type, stage), [orders, type, stage]);
   const shown = useMemo(() => filterStaffOrders(orders ?? [], type, stage), [orders, type, stage]);

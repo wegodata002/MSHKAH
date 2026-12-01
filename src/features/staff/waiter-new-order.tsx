@@ -100,7 +100,8 @@ export function WaiterNewOrder({
   onSent,
   onSignedOut,
 }: {
-  table: DineInTable;
+  /** The table; null = pickup at the counter (staff screen: paid at the counter, as soon as possible). */
+  table: DineInTable | null;
   onBack: () => void;
   onSent: (orderNumber: string) => void;
   onSignedOut: () => void;
@@ -168,6 +169,8 @@ export function WaiterNewOrder({
         return items ? t("waiter.newOrder.error.unavailable").replace("{items}", items) : t("checkout.productMissing");
       case "DINE_IN_UNAVAILABLE":
         return t("waiter.newOrder.error.closed");
+      case "PICKUP_CLOSED":
+        return t("staffApp.pickupClosed");
       case "UNKNOWN_TABLE":
         return t("checkout.unknownTable");
       case "INVALID_PHONE":
@@ -192,7 +195,7 @@ export function WaiterNewOrder({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          tableId: table.id,
+          ...(table ? { tableId: table.id } : { type: "pickup" }),
           customerName: name.trim(),
           phone: phone.trim() || undefined,
           notes: notes.trim() || undefined,
@@ -242,14 +245,14 @@ export function WaiterNewOrder({
         {step === "details" ? t("waiter.newOrder.backToMenu") : t("courier.cancel")}
       </button>
       <h2 className="font-display text-lg font-bold text-dark-brown">
-        {t("waiter.newOrder.title")} · {tableDisplayName(table, locale)}
+        {t("waiter.newOrder.title")} · {table ? tableDisplayName(table, locale) : t("staffApp.pickupOrder")}
       </h2>
     </div>
   );
 
   if (step === "details") {
     return (
-      <div data-new-order={table.id} data-step="details">
+      <div data-new-order={table?.id ?? "pickup"} data-step="details">
         {header}
         <ul className="space-y-2" data-order-lines>
           {lines.map((l) => (
@@ -343,7 +346,7 @@ export function WaiterNewOrder({
   }
 
   return (
-    <div data-new-order={table.id} data-step="menu">
+    <div data-new-order={table?.id ?? "pickup"} data-step="menu">
       {header}
       <div className="relative mb-3">
         <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-coffee/40" />

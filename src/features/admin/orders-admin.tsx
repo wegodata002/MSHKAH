@@ -39,9 +39,14 @@ import {
   computeOrderDashboard,
   isAwaitingCashPayment,
   matchesOperationalFilter,
+  PAYMENT_BUCKETS,
   type OrderStatsPeriod,
+  type PaymentBucket,
   type VerifiedPayment,
 } from "@/lib/orders/dashboard";
+
+/** Always shown in the revenue box; the waiter / courier lines only when they took money. */
+const MAIN_BUCKETS = new Set<PaymentBucket>(["counterCash", "counterCard", "online"]);
 import {
   OPERATIONAL_FILTERS,
   type OperationalOrderStatus,
@@ -473,6 +478,17 @@ export function OrdersAdmin() {
             <p className="mt-1 text-[11px] leading-4 text-coffee/50">
               {t("admin.orders.cashCard").replace("{cash}", displayPrice(stats.cashRevenue)).replace("{card}", displayPrice(stats.cardRevenue))}
             </p>
+          )}
+          {/* Where the money was taken: the counter's three lines always, waiters / couriers when they took any. */}
+          {stats.paymentBreakdown && (
+            <dl className="mt-2 space-y-0.5 border-t border-beige-dark/15 pt-2 text-[12px] leading-5" data-payment-breakdown>
+              {PAYMENT_BUCKETS.filter((bucket) => MAIN_BUCKETS.has(bucket) || (stats.paymentBreakdown?.[bucket] ?? 0) > 0).map((bucket) => (
+                <div key={bucket} className="flex items-baseline justify-between gap-2" data-payment-bucket={bucket}>
+                  <dt className="text-coffee/65">{t(`admin.orders.pay.${bucket}`)}</dt>
+                  <dd className="font-semibold tabular-nums text-dark-brown">{displayPrice(stats.paymentBreakdown?.[bucket] ?? 0)}</dd>
+                </div>
+              ))}
+            </dl>
           )}
           <p className="mt-1 text-[11px] leading-4 text-coffee/40">{t("admin.orders.kpi.revenueHint")}</p>
           {!statsUnavailable && !(loading && orders.length === 0) && (

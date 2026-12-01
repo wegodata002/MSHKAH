@@ -4,7 +4,7 @@ import type { FulfillmentSettings } from "@/lib/fulfillment/settings";
 import type { OpeningHours } from "@/lib/settings/opening-hours";
 import {
   buildServerOrder,
-  createOrderRequestSchema,
+  staffOrderRequestSchema,
   generateOrderNumber,
   type CatalogProduct,
   type OrderBuildError,
@@ -35,7 +35,9 @@ const waiterModifiers = z
   .optional();
 
 const waiterOrderSchema = z.object({
-  tableId: z.string().trim().min(1).max(100),
+  /** At a table (default), or pickup at the counter (staff screen; paid at the counter, as soon as possible). */
+  type: z.enum(["dine_in", "pickup"]).default("dine_in"),
+  tableId: z.string().trim().min(1).max(100).optional(),
   customerName: z.string().trim().min(1).max(120),
   phone: z.string().trim().max(40).optional(),
   notes: z.string().trim().max(500).optional(),
@@ -91,20 +93,22 @@ export async function handleWaiterOrder(body: unknown, actor: string, deps: Wait
   const parsed = waiterOrderSchema.safeParse(body);
   if (!parsed.success) return { status: 400, body: { ok: false, code: "INVALID" } };
   const input = parsed.data;
+  if (input.type === "dine_in" && !input.tableId) return { status: 400, body: { ok: false, code: "INVALID" } };
 
   // The phone is optional; one that is given must be a real number.
   const given = input.phone?.trim() ?? "";
   const phone = given ? normalizeIsraeliPhone(given) : "";
   if (phone === null) return { status: 400, body: { ok: false, code: "INVALID_PHONE" } };
 
-  const request = createOrderRequestSchema.safeParse({
+  const request = staffOrderRequestSchema.safeParse({
     items: input.items,
     ...(input.bundles && input.bundles.length > 0 ? { bundles: input.bundles } : {}),
     customer: { name: input.customerName, phone },
     notes: input.notes || undefined,
     locale: input.locale,
-    payment: "table",
-    fulfillment: { type: "dine_in", tableId: input.tableId },
+    ...(input.type === "pickup"
+      ? { payment: "counter" as const, fulfillment: { type: "pickup" as const } }
+      : { payment: "table" as const, fulfillment: { type: "dine_in" as const, tableId: input.tableId! } }),
   });
   if (!request.success) return { status: 400, body: { ok: false, code: "INVALID" } };
 

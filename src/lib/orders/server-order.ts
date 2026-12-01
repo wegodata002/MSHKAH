@@ -46,7 +46,7 @@ const modifierSchema = z.object({
   kitchenNote: z.string().max(300).optional(),
 });
 
-export const createOrderRequestSchema = z.object({
+const orderRequestFields = z.object({
   items: z
     .array(
       z.object({
@@ -114,14 +114,28 @@ export const createOrderRequestSchema = z.object({
       tableId: z.string().trim().min(1).max(100),
     }),
   ]),
-}).superRefine((request, ctx) => {
+});
+
+type OrderRequestFields = z.infer<typeof orderRequestFields>;
+const notEmpty = (request: OrderRequestFields, ctx: z.RefinementCtx) => {
   if (request.items.length + (request.bundles?.length ?? 0) === 0) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["items"], message: "empty order" });
   }
+};
+
+/** A customer's order (the site): pickup and delivery need a phone. */
+export const createOrderRequestSchema = orderRequestFields.superRefine((request, ctx) => {
+  notEmpty(request, ctx);
   if (request.fulfillment.type !== "dine_in" && !request.customer.phone) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["customer", "phone"], message: "phone required" });
   }
 });
+
+/**
+ * An order a staff member enters on a joined staff device (table or pickup at the counter): the
+ * customer is standing there, so the phone is optional. Never used by the site's order route.
+ */
+export const staffOrderRequestSchema = orderRequestFields.superRefine(notEmpty);
 
 export type CreateOrderRequest = z.infer<typeof createOrderRequestSchema>;
 export type FulfillmentType = CreateOrderRequest["fulfillment"]["type"];
