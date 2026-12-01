@@ -1,9 +1,13 @@
 import { emailShell, escapeHtml } from "@/lib/email/templates";
 import { giftLabel, type GiftTerms } from "@/lib/loyalty/gift";
+import { isolateEmailAmount } from "@/lib/email/price";
 
-/** "₪15" / "₪7.50" in the emails (no locale formatting library needed). */
+/**
+ * "₪15" / "₪7.50" in the emails (no locale formatting library needed), kept in that order in
+ * right-to-left text: without the isolate, Arabic shows "15₪".
+ */
 export function emailIls(n: number): string {
-  return `₪${Number.isInteger(n) ? String(n) : n.toFixed(2)}`;
+  return isolateEmailAmount(`₪${Number.isInteger(n) ? String(n) : n.toFixed(2)}`);
 }
 
 /**
@@ -24,6 +28,8 @@ export function clubEmailLocale(value: unknown): ClubEmailLocale {
 const DATE_LOCALES: Record<ClubEmailLocale, string> = { he: "he-IL", ar: "ar-u-nu-latn", en: "en-GB" };
 
 /** 24.12.2026 / 24/12/2026, in Israel time. */
+const RLM_MARKS = new RegExp(String.fromCharCode(0x200f), "g");
+
 export function formatClubDate(iso: string, locale: ClubEmailLocale): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
@@ -32,7 +38,11 @@ export function formatClubDate(iso: string, locale: ClubEmailLocale): string {
     month: "numeric",
     year: "numeric",
     timeZone: "Asia/Jerusalem",
-  }).format(date);
+  })
+    .format(date)
+    // Arabic puts right-to-left marks (U+200F) between the parts; inside the LTR span they reorder
+    // "31/12/2026" into "312026/12/". The digits and slashes read correctly without them.
+    .replace(RLM_MARKS, "");
 }
 
 const CODE_TEXT = {
@@ -114,7 +124,7 @@ const WELCOME_TEXT = {
     preheader: "החברות שלך פעילה — צפה בכרטיס המועדון",
     title: (greeting: string) => `ברוך הבא למועדון משקאת${greeting}`,
     active: (earn: string) => `החברות שלך פעילה. בכל רכישה תצבור <strong>${earn}</strong>.`,
-    earn: (points: number, ils: string) => (points === 1 ? `נקודה על כל ₪${ils}` : `${points} נקודות על כל ₪${ils}`),
+    earn: (points: number, price: string) => (points === 1 ? `נקודה על כל ${price}` : `${points} נקודות על כל ${price}`),
     pointValue: (v: string) => `כל נקודה שווה ${v}`,
     memberNo: "מספר חבר",
     giftTitle: (g: string) => `המתנה שלך: ${g} הנחה`,
@@ -137,8 +147,8 @@ const WELCOME_TEXT = {
     preheader: "عضويتكم فعّالة — شاهدوا بطاقة النادي",
     title: (greeting: string) => `أهلًا بكم في نادي مشكاة${greeting}`,
     active: (earn: string) => `عضويتكم فعّالة. مع كل عملية شراء تجمعون <strong>${earn}</strong>.`,
-    earn: (points: number, ils: string) =>
-      points === 1 ? `نقطة على كل ₪${ils}` : points <= 10 ? `${points} نقاط على كل ₪${ils}` : `${points} نقطة على كل ₪${ils}`,
+    earn: (points: number, price: string) =>
+      points === 1 ? `نقطة على كل ${price}` : points <= 10 ? `${points} نقاط على كل ${price}` : `${points} نقطة على كل ${price}`,
     pointValue: (v: string) => `كل نقطة تساوي ${v}`,
     memberNo: "رقم العضوية",
     giftTitle: (g: string) => `هديتكم: خصم ${g}`,
@@ -161,7 +171,7 @@ const WELCOME_TEXT = {
     preheader: "Your membership is active. See your club card",
     title: (greeting: string) => `Welcome to the Mishkat Club${greeting}`,
     active: (earn: string) => `Your membership is active. You earn <strong>${earn}</strong> you spend.`,
-    earn: (points: number, ils: string) => `${points} ${points === 1 ? "point" : "points"} for every ₪${ils}`,
+    earn: (points: number, price: string) => `${points} ${points === 1 ? "point" : "points"} for every ${price}`,
     pointValue: (v: string) => `Each point is worth ${v}`,
     memberNo: "Member number",
     giftTitle: (g: string) => `Your gift: ${g} off`,
@@ -200,7 +210,7 @@ export function renderClubWelcomeEmail(input: {
   const safeUrl = escapeHtml(input.accountUrl);
   const spendIls = input.earn.spendIls;
   const earnPoints = Number.isInteger(input.earn.points) && input.earn.points >= 1 ? input.earn.points : 1;
-  const earn = w.earn(earnPoints, Number.isInteger(spendIls) ? String(spendIls) : spendIls.toFixed(2));
+  const earn = w.earn(earnPoints, emailIls(spendIls));
   const pointValue = input.pointValueIls && input.pointValueIls > 0 ? w.pointValue(emailIls(input.pointValueIls)) : "";
   const greeting = input.displayName?.trim() ? `, ${escapeHtml(input.displayName.trim())}` : "";
   const coupon = input.coupon;

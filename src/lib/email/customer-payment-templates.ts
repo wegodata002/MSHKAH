@@ -1,6 +1,7 @@
 import { BRAND_COLORS } from "@/lib/brand";
 import { emailShell, escapeHtml, type OrderEmailBase } from "@/lib/email/templates";
 import { getPublicSiteUrl } from "@/lib/email/config";
+import { formatEmailPrice } from "@/lib/email/price";
 
 const COLORS = {
   primary: BRAND_COLORS.primary,
@@ -8,10 +9,6 @@ const COLORS = {
 };
 
 type MailLocale = "ar" | "he" | "en";
-
-function formatIls(amount: number): string {
-  return `${amount.toFixed(2)} ₪`;
-}
 
 function copy(locale: MailLocale) {
   if (locale === "ar") {
@@ -69,7 +66,7 @@ function itemsText(items: OrderEmailBase["items"]): string {
   return items
     .map((item) => {
       const extras = item.modifiers?.map((m) => m.optionName).filter(Boolean).join(", ");
-      return `${item.quantity}× ${item.productName}${extras ? ` (${extras})` : ""} — ${formatIls(item.price * item.quantity)}`;
+      return `${item.quantity}× ${item.productName}${extras ? ` (${extras})` : ""} — ${formatEmailPrice(item.price * item.quantity, "text")}`;
     })
     .join("\n");
 }
@@ -83,7 +80,7 @@ function itemsHtml(items: OrderEmailBase["items"]): string {
           <div><strong>${escapeHtml(item.productName)}</strong> × ${item.quantity}</div>
           ${extras ? `<div style="color:#6B5A52;font-size:12px;">${extras}</div>` : ""}
         </td>
-        <td style="padding:8px 0;border-bottom:1px solid #E6D9C8;text-align:start;font-weight:700;">${formatIls(item.price * item.quantity)}</td>
+        <td style="padding:8px 0;border-bottom:1px solid #E6D9C8;text-align:start;font-weight:700;">${formatEmailPrice(item.price * item.quantity)}</td>
       </tr>`;
     })
     .join("");
@@ -110,7 +107,7 @@ export function renderCustomerPaymentSuccessEmail(
       <p style="text-align:center;font-size:13px;color:#6B5A52;">${t.payment}: ${t.paymentMethod} · ${t.paymentStatus}</p>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${itemsHtml(payload.items)}</table>
       <p style="margin:16px 0 0;text-align:center;font-size:13px;color:#6B5A52;">${t.pickup}</p>
-      <p style="margin:8px 0 0;text-align:center;font-size:22px;font-weight:700;color:${COLORS.primary};">${t.total}: ${formatIls(payload.total)}</p>
+      <p style="margin:8px 0 0;text-align:center;font-size:22px;font-weight:700;color:${COLORS.primary};">${t.total}: ${formatEmailPrice(payload.total)}</p>
       ${
         trackingUrl
           ? `<p style="margin:22px 0 0;text-align:center;"><a href="${escapeHtml(trackingUrl)}" style="display:inline-block;padding:12px 22px;border-radius:999px;background:${COLORS.accent};color:#fff;text-decoration:none;font-weight:700;">${t.track}</a></p>`
@@ -121,7 +118,7 @@ export function renderCustomerPaymentSuccessEmail(
   return {
     subject,
     html,
-    text: `MISHKAT CAFE\n${t.successTitle}\n#${payload.orderNumber}\n${t.payment}: ${t.successLead}\n${itemsText(payload.items)}\n${t.total}: ${formatIls(payload.total)}\n${t.pickup}${trackingUrl ? `\n${t.track}: ${trackingUrl}` : ""}`,
+    text: `MISHKAT CAFE\n${t.successTitle}\n#${payload.orderNumber}\n${t.payment}: ${t.successLead}\n${itemsText(payload.items)}\n${t.total}: ${formatEmailPrice(payload.total, "text")}\n${t.pickup}${trackingUrl ? `\n${t.track}: ${trackingUrl}` : ""}`,
   };
 }
 

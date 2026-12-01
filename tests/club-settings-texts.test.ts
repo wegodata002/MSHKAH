@@ -12,6 +12,9 @@ import { DEFAULT_FULFILLMENT } from "@/lib/fulfillment/settings";
 import { DEFAULT_OPENING_HOURS } from "@/lib/settings/opening-hours";
 import { localToDate } from "@/lib/fulfillment/availability";
 
+/** An email amount between the LTR-isolate marks (fix/email-price-direction). */
+const iso = (s: string) => `\u2066${s}\u2069`;
+
 /**
  * Club settings and texts: joining is free everywhere; the welcome gift (% or ₪, days, minimum) from
  * the settings, for new members only; coupons for club members in "My benefits"; the coffee card
@@ -138,13 +141,13 @@ describe("welcome gift from the settings: new members only", () => {
 
   it("the emails say the gift as set (and its minimum), in each language", () => {
     const gift = { type: "fixed" as const, value: 15, minOrder: 50 };
-    expect(welcomeGiftLine(gift, "he")).toBe("אחרי האימות תקבלו קוד הנחה ₪15 לקנייה הראשונה. בהזמנה מעל ₪50.");
+    expect(welcomeGiftLine(gift, "he")).toBe(`אחרי האימות תקבלו קוד הנחה ${iso("₪15")} לקנייה הראשונה. בהזמנה מעל ${iso("₪50")}.`);
     expect(welcomeGiftLine({ type: "percent", value: 10, minOrder: 0 }, "en")).toBe("After verifying, you'll get a 10% discount code for your first purchase.");
-    expect(welcomeGiftLine(gift, "ar")).toContain("₪15");
-    expect(renderClubVerificationCodeEmail({ code: "123456", minutesValid: 10, locale: "he", welcomeGift: gift }).html).toContain("₪15");
+    expect(welcomeGiftLine(gift, "ar")).toContain(`${iso("₪15")}`);
+    expect(renderClubVerificationCodeEmail({ code: "123456", minutesValid: 10, locale: "he", welcomeGift: gift }).html).toContain(`${iso("₪15")}`);
     const welcome = renderClubWelcomeEmail({ memberNumber: "M-1", earn: { spendIls: 100, points: 1 }, accountUrl: "https://x/club/me", showMarketingConsent: false, coupon: { code: "MK-AAAA-BBBB", terms: gift, expiresAt: "2026-12-01T10:00:00.000Z" } });
-    expect(welcome.html).toContain("המתנה שלך: ₪15 הנחה");
-    expect(welcome.html).toContain("בהזמנה מעל ₪50");
+    expect(welcome.html).toContain(`המתנה שלך: ${iso("₪15")} הנחה`);
+    expect(welcome.html).toContain(`בהזמנה מעל ${iso("₪50")}`);
   });
 });
 
