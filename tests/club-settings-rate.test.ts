@@ -39,6 +39,9 @@ import { earnPreviewAmountMinor, earnRateInvalid } from "@/features/admin/club-e
 import { loadLoyaltySettings } from "@/services/loyaltyService";
 import { ADMIN_TRANSLATIONS } from "@/data/admin-translations";
 
+/** An email amount between the LTR-isolate marks (fix/email-price-direction). */
+const iso = (s: string) => `\u2066${s}\u2069`;
+
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
 const tr = (locale: "he" | "ar" | "en") => (key: string) => ADMIN_TRANSLATIONS[locale][key] ?? key;
 
@@ -258,14 +261,14 @@ describe("c. what the customer sees", () => {
 
   it("the welcome email: the rate and the point value, in each language", () => {
     const he = renderClubWelcomeEmail({ memberNumber: "M-1", earn: { spendIls: 100, points: 5 }, pointValueIls: 0.5, accountUrl: "https://x/club/me", showMarketingConsent: false });
-    expect(he.html).toContain("5 נקודות על כל ₪100");
-    expect(he.html).toContain("כל נקודה שווה ₪0.50");
-    expect(he.text).toContain("צבירה: 5 נקודות על כל ₪100");
+    expect(he.html).toContain(`5 נקודות על כל ${iso("₪100")}`);
+    expect(he.html).toContain(`כל נקודה שווה ${iso("₪0.50")}`);
+    expect(he.text).toContain(`צבירה: 5 נקודות על כל ${iso("₪100")}`);
     const ar = renderClubWelcomeEmail({ memberNumber: "M-1", earn: { spendIls: 100, points: 5 }, pointValueIls: 0.5, accountUrl: "https://x", showMarketingConsent: false, locale: "ar" });
-    expect(ar.html).toContain("5 نقاط على كل ₪100");
-    expect(ar.html).toContain("كل نقطة تساوي ₪0.50");
+    expect(ar.html).toContain(`5 نقاط على كل ${iso("₪100")}`);
+    expect(ar.html).toContain(`كل نقطة تساوي ${iso("₪0.50")}`);
     const en = renderClubWelcomeEmail({ memberNumber: "M-1", earn: { spendIls: 100, points: 1 }, accountUrl: "https://x", showMarketingConsent: false, locale: "en" });
-    expect(en.html).toContain("1 point for every ₪100");
+    expect(en.html).toContain(`1 point for every ${iso("₪100")}`);
     expect(en.html).not.toContain("Each point is worth");
   });
 

@@ -1,5 +1,6 @@
 import { BRAND_COLORS } from "@/lib/brand";
 import { getPublicSiteUrl } from "@/lib/email/config";
+import { formatEmailPrice } from "@/lib/email/price";
 import type { OrderChange } from "@/lib/email/significant-diff";
 import { formatJerusalemDateTime } from "@/lib/orders/time";
 import { tableDisplayName } from "@/lib/fulfillment/settings";
@@ -164,10 +165,6 @@ export type OrderEmailBase = {
   viewUrl: string;
 };
 
-function formatIls(amount: number): string {
-  return `${amount.toFixed(2)} ₪`;
-}
-
 function formatDateHe(iso: string): { date: string; time: string } {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return { date: iso, time: "" };
@@ -232,7 +229,7 @@ function itemsHtml(items: OrderEmailItem[]): string {
             ${notes}
           </td>
           <td style="padding:10px 0;border-bottom:1px solid ${COLORS.border};vertical-align:top;text-align:left;white-space:nowrap;font-size:14px;color:${COLORS.primary};">
-            ${formatIls(item.price * item.quantity)}
+            ${formatEmailPrice(item.price * item.quantity)}
           </td>
         </tr>`;
     })
@@ -275,7 +272,7 @@ function totalBlock(total: number): string {
   return `
     <div style="margin-top:16px;padding-top:14px;border-top:2px solid ${COLORS.primary};text-align:center;">
       <div style="font-size:13px;color:${COLORS.muted};">סה״כ לתשלום</div>
-      <div style="font-size:24px;font-weight:700;color:${COLORS.primary};margin-top:4px;">${formatIls(total)}</div>
+      <div style="font-size:24px;font-weight:700;color:${COLORS.primary};margin-top:4px;">${formatEmailPrice(total)}</div>
     </div>`;
 }
 
@@ -292,7 +289,7 @@ export function renderNewOrderEmail(payload: OrderEmailBase): {
   const paidCard =
     payload.paymentMethod === "card" || payload.paymentStatus === "paid";
   const subject = paidCard
-    ? `הזמנה חדשה שולמה באשראי — #${payload.orderNumber} — ${payload.total.toFixed(2)} ₪`
+    ? `הזמנה חדשה שולמה באשראי — #${payload.orderNumber} — ${formatEmailPrice(payload.total, "text")}`
     : `הזמנה חדשה #${payload.orderNumber} | MISHKAT CAFE`;
   const html = emailShell({
     title: subject,
@@ -319,7 +316,7 @@ export function renderNewOrderEmail(payload: OrderEmailBase): {
   return {
     subject,
     html,
-    text: `MISHKAT CAFE\nהזמנה חדשה #${payload.orderNumber}\nלקוח: ${payload.customerName}\nסה״כ: ${formatIls(payload.total)}\n${payload.viewUrl}`,
+    text: `MISHKAT CAFE\nהזמנה חדשה #${payload.orderNumber}\nלקוח: ${payload.customerName}\nסה״כ: ${formatEmailPrice(payload.total, "text")}\n${payload.viewUrl}`,
   };
 }
 
@@ -450,7 +447,7 @@ export function renderOverdueOrderEmail(payload: {
         <div><strong>رقم الطلب:</strong> ${escapeHtml(payload.orderNumber)}</div>
         <div><strong>الحالة:</strong> ${escapeHtml(payload.statusLabel)}</div>
         <div><strong>مدة الانتظار:</strong> ${escapeHtml(payload.waitLabel)}</div>
-        <div><strong>المبلغ:</strong> ${escapeHtml(formatIls(payload.total))}</div>
+        <div><strong>المبلغ:</strong> ${formatEmailPrice(payload.total)}</div>
         <div><strong>العميل:</strong> ${escapeHtml(payload.customerName || "—")}</div>
         <div><strong>الهاتف:</strong> ${escapeHtml(payload.customerPhone || "—")}</div>
         <div><strong>وقت الطلب:</strong> ${escapeHtml(when)}</div>
@@ -466,7 +463,7 @@ export function renderOverdueOrderEmail(payload: {
       payload.orderNumber,
       payload.statusLabel,
       payload.waitLabel,
-      formatIls(payload.total),
+      formatEmailPrice(payload.total, "text"),
       payload.viewUrl,
     ].join("\n"),
   };

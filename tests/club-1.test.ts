@@ -9,6 +9,9 @@ import { getAdminQrLinks } from "@/lib/admin-qr-links";
 import { formatIlsShort } from "@/features/club/club-ui";
 import { earnWithCarry, spendToNextPoint } from "@/lib/loyalty/points-math";
 
+/** An email amount between the LTR-isolate marks (fix/email-price-direction). */
+const iso = (s: string) => `\u2066${s}\u2069`;
+
 /** Pure — no Firebase, no network. */
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
 
@@ -93,9 +96,9 @@ describe("welcome email", () => {
       showMarketingConsent: true,
     });
     expect(mail.html).toContain("ברוך הבא למועדון משקאת, דנה");
-    expect(mail.html).toContain("נקודה על כל ₪100");
+    expect(mail.html).toContain(`נקודה על כל ${iso("₪100")}`);
     expect(mail.html).not.toContain("דמי הצטרפות");
-    expect(mail.text).toContain("צבירה: נקודה על כל ₪100");
+    expect(mail.text).toContain(`צבירה: נקודה על כל ${iso("₪100")}`);
   });
 
   it("joining is free: no welcome email shows a join fee", () => {
