@@ -12,12 +12,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  AdminDialog,
-  AdminDialogContent,
-  AdminDialogHeader,
-  AdminDialogTitle,
-} from "@/features/admin/components/admin-dialog";
+  AdminModal,
+  AdminModalBody,
+  AdminModalFooter,
+  AdminModalHeader,
+  AdminModalTitle,
+} from "@/features/admin/components/admin-modal";
 import { useT } from "@/components/providers/locale-provider";
+import { displayPrice } from "@/lib/utils";
 import { normalizeModifierOptionInput } from "@/lib/validation/modifier-normalize";
 import type { ModifierGroup, ModifierOption } from "@/types/modifiers";
 import { createToast, type AdminToast } from "../components/admin-toast";
@@ -125,7 +127,7 @@ export function GroupOptionsManager({
       className="scroll-mt-24 px-5 py-6"
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="flex min-w-0 items-center gap-2 font-display text-lg font-bold dark:text-warm-white">
+        <h2 className="flex min-w-0 items-center gap-2 font-display text-lg font-bold">
           <span>{icon}</span>
           <span dir="rtl">{group.name_he}</span>
         </h2>
@@ -171,11 +173,11 @@ export function GroupOptionsManager({
               className="flex items-center justify-between gap-3 rounded-xl border border-beige-dark/15 bg-warm-white px-4 py-3 dark:border-white/10 dark:bg-[#1a1412]/60"
             >
               <div className="min-w-0">
-                <p className="font-medium dark:text-warm-white" dir="rtl">
+                <p className="font-medium" dir="rtl">
                   {opt.name_he}
                 </p>
                 {opt.priceDelta > 0 && (
-                  <p className="text-xs text-coffee/50">+₪{opt.priceDelta}</p>
+                  <p className="text-xs text-coffee/50">+{displayPrice(opt.priceDelta)}</p>
                 )}
               </div>
               <div className="flex shrink-0 gap-1">
@@ -201,23 +203,22 @@ export function GroupOptionsManager({
         </ul>
       )}
 
-      <AdminDialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <AdminDialogContent
-          size="sm"
-          className="gap-4 overflow-y-auto p-6"
+      <AdminModal open={dialogOpen} onOpenChange={setDialogOpen} size="sm">
+        <div
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
               void handleSave();
             }
           }}
+          className="flex min-h-0 flex-1 flex-col"
         >
-          <AdminDialogHeader className="border-0 p-0 pe-8">
-            <AdminDialogTitle>
+          <AdminModalHeader onClose={() => setDialogOpen(false)}>
+            <AdminModalTitle>
               {editing ? t("admin.modifiers.editOption") : t("admin.modifiers.newOption")}
-            </AdminDialogTitle>
-          </AdminDialogHeader>
-          <div className="space-y-4">
+            </AdminModalTitle>
+          </AdminModalHeader>
+          <AdminModalBody className="space-y-4">
             <div>
               <Label>{t("admin.modifiers.nameHeRequired")}</Label>
               <Input
@@ -240,17 +241,28 @@ export function GroupOptionsManager({
               />
             </div>
             {error && <p className="text-sm text-red-600">{error}</p>}
+          </AdminModalBody>
+          <AdminModalFooter>
             <Button
               type="button"
-              className="w-full rounded-xl"
+              variant="outline"
+              className="rounded-xl"
+              disabled={saving}
+              onClick={() => setDialogOpen(false)}
+            >
+              {t("admin.action.cancel")}
+            </Button>
+            <Button
+              type="button"
+              className="rounded-xl"
               disabled={saving}
               onClick={() => void handleSave()}
             >
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : t("admin.action.save")}
             </Button>
-          </div>
-        </AdminDialogContent>
-      </AdminDialog>
+          </AdminModalFooter>
+        </div>
+      </AdminModal>
     </section>
   );
 }

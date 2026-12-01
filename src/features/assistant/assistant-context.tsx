@@ -18,9 +18,19 @@ import {
 } from "@/lib/assistant/types";
 import { subscribeToAssistantConfig } from "@/services/assistantService";
 import { subscribeToSettings, type AppSettings } from "@/services/settingsService";
+import { DEFAULT_OPENING_HOURS, openingHoursText } from "@/lib/settings/opening-hours";
+import { localizedField, localizedText, withHoursNote } from "@/lib/settings/localized";
+import { DEFAULT_FULFILLMENT } from "@/lib/fulfillment/settings";
+import { buildAssistantContext } from "@/lib/assistant/build-context";
+import { cartReply, processMessage, processQuickAction } from "@/lib/assistant/engine";
+import type { AssistantChatRequest } from "@/lib/assistant/types";
+import type { Category, Product } from "@/types";
 import { useCart } from "@/features/cart/cart-context";
 import { useLocale, useT } from "@/components/providers/locale-provider";
-import { useAllProducts } from "@/hooks/useProducts";
+import { useAllProducts, useAllCategories } from "@/hooks/useProducts";
+import { useActiveBundles } from "@/features/bundles/use-bundles";
+import type { Bundle } from "@/lib/bundles/bundle";
+import type { Locale } from "@/lib/i18n/types";
 
 const STORAGE_KEY = "mishkat-assistant-chat";
 
@@ -29,6 +39,10 @@ export interface AssistantMessage {
   role: "user" | "assistant";
   content: string;
   products?: AssistantProduct[];
+  /** "Offers": the Offers page's parts (bundles, then each part with its title). */
+  offers?: import("@/lib/assistant/types").AssistantOffers;
+  /** A "To the menu" button (no offers right now). */
+  menuLink?: boolean;
   showContact?: boolean;
   showCart?: boolean;
   timestamp: number;
@@ -44,7 +58,6 @@ type AssistantContextValue = {
   config: AssistantConfig;
   settings: AppSettings | null;
   enabled: boolean;
-  cartOpen: boolean;
   selectedProduct: AssistantProduct | null;
   suggestions: string[];
   sendMessage: (text: string) => Promise<void>;
@@ -52,7 +65,8 @@ type AssistantContextValue = {
   viewProduct: (product: AssistantProduct) => Promise<void>;
   addProductToCart: (productId: string, quantity?: number) => void;
   clearHistory: () => void;
-  setCartOpen: (open: boolean) => void;
+  /** Header cart button: adds the cart (one live card) at the end of the conversation. */
+  showCartInChat: () => void;
   setSelectedProduct: (product: AssistantProduct | null) => void;
 };
 
@@ -68,18 +82,58 @@ function loadMessages(): AssistantMessage[] {
   }
 }
 
+/** The same context the server builds, from the data the browser already has. */
+function clientContext(
+  locale: Locale,
+  products: Product[],
+  categories: Category[],
+  config: AssistantConfig,
+  settings: AppSettings | null,
+  bundles: readonly Bundle[] = []
+) {
+  return buildAssistantContext({
+    locale,
+    products,
+    categories,
+    config,
+    bundles,
+    banners: [],
+    store: {
+      phone: settings?.phone ?? "",
+      address: localizedField(settings?.address, settings?.addressI18n, locale),
+      hoursText: withHoursNote(openingHoursText(settings, locale), localizedText(settings?.hoursNote, locale)),
+      whatsapp: settings?.social?.whatsapp?.trim() ?? "",
+      mapsUrl: settings?.mapsUrl ?? "",
+      fulfillment: settings?.fulfillment ?? DEFAULT_FULFILLMENT,
+      openingHours: settings?.openingHours ?? DEFAULT_OPENING_HOURS,
+    },
+  });
+}
+
+/**
+ * When the assistant server does not answer, the browser runs the same engine on the same kind of
+ * context, so the answers match the server (no separate fallback texts that can drift).
+ */
+function clientFallback(
+  actionId: string | undefined,
+  req: AssistantChatRequest,
+  ctx: ReturnType<typeof clientContext>
+): AssistantChatResponse {
+  return actionId ? processQuickAction(actionId, ctx, req) : processMessage(req, ctx);
+}
+
 export function AssistantProvider({ children }: { children: ReactNode }) {
   const { locale } = useLocale();
   const t = useT();
   const router = useRouter();
   const { items, addItem, removeItem } = useCart();
   const { products } = useAllProducts();
+  const { bundles } = useActiveBundles();
+  const { categories } = useAllCategories();
 
   const [isOpen, setIsOpen] = useState(false);
-  const [cartOpen, setCartOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<AssistantProduct | null>(null);
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
-  const [suggestions, setSuggestions] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [config, setConfig] = useState<AssistantConfig>(DEFAULT_ASSISTANT_CONFIG);
   const [settings, setSettings] = useState<AppSettings | null>(null);
@@ -97,11 +151,12 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   useEffect(() => subscribeToAssistantConfig(setConfig, () => {}), []);
   useEffect(() => subscribeToSettings(setSettings, () => {}), []);
 
-  useEffect(() => {
-    if (isOpen && messages.length === 0) {
-      setSuggestions(config.suggestedQuestions.map((q) => q[locale]).slice(0, 6));
-    }
-  }, [isOpen, messages.length, config.suggestedQuestions, locale]);
+  // The suggested questions from the settings stay above the input at all times (after
+  // questions and after a refresh), not only before the first message.
+  const suggestions = useMemo(
+    () => config.suggestedQuestions.map((q) => q[locale]).filter(Boolean).slice(0, 6),
+    [config.suggestedQuestions, locale]
+  );
 
   const cartProductIds = useMemo(
     () => items.flatMap((i) => Array.from({ length: i.quantity }, () => i.product.id)),
@@ -115,15 +170,15 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
 
   const applyAction = useCallback(
     (response: AssistantChatResponse) => {
-      if (response.suggestions?.length) setSuggestions(response.suggestions);
-      if (response.showCart) setCartOpen(true);
       const action = response.clientAction;
       if (!action) return;
       switch (action.type) {
         case "show_cart":
-          setCartOpen(true);
+          // The cart card is part of the reply message (showCart); nothing else to open.
           break;
         case "checkout":
+          // "My order": close the chat and go to the checkout.
+          setIsOpen(false);
           router.push("/checkout");
           break;
         case "open_url":
@@ -157,7 +212,13 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (!res.ok) throw new Error("Assistant request failed");
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        if (data?.message) {
+          return { message: data.message, products: data.products || [], suggestions: data.suggestions || [] };
+        }
+        throw new Error(data?.error || `HTTP ${res.status}`);
+      }
       return res.json() as Promise<AssistantChatResponse>;
     },
     []
@@ -172,6 +233,8 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
           role: "assistant",
           content: response.message,
           products: response.products,
+          ...(response.offers ? { offers: response.offers } : {}),
+          ...(response.menuLink ? { menuLink: true } : {}),
           showContact: response.showContact,
           showCart: response.showCart,
           timestamp: Date.now(),
@@ -202,21 +265,19 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
           cartItems,
         });
         appendReply(response);
-      } catch {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `e-${Date.now()}`,
-            role: "assistant",
-            content: t("assistant.error"),
-            timestamp: Date.now(),
-          },
-        ]);
+      } catch (err) {
+        console.error("[MISHKAT_ASSISTANT]", err);
+        const fallback = clientFallback(
+          undefined,
+          { message: trimmed, locale, cartProductIds, cartItems },
+          clientContext(locale, products, categories, config, settings, bundles)
+        );
+        appendReply(fallback);
       } finally {
         setIsLoading(false);
       }
     },
-    [isLoading, fetchAssistant, locale, cartProductIds, cartItems, appendReply, t]
+    [isLoading, fetchAssistant, locale, cartProductIds, cartItems, appendReply, products, categories, config, settings, bundles]
   );
 
   const sendQuickAction = useCallback(
@@ -236,21 +297,19 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
           quickActionId: actionId,
         });
         appendReply(response);
-      } catch {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `e-${Date.now()}`,
-            role: "assistant",
-            content: t("assistant.error"),
-            timestamp: Date.now(),
-          },
-        ]);
+      } catch (err) {
+        console.error("[MISHKAT_ASSISTANT]", err);
+        const fallback = clientFallback(
+          actionId,
+          { message: "", locale, cartProductIds, cartItems, quickActionId: actionId },
+          clientContext(locale, products, categories, config, settings, bundles)
+        );
+        appendReply(fallback);
       } finally {
         setIsLoading(false);
       }
     },
-    [fetchAssistant, locale, cartProductIds, cartItems, appendReply, t]
+    [fetchAssistant, locale, cartProductIds, cartItems, appendReply, products, categories, config, settings, bundles]
   );
 
   const viewProduct = useCallback(
@@ -266,6 +325,12 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
           productId: product.id,
         });
         appendReply(response);
+      } catch {
+        appendReply({
+          message: product.name,
+          products: [product],
+          suggestions: [],
+        });
       } finally {
         setIsLoading(false);
       }
@@ -278,7 +343,6 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       const product = products.find((p) => p.id === productId);
       if (!product?.available) return;
       for (let i = 0; i < quantity; i++) addItem(product);
-      setCartOpen(true);
       const name =
         locale === "he"
           ? product.name_he || product.name_en
@@ -292,6 +356,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
           id: `a-${Date.now()}`,
           role: "assistant",
           content: addedMsg,
+          showCart: true,
           timestamp: Date.now(),
         },
       ]);
@@ -299,13 +364,25 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     [products, addItem, locale, t]
   );
 
+  const showCartInChat = useCallback(() => {
+    setSelectedProduct(null);
+    const reply = cartReply(clientContext(locale, products, categories, config, settings, bundles), {
+      message: "",
+      locale,
+      cartProductIds,
+      cartItems,
+    });
+    setMessages((prev) => [
+      ...prev,
+      { id: `a-${Date.now()}`, role: "assistant", content: reply.message, showCart: reply.showCart, timestamp: Date.now() },
+    ]);
+  }, [locale, products, categories, config, settings, bundles, cartProductIds, cartItems]);
+
   const clearHistory = useCallback(() => {
     setMessages([]);
-    setCartOpen(false);
     setSelectedProduct(null);
-    setSuggestions(config.suggestedQuestions.map((q) => q[locale]).slice(0, 6));
     sessionStorage.removeItem(STORAGE_KEY);
-  }, [config.suggestedQuestions, locale]);
+  }, []);
 
   const value = useMemo(
     () => ({
@@ -318,7 +395,6 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       config,
       settings,
       enabled: config.enabled,
-      cartOpen,
       selectedProduct,
       suggestions,
       sendMessage,
@@ -326,7 +402,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       viewProduct,
       addProductToCart,
       clearHistory,
-      setCartOpen,
+      showCartInChat,
       setSelectedProduct,
     }),
     [
@@ -335,7 +411,6 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       isLoading,
       config,
       settings,
-      cartOpen,
       selectedProduct,
       suggestions,
       sendMessage,
@@ -343,6 +418,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       viewProduct,
       addProductToCart,
       clearHistory,
+      showCartInChat,
     ]
   );
 

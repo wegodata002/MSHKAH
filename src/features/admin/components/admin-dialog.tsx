@@ -1,5 +1,10 @@
 "use client";
 
+/**
+ * @deprecated Use AdminModal from "@/features/admin/components/admin-modal" instead.
+ * This file is kept for reference only — all admin features have been migrated.
+ */
+
 import * as React from "react";
 import {
   Dialog,
@@ -10,13 +15,19 @@ import {
 import { useLocale } from "@/components/providers/locale-provider";
 import { cn } from "@/lib/utils";
 
-type AdminDialogSize = "sm" | "md" | "lg" | "product";
+type AdminDialogSize = "sm" | "md" | "lg" | "xl" | "product";
 
+/**
+ * Width tokens — positioning is ALWAYS via Dialog layout="center"
+ * (Overlay dimmer sibling + fixed Positioner). Never translate centering.
+ */
 const SIZE_CLASS: Record<AdminDialogSize, string> = {
-  sm: "sm:max-w-[520px]",
-  md: "sm:max-w-[680px]",
-  lg: "sm:max-w-[780px]",
-  product: "sm:max-w-[900px]",
+  sm: "w-[min(520px,calc(100vw-24px))] max-w-[min(520px,calc(100vw-24px))]",
+  md: "w-[min(680px,calc(100vw-48px))] max-w-[min(680px,calc(100vw-48px))] max-sm:w-[calc(100vw-24px)] max-sm:max-w-[calc(100vw-24px)]",
+  lg: "w-[min(820px,calc(100vw-48px))] max-w-[min(820px,calc(100vw-48px))] max-sm:w-[calc(100vw-24px)] max-sm:max-w-[calc(100vw-24px)]",
+  xl: "w-[min(900px,calc(100vw-48px))] max-w-[min(900px,calc(100vw-48px))] max-sm:w-[calc(100vw-24px)] max-sm:max-w-[calc(100vw-24px)]",
+  product:
+    "w-[min(900px,calc(100vw-48px))] max-w-[min(900px,calc(100vw-48px))] max-sm:w-[calc(100vw-24px)] max-sm:max-w-[calc(100vw-24px)]",
 };
 
 const AdminDialog = Dialog;
@@ -27,21 +38,22 @@ const AdminDialogContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DialogContent> & {
     size?: AdminDialogSize;
   }
->(({ className, size = "md", ...props }, ref) => {
+>(({ className, size = "md", layout: _ignoredLayout, style, ...props }, ref) => {
   const { dir } = useLocale();
 
   return (
     <DialogContent
       ref={ref}
       dir={dir}
-      overlayClassName="z-[9998] h-[100dvh] w-screen"
       className={cn(
-        "z-[9999] flex max-h-[calc(100dvh-16px)] w-[calc(100vw-16px)] max-w-none flex-col gap-0 overflow-hidden rounded-2xl border border-beige-dark/30 bg-warm-white p-0 sm:max-h-[calc(100dvh-32px)] sm:w-[calc(100vw-32px)]",
+        // Opaque white panel — overflow hidden; ONLY AdminDialogBody scrolls
+        "flex max-h-[calc(100dvh-24px)] flex-col gap-0 overflow-hidden rounded-[20px] border border-black/[0.06] bg-warm-white p-0 dark:border-white/10 shadow-elevated sm:max-h-[calc(100dvh-48px)]",
         SIZE_CLASS[size],
-        dir === "rtl" && "[&>button]:left-4 [&>button]:right-auto",
         className
       )}
+      style={style}
       {...props}
+      layout="center"
     />
   );
 });
@@ -54,7 +66,7 @@ function AdminDialogHeader({
   return (
     <DialogHeader
       className={cn(
-        "shrink-0 border-b border-beige-dark/20 px-5 py-4 pe-12 text-start sm:px-6 dark:border-white/10",
+        "shrink-0 border-b border-beige-dark/20 bg-warm-white px-5 py-4 pe-12 text-start sm:px-6 dark:border-white/10 dark:bg-[#1a1412]",
         className
       )}
       {...props}
@@ -68,7 +80,10 @@ function AdminDialogBody({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-5 py-5 sm:px-6", className)}
+      className={cn(
+        "min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-5 py-5 sm:px-6",
+        className
+      )}
       {...props}
     />
   );

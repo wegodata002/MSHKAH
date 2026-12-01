@@ -6,17 +6,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  AdminDialog,
-  AdminDialogBody,
-  AdminDialogContent,
-  AdminDialogFooter,
-  AdminDialogHeader,
-  AdminDialogTitle,
-} from "@/features/admin/components/admin-dialog";
+  AdminModal,
+  AdminModalBody,
+  AdminModalFooter,
+  AdminModalHeader,
+  AdminModalTitle,
+} from "@/features/admin/components/admin-modal";
 import { ImageUpload } from "@/features/admin/image-upload";
 import { BannerHero } from "@/features/catalog/banner-hero";
 import { uploadBannerImage } from "@/services/storageService";
 import { draftToBanner, emptyBannerDraft, bannerToDraft } from "@/lib/banners/manager";
+import { bannerMissingLanguages } from "@/lib/banners/display";
 import { useLocale, useT } from "@/components/providers/locale-provider";
 import { cn } from "@/lib/utils";
 import type { BannerInput } from "@/lib/validation/schemas";
@@ -117,6 +117,9 @@ export function BannerWizard({
     return { title: "titleHe", subtitle: "subtitleHe", button: "buttonHe" } as const;
   }, [language]);
 
+  // Arabic / English without a title: the site shows only the picture and the button there.
+  const missingLanguages = bannerMissingLanguages(draftToBanner({ ...draft, title: (draft.titleHe || draft.title).trim() }));
+
   const canContinue =
     step === 0
       ? Boolean(draft.imageUrl)
@@ -124,8 +127,6 @@ export function BannerWizard({
         ? Boolean(
             (draft.titleHe || draft.title).trim() &&
               (draft.subtitleHe || draft.subtitle).trim() &&
-              (draft.ctaAction === "none" ||
-                (draft.buttonHe || draft.cta || "").trim()) &&
               (draft.ctaAction !== "link" || draft.ctaUrl?.trim()) &&
               (!["product", "category"].includes(draft.ctaAction || "") ||
                 draft.ctaTargetId)
@@ -135,7 +136,8 @@ export function BannerWizard({
   const normalizedDraft = (): BannerInput => {
     const title = (draft.titleHe || draft.title).trim();
     const subtitle = (draft.subtitleHe || draft.subtitle).trim();
-    const cta = (draft.buttonHe || draft.cta || "").trim();
+    // The old single field mirrors the Hebrew button (an empty button shows the translated default).
+    const cta = (draft.buttonHe || "").trim();
     return {
       ...draft,
       title,
@@ -149,12 +151,11 @@ export function BannerWizard({
   };
 
   return (
-    <AdminDialog open={open} onOpenChange={(next) => !saving && onOpenChange(next)}>
-      <AdminDialogContent size="product" className="h-[calc(100dvh-16px)] sm:h-[min(820px,calc(100dvh-32px))]">
-        <AdminDialogHeader>
-          <AdminDialogTitle>
+    <AdminModal open={open} onOpenChange={(next) => !saving && onOpenChange(next)} size="product">
+        <AdminModalHeader onClose={() => onOpenChange(false)}>
+          <AdminModalTitle>
             {editing ? t("admin.banners.edit") : t("admin.banners.createTitle")}
-          </AdminDialogTitle>
+          </AdminModalTitle>
           <div className="mt-3 grid grid-cols-4 gap-1">
             {STEPS.map((name, index) => (
               <button
@@ -174,9 +175,9 @@ export function BannerWizard({
               </button>
             ))}
           </div>
-        </AdminDialogHeader>
+        </AdminModalHeader>
 
-        <AdminDialogBody>
+        <AdminModalBody>
           {step === 0 && (
             <div className="grid gap-6 lg:grid-cols-2">
               <div className="space-y-4">
@@ -295,6 +296,14 @@ export function BannerWizard({
                   className="mt-1"
                 />
               </div>
+              {missingLanguages.length > 0 && (
+                <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900" role="status" data-banner-missing-note>
+                  {t("admin.banners.missingNote").replace(
+                    "{languages}",
+                    missingLanguages.map((l) => t(l === "ar" ? "admin.banners.lang.ar" : "admin.banners.lang.en")).join(", ")
+                  )}
+                </p>
+              )}
               <div>
                 <Label>{t("admin.banners.ctaText")}</Label>
                 <Input
@@ -302,6 +311,7 @@ export function BannerWizard({
                   value={(draft[localizedKeys.button] as string | undefined) ?? ""}
                   onChange={(event) => set(localizedKeys.button, event.target.value)}
                   className="mt-1"
+                  placeholder={t("admin.banners.ctaDefault")}
                 />
               </div>
               <div>
@@ -404,9 +414,9 @@ export function BannerWizard({
               {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
             </div>
           )}
-        </AdminDialogBody>
+        </AdminModalBody>
 
-        <AdminDialogFooter className="justify-between">
+        <AdminModalFooter className="justify-between">
           <Button
             type="button"
             variant="outline"
@@ -426,8 +436,7 @@ export function BannerWizard({
               {editing ? t("admin.action.save") : t("admin.banners.publishBanner")}
             </Button>
           )}
-        </AdminDialogFooter>
-      </AdminDialogContent>
-    </AdminDialog>
+        </AdminModalFooter>
+    </AdminModal>
   );
 }

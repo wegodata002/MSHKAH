@@ -13,15 +13,48 @@ import { nowTimestamp } from "@/types/firestore";
 import { ServiceError, type ServiceResult, success, failure } from "@/lib/errors";
 import type { FirestoreSettings } from "@/types/firestore";
 import { BRAND } from "@/lib/brand";
+import {
+  normalizeLocalizedExtra,
+  normalizeLocalizedText,
+  type LocalizedExtra,
+  type LocalizedText,
+} from "@/lib/settings/localized";
+import {
+  DEFAULT_OPENING_HOURS,
+  resolveOpeningHours,
+  type OpeningHours,
+} from "@/lib/settings/opening-hours";
+import {
+  DEFAULT_FULFILLMENT,
+  normalizeFulfillmentSettings,
+  type FulfillmentSettings,
+} from "@/lib/fulfillment/settings";
 
 export interface AppSettings {
   storeName: string;
+  /** Arabic / English; `storeName` is the Hebrew (as saved until now). */
+  storeNameI18n: LocalizedExtra;
   logoUrl: string;
   storeImageUrl: string;
+  /** The picture on the admin login page; empty = the store image (then the built-in picture). */
+  adminLoginImageUrl: string;
   showProductThumbnails: boolean;
   phone: string;
   address: string;
+  /** Arabic / English; `address` is the Hebrew. */
+  addressI18n: LocalizedExtra;
   hours: string;
+  /** Optional note under the opening hours, per language. */
+  hoursNote: LocalizedText;
+  /** Short description of the business (footer), per language; empty = the built-in text. */
+  about: LocalizedText;
+  /**
+   * Weekly schedule shown on the site. Null only when no schedule is stored and the legacy
+   * `hours` text was customised (that text is then shown as before).
+   */
+  openingHours: OpeningHours | null;
+  /** Pickup / delivery / dine-in options (defaults when nothing is stored). */
+  fulfillment: FulfillmentSettings;
   currency: string;
   theme: {
     primary: string;
@@ -36,12 +69,19 @@ export interface AppSettings {
 
 const DEFAULT_SETTINGS: AppSettings = {
   storeName: BRAND.name,
+  storeNameI18n: {},
+  addressI18n: {},
+  hoursNote: {},
+  about: {},
   logoUrl: BRAND.logo,
   storeImageUrl: BRAND.store,
+  adminLoginImageUrl: "",
   showProductThumbnails: true,
   phone: "",
   address: "",
   hours: "Sun–Thu 7:00–22:00",
+  openingHours: DEFAULT_OPENING_HOURS,
+  fulfillment: DEFAULT_FULFILLMENT,
   currency: "ILS",
   theme: {
     primary: "#3D2B24",
@@ -58,12 +98,19 @@ function mapSettings(data: FirestoreSettings | undefined): AppSettings {
   if (!data) return DEFAULT_SETTINGS;
   return {
     storeName: data.storeName ?? DEFAULT_SETTINGS.storeName,
+    storeNameI18n: normalizeLocalizedExtra(data.storeNameI18n),
+    addressI18n: normalizeLocalizedExtra(data.addressI18n),
+    hoursNote: normalizeLocalizedText(data.hoursNote),
+    about: normalizeLocalizedText(data.about),
     logoUrl: data.logoUrl ?? DEFAULT_SETTINGS.logoUrl,
     storeImageUrl: data.storeImageUrl ?? DEFAULT_SETTINGS.storeImageUrl,
+    adminLoginImageUrl: typeof data.adminLoginImageUrl === "string" ? data.adminLoginImageUrl : "",
     showProductThumbnails: data.showProductThumbnails ?? DEFAULT_SETTINGS.showProductThumbnails,
     phone: data.phone ?? "",
     address: data.address ?? "",
     hours: data.hours ?? DEFAULT_SETTINGS.hours,
+    openingHours: resolveOpeningHours(data),
+    fulfillment: normalizeFulfillmentSettings(data.fulfillment),
     currency: data.currency ?? "ILS",
     theme: data.theme ?? DEFAULT_SETTINGS.theme,
     seo: data.seo ?? DEFAULT_SETTINGS.seo,

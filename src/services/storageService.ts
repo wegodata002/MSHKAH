@@ -106,7 +106,7 @@ export async function uploadModifierOptionImage(
 
 export async function uploadSettingsImage(
   file: File,
-  type: "logo" | "store",
+  type: "logo" | "store" | "admin-login",
   onProgress?: (percent: number) => void
 ): Promise<ServiceResult<string>> {
   const ext = file.name.split(".").pop() ?? "jpg";

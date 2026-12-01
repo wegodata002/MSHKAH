@@ -7,6 +7,8 @@ import type {
   FirestoreDoc,
 } from "@/types/firestore";
 import { timestampToIso } from "@/types/firestore";
+import { normalizeImageUrl } from "@/lib/menu/placeholders";
+import { readProductSales } from "@/lib/sales/sale-price";
 import type {
   Category,
   Product,
@@ -41,6 +43,12 @@ function readDescription(
   }
 }
 
+function readBarcode(doc: { barcode?: string | number; sku?: string | number }): string {
+  const raw = doc.barcode ?? doc.sku;
+  if (raw == null || raw === "") return "";
+  return String(raw);
+}
+
 export function mapCategory(doc: FirestoreDoc<FirestoreCategory>): Category {
   return {
     id: doc.id,
@@ -48,11 +56,13 @@ export function mapCategory(doc: FirestoreDoc<FirestoreCategory>): Category {
     name_ar: readNameAr(doc),
     name_en: doc.nameEn ?? "",
     icon: doc.icon,
-    image: doc.imageUrl ?? "",
+    image: normalizeImageUrl(doc.imageUrl) ?? "",
     color: doc.color ?? "#8B6914",
     sortOrder: doc.sortOrder,
     active: doc.active,
     parentId: doc.parentId ?? null,
+    showOnOffers: doc.showOnOffers === true,
+    ...withFreeDelivery(doc),
   };
 }
 
@@ -69,17 +79,39 @@ export function mapProduct(doc: FirestoreDoc<FirestoreProduct>): Product {
     subcategoryId: doc.subcategoryId ?? null,
     price: doc.price,
     cost: doc.cost ?? 0,
+    costVerified: (doc as unknown as { costVerified?: boolean }).costVerified ?? false,
+    costVerifiedBy: (doc as unknown as { costVerifiedBy?: string | null }).costVerifiedBy ?? null,
+    costVerifiedAt: (doc as unknown as { costVerifiedAt?: string | null }).costVerifiedAt ?? null,
     profit: doc.profit ?? 0,
     businessType: (doc.businessType ?? "food") as BusinessType,
-    image: doc.imageUrl,
+    image: normalizeImageUrl(doc.imageUrl) ?? "",
+    barcode: readBarcode(doc),
+    isWeighted: doc.isWeighted ?? doc.weighted ?? false,
+    includesVat: doc.includesVat ?? doc.vatIncluded ?? true,
     isPopular: doc.popular,
     isNew: doc.newProduct,
     available: doc.available,
     active: doc.active ?? true,
     sortOrder: doc.sortOrder,
+    hidden: doc.hidden === true,
+    isTestProduct: doc.isTestProduct === true,
+    ...withSales(doc.sales),
+    ...withFreeDelivery(doc),
+    showFullImage: doc.showFullImage === true,
     createdAt: timestampToIso(doc.createdAt),
     updatedAt: timestampToIso(doc.updatedAt),
   };
+}
+
+/** Free delivery (no discount) on a product or a category: off unless set; the minimum ₪ (0 = any). */
+function withFreeDelivery(doc: { freeDelivery?: unknown; freeDeliveryMin?: unknown }): { freeDelivery: boolean; freeDeliveryMin: number } {
+  const min = Number(doc.freeDeliveryMin);
+  return { freeDelivery: doc.freeDelivery === true, freeDeliveryMin: Number.isFinite(min) && min > 0 ? Math.round(min * 100) / 100 : 0 };
+}
+
+function withSales(raw: unknown): { sales?: Product["sales"] } {
+  const sales = readProductSales(raw);
+  return sales.length > 0 ? { sales } : {};
 }
 
 export function mapCustomer(doc: FirestoreDoc<FirestoreCustomer>): Customer {
@@ -87,6 +119,11 @@ export function mapCustomer(doc: FirestoreDoc<FirestoreCustomer>): Customer {
     id: doc.id,
     name: doc.name,
     phone: doc.phone,
+    // Email was always written through the admin form but never surfaced
+    // back to the client. The loyalty club relies on an email key to tag
+    // members, so we expose it here. Older docs that omitted the field
+    // simply resolve to `null`.
+    email: (doc as unknown as { email?: string | null }).email ?? null,
     address: doc.address,
     ordersCount: doc.ordersCount,
     totalSpending: doc.totalSpending ?? 0,
@@ -121,20 +158,79 @@ export function mapOrder(doc: FirestoreDoc<FirestoreOrder>): Order {
     total: doc.total,
     paymentMethod: doc.paymentMethod,
     paymentStatus: doc.paymentStatus ?? "pending",
+    paymentProvider: doc.paymentProvider,
+    paymentTransactionId: doc.paymentTransactionId,
     customerPhone: doc.customerPhone,
+    customerEmail: doc.customerEmail,
+    customerFullName: doc.customerFullName,
+    customerConfirmationStatus:
+      doc.notifications &&
+      typeof doc.notifications === "object" &&
+      doc.notifications.customerConfirmationEmail &&
+      typeof doc.notifications.customerConfirmationEmail === "object"
+        ? doc.notifications.customerConfirmationEmail.status
+        : undefined,
+    adminNotificationStatus:
+      doc.notifications &&
+      typeof doc.notifications === "object" &&
+      doc.notifications.newOrderEmail &&
+      typeof doc.notifications.newOrderEmail === "object"
+        ? doc.notifications.newOrderEmail.status
+        : undefined,
     orderType: doc.orderType,
+    tableId: doc.tableId || undefined,
+    tableArea: doc.tableArea,
+    tableNumber: typeof doc.tableNumber === "number" ? doc.tableNumber : undefined,
     deliveryAddress: doc.deliveryAddress,
+    deliveryLocationUrl: doc.deliveryLocationUrl || undefined,
+    pickupTime: doc.pickupTime,
+    deliveryZoneName: doc.deliveryZoneName,
     notes: doc.notes,
+    isTestOrder: doc.isTestOrder === true,
+    locale: doc.locale,
     createdAt: timestampToIso(doc.createdAt),
+    receivedAt: doc.receivedAt ? timestampToIso(doc.receivedAt) : null,
     confirmedAt: doc.confirmedAt ? timestampToIso(doc.confirmedAt) : null,
     preparationStartedAt: doc.preparationStartedAt
       ? timestampToIso(doc.preparationStartedAt)
       : null,
     readyAt: doc.readyAt ? timestampToIso(doc.readyAt) : null,
+    outForDeliveryAt: doc.outForDeliveryAt ? timestampToIso(doc.outForDeliveryAt) : null,
+    deliveredAt: doc.deliveredAt ? timestampToIso(doc.deliveredAt) : doc.completedAt ? timestampToIso(doc.completedAt) : null,
     completedAt: doc.completedAt ? timestampToIso(doc.completedAt) : null,
     cancelledAt: doc.cancelledAt ? timestampToIso(doc.cancelledAt) : null,
+    paidAt: doc.paidAt ? timestampToIso(doc.paidAt) : null,
+    paidVia: doc.paidVia,
+    ...(Number(doc.pointsRedeemed) > 0
+      ? { pointsRedeemed: Math.floor(Number(doc.pointsRedeemed)), pointsDiscount: Number(doc.pointsDiscount) || 0, ...(typeof doc.pointsReleasedAt === "string" ? { pointsReleasedAt: doc.pointsReleasedAt } : {}) }
+      : {}),
+    paidBy: doc.paidBy || undefined,
+    servedBy: doc.servedBy || undefined,
+    createdBy: doc.createdBy || undefined,
+    courierId: doc.courierId || undefined,
+    courierName: doc.courierName || undefined,
+    courierAssignedAt: doc.courierAssignedAt ? timestampToIso(doc.courierAssignedAt) : null,
     cancelReason: doc.cancelReason,
     cancelledBy: doc.cancelledBy,
+    alerts: doc.alerts
+      ? {
+          receivedCritical: mapAlert(doc.alerts.receivedCritical),
+          preparingCritical: mapAlert(doc.alerts.preparingCritical),
+          readyCritical: mapAlert(doc.alerts.readyCritical),
+          preparingEscalation: mapAlert(doc.alerts.preparingEscalation),
+          readyEscalation: mapAlert(doc.alerts.readyEscalation),
+        }
+      : undefined,
+  };
+}
+
+function mapAlert(alert?: { status?: "SENDING" | "SENT" | "FAILED"; sentAt?: unknown; attemptedAt?: unknown; lastError?: string }) {
+  if (!alert) return undefined;
+  return {
+    status: alert.status,
+    sentAt: alert.sentAt ? timestampToIso(alert.sentAt as never) : null,
+    attemptedAt: alert.attemptedAt ? timestampToIso(alert.attemptedAt as never) : null,
+    error: alert.lastError,
   };
 }
 
@@ -159,8 +255,8 @@ export function mapBanner(doc: FirestoreDoc<FirestoreBanner>): BannerSlide {
     button_he: doc.buttonHe,
     button_ar: doc.buttonAr,
     button_en: doc.buttonEn,
-    image: doc.imageUrl,
-    mobileImage: doc.mobileImageUrl,
+    image: normalizeImageUrl(doc.imageUrl) ?? "",
+    mobileImage: normalizeImageUrl(doc.mobileImageUrl) ?? undefined,
     cta: doc.cta,
     ctaUrl: doc.ctaUrl,
     ctaAction: doc.ctaAction ?? (doc.ctaUrl ? "link" : doc.cta ? "link" : "none"),

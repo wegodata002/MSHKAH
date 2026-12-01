@@ -9,6 +9,10 @@ import {
   onSnapshot,
   query,
   orderBy,
+  startAt,
+  endAt,
+  limit,
+  serverTimestamp,
   type Unsubscribe,
   type DocumentData,
   type Timestamp,
@@ -20,12 +24,23 @@ import { ServiceError, type ServiceResult, success, failure } from "@/lib/errors
 import { mapOrder } from "@/lib/mappers";
 import { selectedModifierToFirestore } from "@/lib/mappers/modifier-mappers";
 import { orderSchema, type OrderInput } from "@/lib/validation/schemas";
-import { nowTimestamp } from "@/types/firestore";
+import { forcePickupForNewOrder } from "@/lib/orders/fulfillment";
+import { toIsoTimestamp } from "@/lib/dates/normalize";
+import type { VerifiedPayment } from "@/lib/orders/dashboard";
+import { normalizeOrderStatus, toStoredOrderStatus } from "@/lib/orders/status";
+import { isViewOnlyMenuSurface } from "@/lib/domains/host-routing";
 import {
-  calculateLineTotal,
-  collectKitchenNotes,
-} from "@/lib/product-builder/engine";
-import type { Order, OrderStatus, OrderItem, CartItem, PaymentStatus } from "@/types";
+  requestOrderCancelledEmailNotification,
+  requestOrderUpdatedEmailNotification,
+} from "@/lib/email/client-notify";
+import {
+  computeSignificantOrderChanges,
+  fingerprintChanges,
+} from "@/lib/email/significant-diff";
+import { nowTimestamp } from "@/types/firestore";
+import { calculateLineTotal } from "@/lib/product-builder/engine";
+import { normalizeCouponCode } from "@/lib/orders/coupons";
+import type { Order, OrderStatus, OrderItem, PaymentStatus } from "@/types";
 import type { FirestoreOrder, FirestoreOrderItem, FirestoreDoc } from "@/types/firestore";
 
 const ORDER_SAVE_FAILED_CODE = "ORDER_SAVE_FAILED";
@@ -82,10 +97,19 @@ function buildFirestoreOrder(
     paymentStatus: parsed.paymentStatus ?? "pending",
     notes: parsed.notes?.trim() ?? "",
     createdAt: now,
+    receivedAt: now,
   };
   if (parsed.customerPhone?.trim()) order.customerPhone = parsed.customerPhone.trim();
+  if (parsed.customerEmail?.trim()) order.customerEmail = parsed.customerEmail.trim().toLowerCase();
+  if (parsed.customerFullName?.trim() || parsed.customerName?.trim()) {
+    order.customerFullName = (parsed.customerFullName || parsed.customerName).trim();
+  }
   if (parsed.orderType) order.orderType = parsed.orderType;
   if (parsed.deliveryAddress?.trim()) order.deliveryAddress = parsed.deliveryAddress.trim();
+  if (parsed.locale) order.locale = parsed.locale;
+  if (parsed.isTestOrder) order.isTestOrder = true;
+  const couponCode = normalizeCouponCode(parsed.couponCode);
+  if (couponCode) order.couponCode = couponCode;
   return order;
 }
 
@@ -156,6 +180,26 @@ export async function getOrderById(id: string): Promise<Order | undefined> {
   }
 }
 
+/**
+ * Admin search: orders whose number starts with `prefix` ("104" → 104, 1040, 1042…), at most
+ * `max`. One small read (range on the order number, no listener) instead of loading every order.
+ */
+export async function findOrdersByNumberPrefix(prefix: string, max = 5): Promise<Order[]> {
+  const p = prefix.trim();
+  if (!p) return [];
+  const db = getDb();
+  const snapshot = await getDocs(
+    query(
+      collection(db, COLLECTIONS.orders),
+      orderBy("orderNumber"),
+      startAt(p),
+      endAt(`${p}\uf8ff`),
+      limit(max)
+    )
+  );
+  return snapshot.docs.map((d) => mapOrder(docToOrder(d.id, d.data())));
+}
+
 export async function getOrdersByCustomer(customerId: string): Promise<Order[]> {
   try {
     const orders = await getOrders();
@@ -196,6 +240,44 @@ export async function getOrderStats(): Promise<{
   }
 }
 
+export function subscribeToPaymentFacts(
+  onData: (payments: VerifiedPayment[]) => void,
+  onError: (error: string) => void
+): Unsubscribe {
+  try {
+    return onSnapshot(
+      collection(getDb(), COLLECTIONS.payments),
+      (snapshot) => {
+        onData(
+          snapshot.docs.flatMap((item) => {
+            const data = item.data() as {
+              orderId?: string;
+              status?: string;
+              amount?: number;
+              paidAt?: unknown;
+              refundAmount?: number;
+              provider?: string;
+            };
+            if (!data.orderId) return [];
+            return [{
+              orderId: data.orderId,
+              status: data.status ?? null,
+              amount: typeof data.amount === "number" ? data.amount : null,
+              paidAt: toIsoTimestamp(data.paidAt),
+              refundAmount: typeof data.refundAmount === "number" ? data.refundAmount : null,
+              provider: data.provider ?? null,
+            }];
+          })
+        );
+      },
+      (error) => onError(error.message)
+    );
+  } catch (error) {
+    onError(error instanceof Error ? error.message : "Failed to subscribe to payments");
+    return () => {};
+  }
+}
+
 export function subscribeToOrders(
   filters: { search?: string; status?: OrderStatus | "all" } | undefined,
   onData: (orders: Order[]) => void,
@@ -225,7 +307,16 @@ export function subscribeToOrders(
 
 export async function createOrder(input: OrderInput): Promise<ServiceResult<Order>> {
   try {
-    const parsed = orderSchema.parse(input);
+    if (
+      typeof window !== "undefined" &&
+      isViewOnlyMenuSurface(window.location.hostname, window.location.pathname)
+    ) {
+      return failure(
+        new ServiceError("Ordering is disabled on the menu display", "VIEW_ONLY_MENU")
+      );
+    }
+    // Keep delivery fee at 0; allow pickup/delivery type + address when provided.
+    const parsed = forcePickupForNewOrder(orderSchema.parse(input));
     const db = getDb();
     const orderNumber = await generateOrderNumber();
     const now = nowTimestamp();
@@ -244,76 +335,6 @@ export async function createOrder(input: OrderInput): Promise<ServiceResult<Orde
     console.error("[createOrder] failed:", error);
     return failure(new ServiceError("Order save failed", ORDER_SAVE_FAILED_CODE));
   }
-}
-
-export async function createOrderFromCart(
-  cartItems: CartItem[],
-  customerId: string,
-  customerName: string,
-  checkout?: {
-    subtotal?: number;
-    discount?: number;
-    delivery?: number;
-    total?: number;
-    paymentMethod?: string;
-    paymentStatus?: PaymentStatus;
-    customerPhone?: string;
-    orderType?: "pickup" | "delivery";
-    deliveryAddress?: string;
-    notes?: string;
-  }
-): Promise<ServiceResult<Order>> {
-  const items: OrderItem[] = cartItems.map((item) => {
-    const mapped: OrderItem = {
-      productId: item.product.id,
-      productName: item.product.name_he || item.product.name_en,
-      quantity: item.quantity,
-      price: item.unitPrice,
-      basePrice: item.product.price,
-    };
-
-    if (item.selections.length > 0) {
-      mapped.modifiers = item.selections;
-    }
-
-    const note = item.notes?.trim();
-    if (note) {
-      mapped.notes = note;
-    }
-
-    const kitchenNotes = collectKitchenNotes(item.selections);
-    if (kitchenNotes.length > 0) {
-      mapped.kitchenNotes = kitchenNotes;
-    }
-
-    return mapped;
-  });
-
-  const subtotal =
-    checkout?.subtotal ??
-    items.reduce(
-      (sum, item) => sum + calculateLineTotal(item.price, item.quantity),
-      0
-    );
-
-  const total = checkout?.total ?? subtotal + (checkout?.delivery ?? 0) - (checkout?.discount ?? 0);
-
-  return createOrder({
-    customerId,
-    customerName,
-    items,
-    status: "pending",
-    subtotal,
-    discount: checkout?.discount ?? 0,
-    delivery: checkout?.delivery ?? 0,
-    total: Math.max(total, 0.01),
-    paymentMethod: checkout?.paymentMethod ?? "cash",
-    paymentStatus: checkout?.paymentStatus ?? "pending",
-    customerPhone: checkout?.customerPhone,
-    orderType: checkout?.orderType,
-    deliveryAddress: checkout?.deliveryAddress,
-    notes: checkout?.notes?.trim() ?? "",
-  });
 }
 
 export async function updateOrder(
@@ -342,24 +363,88 @@ export async function updateOrderStatus(
   metadata?: { cancelReason?: string; cancelledBy?: string }
 ): Promise<ServiceResult<void>> {
   try {
-    const now = nowTimestamp();
-    const patch: Record<string, unknown> = { status };
+    const stored = toStoredOrderStatus(normalizeOrderStatus(status));
+    const ref = doc(getDb(), COLLECTIONS.orders, id);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      return failure(new ServiceError("Order not found", "NOT_FOUND"));
+    }
+    const current = snap.data() as FirestoreOrder;
+    const stamp = serverTimestamp();
+    const patch: Record<string, unknown> = { status: stored };
 
-    if (status === "confirmed") patch.confirmedAt = now;
-    if (status === "preparing") patch.preparationStartedAt = now;
-    if (status === "ready") patch.readyAt = now;
-    if (status === "delivered") patch.completedAt = now;
-    if (status === "cancelled") {
-      patch.cancelledAt = now;
+    if (stored === "pending" && !current.receivedAt) patch.receivedAt = stamp;
+    if (stored === "confirmed" && !current.confirmedAt) patch.confirmedAt = stamp;
+    if (stored === "preparing" && !current.preparationStartedAt) patch.preparationStartedAt = stamp;
+    if (stored === "ready" && !current.readyAt) patch.readyAt = stamp;
+    if (stored === "delivered") {
+      if (!current.deliveredAt) patch.deliveredAt = stamp;
+      if (!current.completedAt) patch.completedAt = stamp;
+    }
+    if (stored === "cancelled") {
+      if (!current.cancelledAt) patch.cancelledAt = stamp;
       patch.cancelReason = metadata?.cancelReason?.trim() || "other";
       patch.cancelledBy = metadata?.cancelledBy?.trim() || "admin";
     }
 
-    await updateDoc(doc(getDb(), COLLECTIONS.orders, id), patch);
+    await updateDoc(ref, patch);
+    if (stored === "cancelled") {
+      requestOrderCancelledEmailNotification(id);
+    }
     return success(undefined);
   } catch (error) {
     console.error("[updateOrderStatus] failed:", error);
     return failure(new ServiceError("Order status update failed", ORDER_SAVE_FAILED_CODE));
+  }
+}
+
+/**
+ * A delivery order left the cafe with the courier: stamps `outForDeliveryAt` once (a time stamp on a
+ * ready order, not a status, so printing, emails and reports keep working). The customer's tracking
+ * page then shows "Out for delivery". Set by the manager here; the courier screen sets it later too.
+ */
+export async function markOrderOutForDelivery(id: string): Promise<ServiceResult<void>> {
+  try {
+    const ref = doc(getDb(), COLLECTIONS.orders, id);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return failure(new ServiceError("Order not found", "NOT_FOUND"));
+    const current = snap.data() as FirestoreOrder;
+    if (current.orderType !== "delivery") return failure(new ServiceError("Not a delivery order", "NOT_DELIVERY"));
+    if (!current.outForDeliveryAt) await updateDoc(ref, { outForDeliveryAt: serverTimestamp() });
+    return success(undefined);
+  } catch (error) {
+    console.error("[markOrderOutForDelivery] failed:", error);
+    return failure(new ServiceError("Out-for-delivery update failed", ORDER_SAVE_FAILED_CODE));
+  }
+}
+
+/**
+ * Staff confirm that a cash / pay-at-pickup order was paid at the counter.
+ * Card (HYP) orders are never marked here; their status comes from the payment provider.
+ */
+export async function markOrderCashPaid(id: string, paidBy: string): Promise<ServiceResult<void>> {
+  try {
+    const ref = doc(getDb(), COLLECTIONS.orders, id);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      return failure(new ServiceError("Order not found", "NOT_FOUND"));
+    }
+    const current = snap.data() as FirestoreOrder;
+    if (current.paymentStatus === "paid") return success(undefined);
+    const method = (current.paymentMethod || "").toLowerCase();
+    if (current.paymentProvider === "HYP" || method === "card") {
+      return failure(new ServiceError("Card payments are confirmed by the payment provider", "CARD_ORDER"));
+    }
+    await updateDoc(ref, {
+      paymentStatus: "paid",
+      paidAt: serverTimestamp(),
+      paidBy: paidBy.trim() || "admin",
+      paidVia: "cash_counter",
+    });
+    return success(undefined);
+  } catch (error) {
+    console.error("[markOrderCashPaid] failed:", error);
+    return failure(new ServiceError("Payment update failed", ORDER_SAVE_FAILED_CODE));
   }
 }
 
@@ -391,6 +476,8 @@ export async function updateOrderItemExtras(
     return failure(new ServiceError("Invalid item index", "INVALID_ITEM"));
   }
 
+  const before = order;
+
   const items = order.items.map((item, i) => {
     if (i !== itemIndex) return item;
     const next: OrderItem = {
@@ -416,9 +503,22 @@ export async function updateOrderItemExtras(
   );
   const total = subtotal + (order.delivery ?? 0) - (order.discount ?? 0);
 
-  return updateOrder(orderId, {
+  const result = await updateOrder(orderId, {
     items,
     subtotal,
     total: Math.max(total, 0.01),
   });
+
+  if (result.success) {
+    const changes = computeSignificantOrderChanges(before, result.data);
+    if (changes.length > 0) {
+      requestOrderUpdatedEmailNotification({
+        orderId,
+        changes,
+        fingerprint: fingerprintChanges(changes),
+      });
+    }
+  }
+
+  return result;
 }

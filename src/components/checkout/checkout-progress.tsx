@@ -30,7 +30,7 @@ export function CheckoutProgress({ current }: { current: Step }) {
               <div
                 className={cn(
                   "flex h-9 w-9 items-center justify-center rounded-full text-xs font-bold transition-colors",
-                  done && "bg-turquoise text-warm-white",
+                  done && "bg-turquoise text-ivory",
                   active && "bg-turquoise/15 text-turquoise ring-2 ring-turquoise",
                   !done && !active && "bg-beige/60 text-coffee/40"
                 )}

@@ -9,6 +9,7 @@ import {
   onSnapshot,
   query,
   orderBy,
+  writeBatch,
   type Unsubscribe,
   type DocumentData,
 } from "firebase/firestore";
@@ -20,7 +21,9 @@ import { productSchema, type ProductInput } from "@/lib/validation/schemas";
 import { sanitizeFirestoreData } from "@/lib/firebase/sanitize-firestore-data";
 import { nowTimestamp } from "@/types/firestore";
 import type { Product, ProductFilters } from "@/types";
+import { isPublicMenuProduct } from "@/lib/menu/category-tree";
 import type { FirestoreProduct, FirestoreDoc } from "@/types/firestore";
+import { effectivePrice, withoutSaleFields } from "@/lib/sales/sale-price";
 
 function docToProduct(id: string, data: DocumentData): FirestoreDoc<FirestoreProduct> {
   return { id, ...(data as FirestoreProduct) };
@@ -53,11 +56,11 @@ function applyFilters(items: Product[], filters?: ProductFilters): Product[] {
   }
 
   if (filters?.minPrice !== undefined) {
-    result = result.filter((p) => p.price >= filters.minPrice!);
+    result = result.filter((p) => effectivePrice(p) >= filters.minPrice!);
   }
 
   if (filters?.maxPrice !== undefined) {
-    result = result.filter((p) => p.price <= filters.maxPrice!);
+    result = result.filter((p) => effectivePrice(p) <= filters.maxPrice!);
   }
 
   if (filters?.isPopular) {
@@ -75,13 +78,16 @@ function applyFilters(items: Product[], filters?: ProductFilters): Product[] {
   if (filters?.active !== undefined) {
     result = result.filter((p) => p.active === filters.active);
   }
+  if (filters?.active === true) {
+    result = result.filter(isPublicMenuProduct);
+  }
 
   switch (filters?.sortBy) {
     case "price-asc":
-      result.sort((a, b) => a.price - b.price);
+      result.sort((a, b) => effectivePrice(a) - effectivePrice(b));
       break;
     case "price-desc":
-      result.sort((a, b) => b.price - a.price);
+      result.sort((a, b) => effectivePrice(b) - effectivePrice(a));
       break;
     case "name-asc":
       result.sort((a, b) => a.name_en.localeCompare(b.name_en));
@@ -109,6 +115,22 @@ async function fetchAllProducts(): Promise<Product[]> {
   );
   const snapshot = await getDocs(q);
   return snapshot.docs.map((d) => mapProduct(docToProduct(d.id, d.data())));
+}
+
+/** Every product in the collection, including hidden/inactive. No orderBy so docs without sortOrder are not dropped. */
+export async function getAllProductsForExport(): Promise<Product[]> {
+  try {
+    const db = getDb();
+    const snapshot = await getDocs(collection(db, COLLECTIONS.products));
+    return snapshot.docs
+      .map((d) => mapProduct(docToProduct(d.id, d.data())))
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.name_he.localeCompare(b.name_he, "he"));
+  } catch (error) {
+    throw new ServiceError(
+      error instanceof Error ? error.message : "Failed to fetch products for export",
+      "PRODUCTS_EXPORT_READ_FAILED"
+    );
+  }
 }
 
 export async function getProducts(filters?: ProductFilters): Promise<Product[]> {
@@ -206,8 +228,9 @@ export async function updateProduct(
   try {
     const db = getDb();
     const ref = doc(db, COLLECTIONS.products, id);
+    // Never the sale fields (Admin → Sales writes them on the server).
     await updateDoc(ref, sanitizeFirestoreData({
-      ...input,
+      ...withoutSaleFields(input as Record<string, unknown>),
       ...(input.subcategoryId === "" ? { subcategoryId: null } : {}),
       updatedAt: nowTimestamp(),
     }));
@@ -240,6 +263,26 @@ export async function reorderProducts(
     return success(undefined);
   } catch (error) {
     return failure(error, "Failed to reorder products");
+  }
+}
+
+/**
+ * Admin → a category's products: the new order, saved in ONE write (all or nothing). Only the
+ * products whose number changed are sent (see reorderSortOrders: no other product moves).
+ */
+export async function saveProductSortOrders(
+  updates: ReadonlyArray<{ id: string; sortOrder: number }>
+): Promise<ServiceResult<void>> {
+  if (updates.length === 0) return success(undefined);
+  try {
+    const db = getDb();
+    const batch = writeBatch(db);
+    const now = nowTimestamp();
+    for (const u of updates) batch.update(doc(db, COLLECTIONS.products, u.id), { sortOrder: u.sortOrder, updatedAt: now });
+    await batch.commit();
+    return success(undefined);
+  } catch (error) {
+    return failure(error, "Failed to save the product order");
   }
 }
 

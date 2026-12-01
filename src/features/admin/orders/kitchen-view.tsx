@@ -11,19 +11,23 @@ import type { Order, OrderStatus } from "@/types";
 export function KitchenView({
   open,
   orders,
+  now,
   updatingIds,
   onClose,
   onStatusChange,
   onCancel,
   onPrint,
+  onThermalReprint,
 }: {
   open: boolean;
   orders: Order[];
+  now?: number;
   updatingIds: Set<string>;
   onClose: () => void;
   onStatusChange: (order: Order, status: OrderStatus) => void;
   onCancel: (order: Order) => void;
   onPrint: (order: Order) => void;
+  onThermalReprint?: (order: Order) => void;
 }) {
   const t = useT();
   const [mounted, setMounted] = useState(false);
@@ -41,7 +45,7 @@ export function KitchenView({
   if (!mounted || !open) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[9000] flex h-[100dvh] flex-col overflow-hidden bg-cream dark:bg-[#120e0c]">
+    <div className="fixed inset-0 z-[900] flex h-[100dvh] flex-col overflow-hidden bg-cream dark:bg-[#120e0c]">
       <header className="flex shrink-0 items-center justify-between border-b border-beige-dark/20 bg-warm-white px-4 py-3 sm:px-6 dark:bg-[#1a1412]">
         <div>
           <h1 className="font-display text-xl font-bold sm:text-2xl">{t("admin.orders.kitchenTitle")}</h1>
@@ -65,11 +69,13 @@ export function KitchenView({
                 key={order.id}
                 order={order}
                 expanded
+                now={now}
                 updating={updatingIds.has(order.id)}
                 onToggle={() => {}}
                 onStatusChange={(status) => onStatusChange(order, status)}
                 onCancel={() => onCancel(order)}
                 onPrint={() => onPrint(order)}
+                onThermalReprint={onThermalReprint ? () => onThermalReprint(order) : undefined}
               />
             ))}
           </div>

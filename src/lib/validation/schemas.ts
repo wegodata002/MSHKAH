@@ -28,6 +28,9 @@ export const categorySchema = z.object({
   sortOrder: z.number().int().min(0),
   active: z.boolean().default(true),
   parentId: z.string().optional().nullable(),
+  showOnOffers: z.boolean().default(false),
+  freeDelivery: z.boolean().default(false),
+  freeDeliveryMin: z.number().min(0).max(10000).default(0),
 });
 
 export const productSchema = z.object({
@@ -35,16 +38,21 @@ export const productSchema = z.object({
   ...trilingualDescription,
   categoryId: z.string().min(1, "Category is required"),
   subcategoryId: z.string().optional().nullable(),
-  price: z.number().positive("Price must be greater than 0"),
+  price: z.number().min(0, "Price cannot be negative"),
   cost: z.number().min(0).default(0),
   profit: z.number().default(0),
   businessType: businessTypeSchema.default("food"),
-  imageUrl: z.string().url("Image URL must be valid"),
+  imageUrl: z.string().default(""),
   available: z.boolean().default(true),
   popular: z.boolean().default(false),
   newProduct: z.boolean().default(false),
   active: z.boolean().default(true),
   sortOrder: z.number().int().min(0).default(0),
+  /** Free delivery for an order with this product (no discount), from ₪ (0 = any). */
+  freeDelivery: z.boolean().default(false),
+  freeDeliveryMin: z.number().min(0).max(10000).default(0),
+  /** Show the whole picture (no cropping). */
+  showFullImage: z.boolean().default(false),
 });
 
 export const customerSchema = z.object({
@@ -86,14 +94,19 @@ export const orderSchema = z.object({
   status: z.enum(["pending", "confirmed", "preparing", "ready", "delivered", "cancelled"]),
   subtotal: z.number().min(0),
   discount: z.number().min(0).default(0),
+  couponCode: z.string().optional(),
   delivery: z.number().min(0).default(0),
   total: z.number().positive("Total must be greater than 0"),
   paymentMethod: z.string().default("cash"),
   paymentStatus: z.enum(["pending", "paid", "failed", "refunded"]).optional(),
   customerPhone: z.string().optional(),
+  customerEmail: z.string().email().optional(),
+  customerFullName: z.string().optional(),
   orderType: z.enum(["pickup", "delivery"]).optional(),
   deliveryAddress: z.string().optional(),
   notes: z.string().default(""),
+  isTestOrder: z.boolean().optional(),
+  locale: z.enum(["ar", "he", "en"]).optional(),
 });
 
 export const bannerSchema = z.object({
@@ -108,8 +121,8 @@ export const bannerSchema = z.object({
   buttonHe: z.string().optional(),
   buttonAr: z.string().optional(),
   buttonEn: z.string().optional(),
-  imageUrl: z.string().url(),
-  mobileImageUrl: z.string().url().optional().or(z.literal("")),
+  imageUrl: z.string().min(1),
+  mobileImageUrl: z.string().optional().or(z.literal("")),
   cta: z.string().optional(),
   ctaUrl: z.string().optional(),
   ctaAction: z.enum(["none", "link", "product", "category"]).optional(),

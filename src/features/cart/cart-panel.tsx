@@ -1,22 +1,27 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import { Minus, Pencil, Plus, Trash2, ShoppingBag, Tag, ArrowRight } from "lucide-react";
+import { Minus, Plus, Trash2, ShoppingBag, Tag, ArrowRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatPrice } from "@/lib/utils";
+import { displayPrice } from "@/lib/utils";
 import { Logo } from "@/components/brand/logo";
-import { useT } from "@/components/providers/locale-provider";
+import { useLocale, useT } from "@/components/providers/locale-provider";
+import { couponDisplayName } from "@/lib/coupons/store-coupons";
 import { useLocalizedProduct } from "@/hooks/useLocalizedContent";
 import { useCart } from "@/features/cart/cart-context";
 import { ProductImage } from "@/components/catalog/product-image";
-import { AddonsWizard } from "@/features/catalog/addons-wizard";
-import { useProductBuilderConfig } from "@/hooks/useModifiers";
 import { calculateLineTotal } from "@/lib/product-builder/engine";
 import type { CartItem } from "@/types";
-import type { ProductBuilderConfig } from "@/types/modifiers";
+import { EditLineButton, useCartLineEditor } from "@/features/cart/cart-line-editor";
+import { FulfillmentNote } from "@/features/checkout/fulfillment-note";
+import { ClubCouponOffer } from "@/features/club/club-coupon-offer";
+import { couponMessageKey } from "@/lib/orders/coupons";
+import { SaleBadge, SalePrice } from "@/features/sales/sale-price-view";
+import { SaleNotices, SaleSavingsRow } from "@/features/sales/cart-sale-parts";
+import { CartBundleRow } from "@/features/bundles/cart-bundle-row";
 
 function CartLineItem({
   item,
@@ -28,13 +33,11 @@ function CartLineItem({
   item: CartItem;
   onRemove: () => void;
   onUpdateQuantity: (qty: number) => void;
-  onEdit?: (config: ProductBuilderConfig) => void;
+  onEdit?: (item: CartItem) => void;
   compact?: boolean;
 }) {
   const t = useT();
   const localized = useLocalizedProduct(item.product);
-  const { config: modifierConfig, loading: loadingModifiers } =
-    useProductBuilderConfig(onEdit ? item.product.id : null);
 
   return (
     <motion.div
@@ -49,6 +52,7 @@ function CartLineItem({
           <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-beige/30">
             <ProductImage
               image={item.product.image}
+              full={item.product.showFullImage}
               categoryId={item.product.categoryId}
               alt={localized.name}
               thumbnail
@@ -63,17 +67,7 @@ function CartLineItem({
             </h4>
             <div className="flex shrink-0 items-center gap-1">
               {onEdit && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (modifierConfig) onEdit(modifierConfig);
-                  }}
-                  disabled={loadingModifiers || !modifierConfig}
-                  className="rounded-md p-1.5 text-coffee/45 transition-colors hover:bg-beige/40 hover:text-turquoise"
-                  aria-label={t("cart.editItem")}
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </button>
+                <EditLineButton item={item} onEdit={onEdit} className="rounded-md p-1.5 hover:bg-beige/40" />
               )}
               <button
                 type="button"
@@ -85,7 +79,10 @@ function CartLineItem({
               </button>
             </div>
           </div>
-          <p className="text-price mt-0.5 text-base">{formatPrice(item.unitPrice)}</p>
+          <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+            <SalePrice product={item.product} size="sm" amount={item.unitPrice} regularAmount={item.regularUnitPrice} className="text-base" />
+            <SaleBadge product={item.product} className="px-1.5 text-[10px] md:text-[10px]" />
+          </div>
           {item.selections.length > 0 && (
             <ul className="mt-1 space-y-0.5">
               {item.selections.map((s) => (
@@ -114,9 +111,13 @@ function CartLineItem({
                 <Plus className="h-3 w-3" />
               </button>
             </div>
-            <span className="text-price text-base">
-              {formatPrice(calculateLineTotal(item.unitPrice, item.quantity))}
-            </span>
+            <SalePrice
+              product={item.product}
+              size="sm"
+              amount={calculateLineTotal(item.unitPrice, item.quantity)}
+              regularAmount={calculateLineTotal(item.regularUnitPrice ?? item.unitPrice, item.quantity)}
+              className="text-base"
+            />
           </div>
         </div>
       </div>
@@ -127,36 +128,60 @@ function CartLineItem({
 interface CartPanelProps {
   compact?: boolean;
   onCheckout?: () => void;
+  /** Shows an ✕ at the end of the header (the phone sheet has no other close control) and the
+   *  empty cart's "To the menu" closes the cart. */
+  onClose?: () => void;
   className?: string;
 }
 
-export function CartPanel({ compact, onCheckout, className }: CartPanelProps) {
+export function CartPanel({ compact, onCheckout, onClose, className }: CartPanelProps) {
   const t = useT();
   const {
     items,
     removeItem,
     updateQuantity,
-    updateConfiguredItem,
     subtotal,
     discount,
-    deliveryFee,
     total,
     itemCount,
+    freeDeliveryFrom,
     applyCoupon,
+    removeCoupon,
     couponCode,
+    couponName,
+    couponBelowMinimum,
+    couponMinOrder,
+    lastCouponMinOrder,
+    bundleLines,
+    updateBundleQuantity,
+    removeBundle,
+    hasEndedBundle,
   } = useCart();
+  const empty = items.length === 0 && bundleLines.length === 0;
+  const { locale } = useLocale();
   const [couponInput, setCouponInput] = useState("");
   const [couponError, setCouponError] = useState<string | null>(null);
-  const [editing, setEditing] = useState<{
-    item: CartItem;
-    config: ProductBuilderConfig;
-  } | null>(null);
+  // Pen on every line: opens the product window with the line's add-ons, quantity and note.
+  const { edit, editor } = useCartLineEditor();
 
-  const handleCoupon = () => {
+  const handleCoupon = async () => {
     if (!couponInput.trim()) return;
-    const ok = applyCoupon(couponInput);
-    setCouponError(ok ? null : t("error.generic", "Invalid coupon code"));
+    const check = await applyCoupon(couponInput);
+    setCouponError(check === "ok" ? null : t(couponMessageKey(check)).replace("{min}", displayPrice(lastCouponMinOrder())));
   };
+
+  // Clearing the whole field cancels an applied coupon (same as ✕); partial edits don't.
+  const handleCouponInputChange = (value: string) => {
+    setCouponInput(value);
+    // Any change to the code hides the old coupon message.
+    setCouponError(null);
+    if (!value.trim() && couponCode) removeCoupon();
+  };
+
+  // Keep an applied coupon visible in the field (e.g. applied elsewhere or after reload).
+  useEffect(() => {
+    if (couponCode) setCouponInput((current) => (current.trim() ? current : couponCode));
+  }, [couponCode]);
 
   return (
     <div className={className}>
@@ -166,11 +191,22 @@ export function CartPanel({ compact, onCheckout, className }: CartPanelProps) {
         {itemCount > 0 && (
           <span className="text-caption">({itemCount})</span>
         )}
+        {onClose ? (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t("common.close")}
+            className="ms-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-coffee/60 transition-colors hover:bg-beige/60 hover:text-dark-brown"
+            data-cart-close
+          >
+            <X className="h-5 w-5" strokeWidth={2} />
+          </button>
+        ) : null}
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto py-2">
         <AnimatePresence mode="popLayout">
-          {items.length === 0 ? (
+          {empty ? (
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -179,6 +215,11 @@ export function CartPanel({ compact, onCheckout, className }: CartPanelProps) {
               <Logo size="md" href={null} className="h-12 w-auto opacity-80" />
               <p className="text-body mt-3">{t("cart.empty")}</p>
               <p className="text-caption mt-1">{t("cart.emptyHint")}</p>
+              <Button asChild variant="turquoise" className="mt-5 rounded-full px-6" data-cart-to-menu>
+                <Link href="/catalog" onClick={onClose}>
+                  {t("cart.toMenu")}
+                </Link>
+              </Button>
             </motion.div>
           ) : (
             <div>
@@ -189,11 +230,16 @@ export function CartPanel({ compact, onCheckout, className }: CartPanelProps) {
                   compact={compact}
                   onRemove={() => removeItem(item.lineId)}
                   onUpdateQuantity={(qty) => updateQuantity(item.lineId, qty)}
-                  onEdit={
-                    item.configurable || item.selections.length > 0
-                      ? (config) => setEditing({ item, config })
-                      : undefined
-                  }
+                  onEdit={edit}
+                />
+              ))}
+              {bundleLines.map((line) => (
+                <CartBundleRow
+                  key={line.lineId}
+                  line={line}
+                  compact={compact}
+                  onQuantity={(q) => updateBundleQuantity(line.lineId, q)}
+                  onRemove={() => removeBundle(line.lineId)}
                 />
               ))}
             </div>
@@ -201,51 +247,98 @@ export function CartPanel({ compact, onCheckout, className }: CartPanelProps) {
         </AnimatePresence>
       </div>
 
-      {items.length > 0 && (
+      {!empty && (
         <div className="shrink-0 border-t border-beige-dark/15 pt-4">
-          {!compact && (
-            <div className="mb-3 flex gap-2">
-              <Input
-                value={couponInput}
-                onChange={(e) => setCouponInput(e.target.value)}
-                placeholder={t("cart.coupon", "Coupon code")}
-                className="h-9 text-sm"
-              />
-              <Button variant="outline" size="sm" onClick={handleCoupon} className="shrink-0">
-                <Tag className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          )}
+          {/* Shown in the mobile/tablet drawer too. text-base below md avoids iOS focus zoom. */}
+          <div className="mb-3 flex gap-2">
+            <Input
+              value={couponInput}
+              onChange={(e) => handleCouponInputChange(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void handleCoupon();
+                }
+              }}
+              placeholder={t("cart.coupon", "Coupon code")}
+              aria-label={t("cart.coupon", "Coupon code")}
+              className="h-9 text-base lg:text-sm"
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void handleCoupon()}
+              className="shrink-0"
+              aria-label={t("cart.coupon", "Coupon code")}
+            >
+              <Tag className="h-3.5 w-3.5" />
+            </Button>
+          </div>
           {couponError && <p className="mb-2 text-xs text-red-600">{couponError}</p>}
-          {couponCode && <p className="mb-2 text-xs text-turquoise">{couponCode}</p>}
+          <ClubCouponOffer className="mb-2" />
+          {couponCode && (
+            <p className="mb-2 text-xs text-turquoise" data-coupon-applied>
+              {couponCode}
+              {couponDisplayName(couponName, locale) ? ` · ${couponDisplayName(couponName, locale)}` : ""}
+            </p>
+          )}
+          {couponBelowMinimum && (
+            <p className="mb-2 text-xs text-amber-700" data-coupon-below-minimum>
+              {t("cart.couponMinOrder").replace("{min}", displayPrice(couponMinOrder))}
+            </p>
+          )}
 
+          <SaleNotices />
           <div className="space-y-1.5 text-sm">
             <div className="flex justify-between text-coffee/70">
               <span>{t("cart.subtotal")}</span>
-              <span>{formatPrice(subtotal)}</span>
+              <span>{displayPrice(subtotal)}</span>
             </div>
+            <SaleSavingsRow />
+            {/* A sale, a bundle, or a product / category with free delivery: from its minimum (delivery orders). */}
+            {freeDeliveryFrom !== null && (
+              <div className="flex justify-between text-emerald-700" data-cart-free-delivery={subtotal >= freeDeliveryFrom ? "on" : "from"}>
+                <span>🚚 {subtotal >= freeDeliveryFrom || freeDeliveryFrom === 0 ? t("offers.freeDelivery") : t("offers.freeDeliveryFrom").replace("{min}", displayPrice(freeDeliveryFrom))}</span>
+                {subtotal >= freeDeliveryFrom && <span className="font-semibold">{t("offers.freeDeliveryShort")}</span>}
+              </div>
+            )}
             {discount > 0 && (
               <div className="flex justify-between text-turquoise">
-                <span>{t("cart.discount", "Discount")}</span>
-                <span>-{formatPrice(discount)}</span>
+                <span className="inline-flex items-center gap-1">
+                  {t("cart.discount", "Discount")}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      removeCoupon();
+                      setCouponInput("");
+                      setCouponError(null);
+                    }}
+                    aria-label={t("cart.removeCoupon", "Remove coupon")}
+                    className="inline-flex h-6 w-6 items-center justify-center rounded-full text-coffee/50 transition-colors hover:bg-beige/60 hover:text-coffee"
+                  >
+                    <X className="h-3.5 w-3.5" strokeWidth={2} />
+                  </button>
+                </span>
+                <span>{displayPrice(-discount)}</span>
               </div>
             )}
-            {deliveryFee > 0 && (
-              <div className="flex justify-between text-coffee/70">
-                <span>{t("cart.delivery", "Delivery")}</span>
-                <span>{formatPrice(deliveryFee)}</span>
-              </div>
-            )}
+            <FulfillmentNote />
             <div className="flex justify-between border-t border-beige-dark/15 pt-2">
               <span className="font-semibold text-dark-brown">{t("cart.total")}</span>
-              <span className="text-price text-xl">{formatPrice(total)}</span>
+              <span className="text-price text-xl">{displayPrice(total)}</span>
             </div>
           </div>
 
-          <Link href="/checkout" onClick={onCheckout}>
+          {hasEndedBundle && (
+            <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900" role="status" data-cart-bundle-ended>
+              {t("bundles.removeEnded")}
+            </p>
+          )}
+          <Link href={hasEndedBundle ? "#" : "/checkout"} onClick={(e) => (hasEndedBundle ? e.preventDefault() : onCheckout?.())} aria-disabled={hasEndedBundle}>
             <Button
               variant="turquoise"
               size="lg"
+              disabled={hasEndedBundle}
               className="mt-4 h-12 w-full rounded-xl text-base transition-transform hover:scale-[1.01]"
             >
               {t("cart.checkout")}
@@ -255,28 +348,7 @@ export function CartPanel({ compact, onCheckout, className }: CartPanelProps) {
         </div>
       )}
 
-      {editing && (
-        <AddonsWizard
-          open
-          onOpenChange={(nextOpen) => {
-            if (!nextOpen) setEditing(null);
-          }}
-          product={editing.item.product}
-          config={editing.config}
-          quantity={editing.item.quantity}
-          initialSelections={editing.item.selections}
-          mode="edit"
-          onConfirm={({ selections, unitPrice }) => {
-            updateConfiguredItem(editing.item.lineId, {
-              selections,
-              unitPrice,
-              quantity: editing.item.quantity,
-              notes: editing.item.notes,
-            });
-            setEditing(null);
-          }}
-        />
-      )}
+      {editor}
     </div>
   );
 }

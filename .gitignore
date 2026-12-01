@@ -10,6 +10,7 @@
 
 # testing
 /coverage
+/tests/output
 
 # next.js
 /.next/
@@ -32,7 +33,16 @@ yarn-error.log*
 .env
 .env*.local
 .firebase-admin-key.json
+printer-agent/.env
+printer-agent-standalone/.env
+printer-agent-standalone/node_modules/
+printer-agent-standalone/dist/
+printer-agent-standalone/release/
+printer-agent-standalone/vendor/
 
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local inventory reset backups — do not commit business data
+/backups/

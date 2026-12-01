@@ -2,11 +2,13 @@ export {
   getProducts,
   getProductById,
   getPopularProducts,
+  getAllProductsForExport,
   subscribeToProducts,
   createProduct,
   updateProduct,
   deleteProduct,
   reorderProducts,
+  saveProductSortOrders,
   readOneProductForTest,
 } from "./productService";
 
@@ -19,6 +21,7 @@ export {
 export {
   getCategories,
   getCategoryById,
+  getAllCategoriesForExport,
   subscribeToCategories,
   createCategory,
   updateCategory,
@@ -45,6 +48,7 @@ export {
   updateProductModifierGroup,
   unlinkProductModifierGroup,
   getProductModifierGroups,
+  getProductModifierOptions,
   reorderProductModifierGroups,
   syncProductModifierLinks,
   loadProductBuilderConfig,
@@ -79,7 +83,6 @@ export {
   getOrderStats,
   subscribeToOrders,
   createOrder,
-  createOrderFromCart,
   updateOrder,
   updateOrderStatus,
   updateOrderItemExtras,

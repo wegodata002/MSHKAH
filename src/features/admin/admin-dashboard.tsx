@@ -11,6 +11,7 @@ import {
   Star,
   Activity,
   Layers,
+  Camera,
 } from "lucide-react";
 import Link from "next/link";
 import {
@@ -27,19 +28,26 @@ import { useProducts } from "@/hooks/useProducts";
 import { useCustomers } from "@/hooks/useCustomers";
 import { useOrders } from "@/hooks/useOrders";
 import { useAllCategories } from "@/hooks/useProducts";
-import { formatPrice } from "@/lib/utils";
+import { displayPrice } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/components/providers/locale-provider";
+import { useAuth } from "@/components/providers/auth-provider";
+import { canManageUsers } from "@/lib/auth/roles";
+import { useAdminPath } from "@/hooks/useAdminPath";
 import { AdminPageHeader } from "./components/admin-page-header";
 import { AdminKpiCard } from "./components/admin-kpi-card";
 import { AdminCard } from "./components/admin-card";
 import { AdminEmptyState } from "./components/admin-empty-state";
+import { QrLinksGrid } from "./qr-links-admin";
+import { DashboardReportsWidget } from "@/features/admin/reports/dashboard-reports-widget";
+import { FinanceDashboardWidget } from "@/features/admin/finance-dashboard-widget";
+import { BreakEvenDashboardWidget } from "@/features/admin/breakeven/breakeven-widget";
+import { isActiveOrder } from "@/lib/orders/status";
+import { isJerusalemToday } from "@/lib/orders/time";
 import type { OrderStatus } from "@/types";
 
 function isToday(iso: string) {
-  const d = new Date(iso);
-  const now = new Date();
-  return d.toDateString() === now.toDateString();
+  return isJerusalemToday(iso);
 }
 
 function isThisMonth(iso: string) {
@@ -48,10 +56,12 @@ function isThisMonth(iso: string) {
   return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
 }
 
-const ACTIVE_STATUSES: OrderStatus[] = ["pending", "preparing", "ready"];
 
 export function AdminDashboard() {
   const t = useT();
+  const { user } = useAuth();
+  const isAdmin = Boolean(user && canManageUsers(user.role));
+  const adminPath = useAdminPath();
   const { products, loading: productsLoading } = useProducts();
   const { categories, loading: categoriesLoading } = useAllCategories();
   const { customers, loading: customersLoading } = useCustomers();
@@ -63,7 +73,7 @@ export function AdminDashboard() {
     const delivered = orders.filter((o) => o.status === "delivered");
     const todayOrders = orders.filter((o) => isToday(o.createdAt));
     const monthOrders = orders.filter((o) => isThisMonth(o.createdAt));
-    const activeOrders = orders.filter((o) => ACTIVE_STATUSES.includes(o.status));
+    const activeOrders = orders.filter((o) => isActiveOrder(o));
     const todaySales = todayOrders.reduce((s, o) => s + o.total, 0);
     const monthSales = monthOrders.reduce((s, o) => s + o.total, 0);
     const totalRevenue = delivered.reduce((s, o) => s + o.total, 0);
@@ -112,21 +122,21 @@ export function AdminDashboard() {
   const statsCards = [
     {
       label: t("admin.totalRevenue"),
-      value: formatPrice(metrics.totalRevenue),
+      value: displayPrice(metrics.totalRevenue),
       icon: Activity,
-      colorClass: "text-gold",
+      colorClass: "text-[#8A6327] dark:text-gold",
       bgClass: "bg-gold/10",
     },
     {
       label: t("admin.dashboard.todaySales"),
-      value: formatPrice(metrics.todaySales),
+      value: displayPrice(metrics.todaySales),
       icon: Calendar,
       colorClass: "text-turquoise",
       bgClass: "bg-turquoise/10",
     },
     {
       label: t("admin.dashboard.monthSales"),
-      value: formatPrice(metrics.monthSales),
+      value: displayPrice(metrics.monthSales),
       icon: TrendingUp,
       colorClass: "text-coffee",
       bgClass: "bg-coffee/10",
@@ -163,12 +173,32 @@ export function AdminDashboard() {
 
   return (
     <div className="space-y-5">
-      <AdminPageHeader title={t("admin.dashboard.title")} />
+      <AdminPageHeader
+        title={t("admin.dashboard.title")}
+        actions={
+          <Link href={`${adminPath("costing")}?capture=1`} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-turquoise px-5 text-base font-semibold text-ivory">
+            <Camera className="h-5 w-5" />
+            {t("admin.inventory.smart.camera")}
+          </Link>
+        }
+      />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-7 md:gap-4">
         {statsCards.map((card, i) => (
           <AdminKpiCard key={card.label} {...card} loading={loading} index={i} />
         ))}
+      </div>
+
+      <FinanceDashboardWidget />
+
+      <BreakEvenDashboardWidget />
+
+      <DashboardReportsWidget />
+
+      <div className="space-y-3">
+        <h2 className="text-lg font-semibold text-dark-brown">{t("admin.qr.title")}</h2>
+        {/* The waiters' QR: Admin only (the server refuses anyone else too). */}
+        <QrLinksGrid withWaiters={isAdmin} waitersReplace={false} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -187,7 +217,7 @@ export function AdminDashboard() {
                   </defs>
                   <XAxis dataKey="day" tick={{ fontSize: 11 }} stroke="#3D2B2440" />
                   <YAxis tick={{ fontSize: 11 }} stroke="#3D2B2440" />
-                  <Tooltip formatter={(v) => formatPrice(Number(v))} />
+                  <Tooltip formatter={(v) => displayPrice(Number(v))} />
                   <Area
                     type="monotone"
                     dataKey="sales"
@@ -260,7 +290,7 @@ export function AdminDashboard() {
       <AdminCard
         title={t("admin.dashboard.recentOrders")}
         action={
-          <Link href="/admin/orders" className="text-xs font-medium text-turquoise transition-colors hover:underline">
+          <Link href={adminPath("orders")} className="text-xs font-medium text-turquoise transition-colors hover:underline">
             {t("admin.dashboard.viewAll")}
           </Link>
         }
@@ -280,13 +310,13 @@ export function AdminDashboard() {
                 className="flex items-center justify-between rounded-xl border border-beige-dark/10 bg-beige/20 px-4 py-3 transition-colors hover:bg-beige/40 dark:border-white/5 dark:bg-white/5 dark:hover:bg-white/10"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-dark-brown dark:text-warm-white">
+                  <p className="truncate text-sm font-medium text-dark-brown">
                     {order.orderNumber}
                   </p>
                   <p className="truncate text-xs text-coffee/50">{order.customerName}</p>
                 </div>
                 <div className="shrink-0 text-end">
-                  <p className="text-sm font-bold text-coffee dark:text-warm-white">{formatPrice(order.total)}</p>
+                  <p className="text-sm font-bold text-coffee">{displayPrice(order.total)}</p>
                   <p className="text-[10px] text-coffee/50">{statusLabel(order.status)}</p>
                 </div>
               </div>

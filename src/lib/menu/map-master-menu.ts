@@ -1,9 +1,11 @@
+import { effectivePrice } from "@/lib/sales/sale-price";
 import {
   masterMenuCategories,
   masterMenuProducts,
   MASTER_MENU_STATS,
 } from "@/data/master-menu";
 import type { Product, Category, ProductFilters } from "@/types";
+import { isPublicMenuProduct } from "@/lib/menu/category-tree";
 
 const SEED_ISO = "2026-01-01T00:00:00.000Z";
 
@@ -50,7 +52,9 @@ export function applyProductFilters(
   products: Product[],
   filters?: ProductFilters
 ): Product[] {
-  let result = products.filter((p) => p.active !== false);
+  let result = products.filter((p) =>
+    filters?.active === true ? isPublicMenuProduct(p) : p.active !== false
+  );
 
   if (filters?.categoryId && filters.categoryId !== "all") {
     if (filters.subcategoryId) {
@@ -83,18 +87,18 @@ export function applyProductFilters(
     result = result.filter((p) => p.isNew);
   }
   if (filters?.minPrice !== undefined) {
-    result = result.filter((p) => p.price >= filters.minPrice!);
+    result = result.filter((p) => effectivePrice(p) >= filters.minPrice!);
   }
   if (filters?.maxPrice !== undefined) {
-    result = result.filter((p) => p.price <= filters.maxPrice!);
+    result = result.filter((p) => effectivePrice(p) <= filters.maxPrice!);
   }
 
   switch (filters?.sortBy) {
     case "price-asc":
-      result.sort((a, b) => a.price - b.price);
+      result.sort((a, b) => effectivePrice(a) - effectivePrice(b));
       break;
     case "price-desc":
-      result.sort((a, b) => b.price - a.price);
+      result.sort((a, b) => effectivePrice(b) - effectivePrice(a));
       break;
     case "name-asc":
       result.sort((a, b) => a.name_he.localeCompare(b.name_he));

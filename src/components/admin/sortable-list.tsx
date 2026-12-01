@@ -18,6 +18,13 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical } from "lucide-react";
+
+/**
+ * The drag handle ⠿ for every reorderable admin list: a wide grab area (40px, 44px on a phone),
+ * a clear icon, and the hand cursor (grab → grabbing while dragging).
+ */
+export const DRAG_HANDLE_CLASS =
+  "inline-flex h-10 w-10 shrink-0 cursor-grab touch-none select-none items-center justify-center rounded-lg text-coffee/60 transition-colors hover:bg-beige/60 hover:text-dark-brown active:cursor-grabbing dark:hover:bg-white/10 max-sm:h-11 max-sm:w-11";
 import { cn } from "@/lib/utils";
 
 interface SortableListProps<T extends { id: string }> {
@@ -25,14 +32,18 @@ interface SortableListProps<T extends { id: string }> {
   onReorder: (items: T[]) => void;
   renderItem: (item: T, dragHandle: React.ReactNode) => React.ReactNode;
   className?: string;
+  /** The handle's label for screen readers (in the page language). */
+  handleLabel?: string;
 }
 
 function SortableItem<T extends { id: string }>({
   item,
   renderItem,
+  handleLabel,
 }: {
   item: T;
   renderItem: (item: T, dragHandle: React.ReactNode) => React.ReactNode;
+  handleLabel?: string;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
@@ -46,12 +57,12 @@ function SortableItem<T extends { id: string }>({
   const dragHandle = (
     <button
       type="button"
-      className="cursor-grab touch-manipulation rounded-lg p-1.5 text-coffee/40 hover:bg-beige/50 active:cursor-grabbing"
+      className={DRAG_HANDLE_CLASS}
       {...attributes}
       {...listeners}
-      aria-label="Drag to reorder"
+      aria-label={handleLabel ?? "Drag to reorder"}
     >
-      <GripVertical className="h-4 w-4" />
+      <GripVertical className="h-5 w-5" aria-hidden />
     </button>
   );
 
@@ -71,6 +82,7 @@ export function SortableList<T extends { id: string }>({
   onReorder,
   renderItem,
   className,
+  handleLabel,
 }: SortableListProps<T>) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -90,7 +102,7 @@ export function SortableList<T extends { id: string }>({
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
       <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
         <div className={className}>{items.map((item) => (
-          <SortableItem key={item.id} item={item} renderItem={renderItem} />
+          <SortableItem key={item.id} item={item} renderItem={renderItem} handleLabel={handleLabel} />
         ))}</div>
       </SortableContext>
     </DndContext>

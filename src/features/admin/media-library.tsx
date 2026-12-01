@@ -11,6 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/components/providers/locale-provider";
 import { AdminPageHeader } from "./components/admin-page-header";
+import { ShowMoreButton, useShowMore } from "@/components/ui/show-more";
+import { ADMIN_GRID_STEP } from "@/features/admin/components/admin-list-steps";
 import { AdminEmptyState } from "./components/admin-empty-state";
 import { adminInput } from "./components/admin-styles";
 
@@ -45,6 +47,7 @@ export function MediaLibrary({
       (f) => f.name.toLowerCase().includes(q) || f.folder.toLowerCase().includes(q)
     );
   }, [files, search]);
+  const moreFiles = useShowMore(filtered, ADMIN_GRID_STEP, search);
 
   const handleDelete = async (file: MediaFile) => {
     if (!confirm(t("admin.media.deleteConfirm").replace("{name}", file.name))) return;
@@ -85,8 +88,9 @@ export function MediaLibrary({
       ) : filtered.length === 0 ? (
         <AdminEmptyState icon={ImageIcon} title={t("admin.media.noFiles")} />
       ) : (
+        <>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-          {filtered.map((file, i) => (
+          {moreFiles.visible.map((file, i) => (
             <motion.div
               key={file.path}
               initial={{ opacity: 0, scale: 0.95 }}
@@ -106,7 +110,7 @@ export function MediaLibrary({
                   </button>
                   <button
                     onClick={() => handleDelete(file)}
-                    className="rounded-lg bg-red-500/90 p-1.5 text-warm-white"
+                    className="rounded-lg bg-red-500/90 p-1.5 text-ivory"
                     title={t("admin.action.delete")}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -119,7 +123,7 @@ export function MediaLibrary({
                 </div>
               </div>
               <div className="p-2">
-                <p className="truncate text-[10px] font-medium text-dark-brown dark:text-warm-white">
+                <p className="truncate text-[10px] font-medium text-dark-brown">
                   {file.name}
                 </p>
                 <p className="truncate text-[9px] text-coffee/40">{file.folder}</p>
@@ -132,6 +136,8 @@ export function MediaLibrary({
             </motion.div>
           ))}
         </div>
+        <ShowMoreButton hidden={moreFiles.hidden} onClick={moreFiles.showMore} className="my-3" />
+        </>
       )}
     </div>
   );

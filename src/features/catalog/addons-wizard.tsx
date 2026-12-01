@@ -1,5 +1,6 @@
 "use client";
 
+import { SalePrice, useProductPrice } from "@/features/sales/sale-price-view";
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
@@ -13,7 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useLocale, useT } from "@/components/providers/locale-provider";
-import { formatPrice, cn } from "@/lib/utils";
+import { displayPrice, cn } from "@/lib/utils";
 import {
   applyBusinessRules,
   buildSelectedModifiers,
@@ -140,8 +141,8 @@ function GroupStep({
         );
         return;
       }
-      const max = Math.max(1, group.group.maxSelections);
-      if (selected.length >= max) return;
+      const max = group.group.maxSelections;
+      if (max > 0 && selected.length >= max) return;
       onChange(group.group.id, [
         ...selected,
         { optionId, quantity: 1 },
@@ -173,6 +174,12 @@ function GroupStep({
     );
   };
 
+  const maxSel = group.group.maxSelections;
+  const minSel = group.group.minSelections;
+  const totalQty = selected.reduce((sum, s) => sum + s.quantity, 0);
+  const atMax = maxSel > 0 && totalQty >= maxSel;
+  const exactRequired = minSel > 0 && minSel === maxSel;
+
   return (
     <div className="space-y-4">
       <div>
@@ -181,7 +188,11 @@ function GroupStep({
         </h3>
         <p className="mt-1 text-sm text-coffee/55">
           {group.selectionType === "multiple"
-            ? t("builder.multipleHint")
+            ? exactRequired
+              ? locale === "ar" ? `اختر ${maxSel}` : locale === "he" ? `בחרו ${maxSel}` : `Choose ${maxSel}`
+              : maxSel > 1
+                ? `${t("builder.multipleHint")} · ${t("builder.maxHint").replace("{0}", String(maxSel))}`
+                : t("builder.multipleHint")
             : group.selectionType === "single"
               ? t("builder.singleHint")
               : t("builder.quantityHint")}
@@ -189,6 +200,17 @@ function GroupStep({
             ? ` · ${t("builder.required")}`
             : ` · ${t("builder.optional")}`}
         </p>
+        {group.selectionType === "multiple" && maxSel > 0 && (
+          <p className={cn("mt-1.5 text-sm font-semibold", atMax ? "text-turquoise" : "text-coffee/50")}>
+            {totalQty}/{maxSel}
+            {atMax && " ✓"}
+            {!atMax && minSel > 0 && totalQty < minSel && (
+              <span className="ms-2 text-xs font-normal text-amber-600">
+                {locale === "ar" ? `يجب اختيار ${minSel} على الأقل` : locale === "he" ? `יש לבחור לפחות ${minSel}` : `Select at least ${minSel}`}
+              </span>
+            )}
+          </p>
+        )}
       </div>
 
       {group.requirement !== "required" && (
@@ -223,6 +245,7 @@ function GroupStep({
             (selection) => selection.optionId === option.id
           );
           const isSelected = Boolean(entry);
+          const optDisabled = atMax && !isSelected;
 
           return (
             <div
@@ -231,14 +254,16 @@ function GroupStep({
                 "relative overflow-hidden rounded-2xl border transition-all",
                 isSelected
                   ? "border-turquoise bg-turquoise/10 shadow-soft"
-                  : "border-beige-dark/25 bg-warm-white hover:border-turquoise/50"
+                  : "border-beige-dark/25 bg-warm-white hover:border-turquoise/50",
+                optDisabled && "opacity-40"
               )}
             >
               <button
                 type="button"
+                disabled={optDisabled}
                 onClick={() => toggle(option.id)}
                 aria-pressed={isSelected}
-                className="flex min-h-14 w-full items-center gap-3 px-3 py-3 text-start"
+                className={cn("flex min-h-14 w-full items-center gap-3 px-3 py-3 text-start", optDisabled && "cursor-not-allowed")}
               >
                 {option.image && (
                   <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl">
@@ -270,7 +295,7 @@ function GroupStep({
                   </span>
                   {option.effectivePriceDelta > 0 && (
                     <span className="text-xs font-semibold text-turquoise">
-                      +{formatPrice(option.effectivePriceDelta)}
+                      +{displayPrice(option.effectivePriceDelta)}
                     </span>
                   )}
                 </span>
@@ -360,9 +385,12 @@ export function AddonsWizard({
       }),
     [config, locale, product.categoryId, product.id, state]
   );
+  // The product's price now (sale price while a sale is on); add-ons at their full price.
+  const pricing = useProductPrice(product);
+  const basePrice = pricing.price;
   const unitPrice = useMemo(
-    () => calculateUnitPrice(product.price, selections),
-    [product.price, selections]
+    () => calculateUnitPrice(basePrice, selections),
+    [basePrice, selections]
   );
   const total = calculateLineTotal(unitPrice, quantity);
   const currentValid =
@@ -392,8 +420,16 @@ export function AddonsWizard({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        layout="custom"
         dir={dir}
-        className="bottom-0 left-0 top-auto z-[70] flex h-[88dvh] max-h-[88dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-b-none rounded-t-3xl border-b-0 p-0 sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:h-[min(760px,86vh)] sm:max-w-xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border"
+        className={cn(
+          "z-[1010] flex flex-col gap-0 bg-warm-white p-0 text-dark-brown shadow-elevated outline-none",
+          // Mobile bottom sheet
+          "inset-x-0 bottom-0 top-auto h-[88dvh] max-h-[88dvh] w-full max-w-none rounded-b-none rounded-t-3xl border-0 border-t border-beige-dark/20",
+          // Desktop: centered via inset + margin auto (no translate — production-safe)
+          "sm:inset-0 sm:m-auto sm:h-[min(760px,86dvh)] sm:max-h-[min(760px,86dvh)] sm:w-full sm:max-w-xl sm:rounded-3xl sm:border sm:border-beige-dark/20"
+        )}
+        style={{ backgroundColor: "var(--color-warm-white)", opacity: 1 }}
       >
         <div className="mx-auto mt-2 h-1.5 w-12 shrink-0 rounded-full bg-beige-dark/40 sm:hidden" />
         <DialogHeader className="shrink-0 border-b border-beige-dark/15 px-5 pb-4 pt-4 text-start sm:px-6">
@@ -489,12 +525,12 @@ export function AddonsWizard({
                   <div className="space-y-2 rounded-2xl border border-beige-dark/20 p-4 text-sm">
                     <div className="flex justify-between text-coffee/65">
                       <span>{t("builder.basePrice")}</span>
-                      <span>{formatPrice(product.price)}</span>
+                      <SalePrice product={product} size="sm" className="text-sm font-normal text-inherit" />
                     </div>
-                    {unitPrice !== product.price && (
+                    {unitPrice !== basePrice && (
                       <div className="flex justify-between text-coffee/65">
                         <span>{t("builder.addonsPrice")}</span>
-                        <span>+{formatPrice(unitPrice - product.price)}</span>
+                        <span>+{displayPrice(unitPrice - basePrice)}</span>
                       </div>
                     )}
                     {quantity > 1 && (
@@ -506,7 +542,7 @@ export function AddonsWizard({
                     <div className="flex justify-between border-t border-beige-dark/15 pt-2 text-base font-bold">
                       <span>{t("cart.total")}</span>
                       <span className="text-turquoise">
-                        {formatPrice(total)}
+                        {displayPrice(total)}
                       </span>
                     </div>
                   </div>
@@ -564,7 +600,7 @@ export function AddonsWizard({
                   ? t("builder.saveChanges")
                   : t("catalog.addToCart")}
                 <span aria-hidden="true">·</span>
-                {formatPrice(total)}
+                {displayPrice(total)}
               </Button>
             )}
           </div>

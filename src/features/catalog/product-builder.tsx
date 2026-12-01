@@ -1,5 +1,6 @@
 "use client";
 
+import { useProductPrice } from "@/features/sales/sale-price-view";
 import { useMemo, useState, useCallback, useEffect } from "react";
 import Image from "next/image";
 import { Minus, Plus } from "lucide-react";
@@ -7,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { formatPrice, cn } from "@/lib/utils";
+import { displayPrice, cn } from "@/lib/utils";
 import { useT, useLocale } from "@/components/providers/locale-provider";
 import { useLocalizedProduct } from "@/hooks/useLocalizedContent";
 import {
@@ -19,7 +20,6 @@ import {
 } from "@/lib/product-builder/engine";
 import type { ProductBuilderConfig, SelectionState } from "@/types/modifiers";
 import type { Product } from "@/types";
-import { getProductImage } from "@/lib/menu/placeholders";
 
 function localizedGroupName(
   group: { name_he: string; name_ar: string; name_en: string },
@@ -50,6 +50,10 @@ function ModifierGroupRenderer({
     onChange(group.group.id, [{ optionId, quantity: 1 }]);
   };
 
+  const maxSelections = group.group.maxSelections;
+  const totalSelected = selected.reduce((sum, s) => sum + s.quantity, 0);
+  const reachedMax = maxSelections > 0 && totalSelected >= maxSelections;
+
   const toggleMultiple = (optionId: string) => {
     const exists = selected.find((s) => s.optionId === optionId);
     if (exists) {
@@ -58,6 +62,7 @@ function ModifierGroupRenderer({
         selected.filter((s) => s.optionId !== optionId)
       );
     } else {
+      if (reachedMax) return;
       onChange(group.group.id, [...selected, { optionId, quantity: 1 }]);
     }
   };
@@ -72,10 +77,15 @@ function ModifierGroupRenderer({
       );
       return;
     }
-    onChange(
-      group.group.id,
-      selected.map((s) => (s.optionId === optionId ? { ...s, quantity: nextQty } : s))
-    );
+    if (delta > 0 && reachedMax) return;
+    if (current) {
+      onChange(
+        group.group.id,
+        selected.map((s) => (s.optionId === optionId ? { ...s, quantity: nextQty } : s))
+      );
+    } else {
+      onChange(group.group.id, [...selected, { optionId, quantity: nextQty }]);
+    }
   };
 
   if (visibleOptions.length === 0) return null;
@@ -89,11 +99,16 @@ function ModifierGroupRenderer({
             {t("builder.required")}
           </Badge>
         )}
+        {group.selectionType === "multiple" && maxSelections > 1 && (
+          <span className={cn("text-xs", reachedMax ? "font-medium text-turquoise" : "text-coffee/50")}>
+            {totalSelected}/{maxSelections}
+          </span>
+        )}
       </div>
 
       {group.displayType === "dropdown" ? (
         <select
-          className="w-full rounded-xl border border-beige-dark/30 bg-warm-white px-3 py-2 text-sm"
+          className="w-full rounded-xl border border-beige-dark/30 bg-warm-white px-3 py-2 text-base lg:text-sm"
           value={selected[0]?.optionId ?? ""}
           onChange={(e) => selectSingle(e.target.value)}
         >
@@ -101,7 +116,7 @@ function ModifierGroupRenderer({
           {visibleOptions.map((o) => (
             <option key={o.id} value={o.id}>
               {localizedGroupName(o, locale)}
-              {o.effectivePriceDelta > 0 ? ` (+${formatPrice(o.effectivePriceDelta)})` : ""}
+              {o.effectivePriceDelta > 0 ? ` (+${displayPrice(o.effectivePriceDelta)})` : ""}
             </option>
           ))}
         </select>
@@ -118,11 +133,13 @@ function ModifierGroupRenderer({
             const qty = selected.find((s) => s.optionId === option.id)?.quantity ?? 0;
             const isQtyType =
               group.selectionType === "quantity" || group.selectionType === "counter";
+            const isDisabled = reachedMax && !isSelected;
 
             return (
               <div key={option.id} className="flex flex-col gap-1">
                 <button
                   type="button"
+                  disabled={isDisabled}
                   onClick={() => {
                     if (isQtyType) adjustQty(option.id, 1);
                     else if (group.selectionType === "multiple") toggleMultiple(option.id);
@@ -132,7 +149,8 @@ function ModifierGroupRenderer({
                     "rounded-xl border px-3 py-2 text-start text-sm transition-all",
                     isSelected
                       ? "border-turquoise bg-turquoise/10 text-dark-brown shadow-soft"
-                      : "border-beige-dark/25 bg-warm-white/80 hover:border-turquoise/40"
+                      : "border-beige-dark/25 bg-warm-white/80 hover:border-turquoise/40",
+                    isDisabled && "cursor-not-allowed opacity-40"
                   )}
                 >
                   {group.displayType === "images" && option.image && (
@@ -143,7 +161,7 @@ function ModifierGroupRenderer({
                   <span className="font-medium">{localizedGroupName(option, locale)}</span>
                   {option.effectivePriceDelta > 0 && (
                     <span className="ms-1 text-xs text-turquoise">
-                      +{formatPrice(option.effectivePriceDelta)}
+                      +{displayPrice(option.effectivePriceDelta)}
                     </span>
                   )}
                 </button>
@@ -186,7 +204,10 @@ export function ProductBuilder({
   onValidChange,
   onSelectionsChange,
   initialState,
+  inBundle = false,
 }: {
+  /** Inside a bundle window: no price of its own and no quantity (the bundle has them). */
+  inBundle?: boolean;
   product: Product;
   config: ProductBuilderConfig;
   quantity: number;
@@ -233,9 +254,11 @@ export function ProductBuilder({
     [config, locale, product.categoryId, product.id, state]
   );
 
+  // The product's price now (sale price while a sale is on); add-ons at their full price.
+  const pricing = useProductPrice(product);
   const unitPrice = useMemo(
-    () => calculateUnitPrice(product.price, selections),
-    [product.price, selections]
+    () => calculateUnitPrice(pricing.price, selections),
+    [pricing.price, selections]
   );
 
   const errors = useMemo(
@@ -264,14 +287,20 @@ export function ProductBuilder({
 
   return (
     <div className="space-y-5">
+      {!inBundle && (
       <div className="flex items-end justify-between gap-3">
         <div>
           <p className="font-display text-2xl font-bold text-turquoise">
-            {formatPrice(unitPrice)}
+            {displayPrice(unitPrice)}
           </p>
-          {unitPrice !== product.price && (
+          {unitPrice !== pricing.price && (
             <p className="text-xs text-coffee/45">
-              {t("builder.basePrice")}: {formatPrice(product.price)}
+              {t("builder.basePrice")}: {displayPrice(pricing.price)}
+            </p>
+          )}
+          {pricing.sale && (
+            <p className="text-xs text-[#9A2B1A] dark:text-[#FF8A73]" data-builder-sale>
+              {t("sale.regularPrice").replace("{price}", displayPrice(pricing.regular))} · {t("sale.addonsFull")}
             </p>
           )}
         </div>
@@ -293,6 +322,7 @@ export function ProductBuilder({
           </button>
         </div>
       </div>
+      )}
 
       {visibleConfig.groups.map((group) => (
         <ModifierGroupRenderer
@@ -309,11 +339,11 @@ export function ProductBuilder({
       )}
 
       <div>
-        <Label htmlFor="product-notes" className="text-sm">
+        <Label htmlFor={inBundle ? `bundle-notes-${product.id}` : "product-notes"} className="text-sm">
           {t("builder.notes")}
         </Label>
         <Textarea
-          id="product-notes"
+          id={inBundle ? `bundle-notes-${product.id}` : "product-notes"}
           value={notes}
           onChange={(e) => onNotesChange(e.target.value)}
           placeholder={t("builder.notesPlaceholder")}
@@ -321,9 +351,11 @@ export function ProductBuilder({
         />
       </div>
 
-      <p className="text-xs text-coffee/40" dir={localized.dir}>
-        {localized.description}
-      </p>
+      {!inBundle && (
+        <p className="text-xs text-coffee/40" dir={localized.dir}>
+          {localized.description}
+        </p>
+      )}
     </div>
   );
 }
@@ -351,7 +383,7 @@ export function ProductBuilderPreview({
         onValidChange={setValid}
       />
       <p className="mt-3 text-center text-sm font-bold text-turquoise">
-        Preview: {formatPrice(unitPrice)} {valid ? "✓" : "…"}
+        Preview: {displayPrice(unitPrice)} {valid ? "✓" : "…"}
       </p>
     </div>
   );

@@ -1,4 +1,5 @@
 import { Timestamp } from "firebase/firestore";
+import { toIsoTimestamp } from "@/lib/dates/normalize";
 import type { OrderStatus, PaymentStatus } from "@/types";
 
 import type { BusinessType } from "@/types";
@@ -13,9 +14,14 @@ export interface FirestoreCategory {
   sortOrder: number;
   active: boolean;
   parentId?: string | null;
+  showOnOffers?: boolean;
+  freeDelivery?: boolean;
+  freeDeliveryMin?: number;
 }
 
 export interface FirestoreProduct {
+  /** Admin → Sales: written by the server only (see `@/lib/sales/sale-price`). */
+  sales?: unknown;
   nameHe: string;
   nameAr: string;
   nameEn: string;
@@ -31,11 +37,22 @@ export interface FirestoreProduct {
   profit: number;
   businessType: BusinessType;
   imageUrl: string;
+  barcode?: string;
+  sku?: string;
+  isWeighted?: boolean;
+  weighted?: boolean;
+  includesVat?: boolean;
+  vatIncluded?: boolean;
   available: boolean;
   popular: boolean;
   newProduct: boolean;
   active: boolean;
   sortOrder: number;
+  hidden?: boolean;
+  isTestProduct?: boolean;
+  freeDelivery?: boolean;
+  freeDeliveryMin?: number;
+  showFullImage?: boolean;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
@@ -62,7 +79,21 @@ export interface FirestoreOrderItem {
   modifiers?: import("@/types/modifier-firestore").FirestoreOrderModifier[];
   notes?: string;
   kitchenNotes?: string[];
+  /** A product of a bundle (Admin → Sales → Bundles): which bundle line, its name and price. */
+  bundle?: { lineId: string; bundleId: string; name: string; slotId: string; price: number; regularPrice: number };
 }
+
+export type FirestoreOrderAlert = {
+  status?: "SENDING" | "SENT" | "FAILED";
+  sentAt?: Timestamp | null;
+  attemptedAt?: Timestamp | null;
+  claimedAt?: Timestamp | null;
+  failedAt?: Timestamp | null;
+  lastAttemptAt?: Timestamp | null;
+  lastError?: string;
+  messageId?: string;
+  attempts?: number;
+};
 
 export interface FirestoreOrder {
   orderNumber: string;
@@ -72,22 +103,145 @@ export interface FirestoreOrder {
   status: OrderStatus;
   subtotal: number;
   discount: number;
+  /** Normalized coupon code; the server derives the card-payment discount from it. */
+  couponCode?: string;
   delivery: number;
   total: number;
   paymentMethod: string;
   paymentStatus?: PaymentStatus;
+  paymentProvider?: string;
+  paymentTransactionId?: string;
   customerPhone?: string;
-  orderType?: "pickup" | "delivery";
+  customerEmail?: string;
+  customerFullName?: string;
+  orderType?: "pickup" | "delivery" | "dine_in";
+  /** Dine-in: the table (id as in its QR link) and its area / number when the order was placed. */
+  tableId?: string;
+  tableArea?: "inside" | "outside";
+  tableNumber?: number;
   deliveryAddress?: string;
+  deliveryLocationUrl?: string;
+  /** Set by POST /api/orders/create (optional on older orders). */
+  deliveryZoneId?: string;
+  deliveryZoneName?: string;
+  /** "HH:MM" chosen pickup time. */
+  pickupTime?: string;
+  /** Where the money is collected: online (HYP), counter, courier or table. */
+  paymentCollection?: "online" | "counter" | "courier" | "table";
+  /** "server" when prices and fees were computed by the server. */
+  pricedBy?: "server";
   notes: string;
+  isTestOrder?: boolean;
+  /** UI locale at checkout (ar/he/en). Optional on legacy orders. */
+  locale?: "ar" | "he" | "en";
   createdAt: Timestamp;
+  receivedAt?: Timestamp | null;
   confirmedAt?: Timestamp | null;
   preparationStartedAt?: Timestamp | null;
   readyAt?: Timestamp | null;
+  /** Delivery: left the cafe with the courier (set by the manager, later also by the courier). */
+  outForDeliveryAt?: Timestamp | null;
+  deliveredAt?: Timestamp | null;
   completedAt?: Timestamp | null;
   cancelledAt?: Timestamp | null;
+  paidAt?: Timestamp | null;
+  /** Staff member who confirmed a cash payment at the counter. */
+  paidBy?: string;
+  /** Where an unpaid (cash) order was paid: at the counter, or to the courier in cash / by card. */
+  /** Club points paid with (after the coupon) and their value in ₪; `total` is already after them. */
+  pointsRedeemed?: number;
+  pointsDiscount?: number;
+  /** When the points were given back (order cancelled / card payment failed). */
+  pointsReleasedAt?: string;
+  paidVia?: "cash_counter" | "counter_card" | "courier_cash" | "courier_card" | "waiter_cash" | "waiter_card";
+  /** Dine-in: who marked it served ("רנא" or "רנא · טאבלט בר"). */
+  servedBy?: string;
+  /** Entered by a waiter for the guest. */
+  createdBy?: string;
+  source?: "waiter";
+  /** Dine-in: "YYYY-MM-DD" (Jerusalem) the order was placed; the waiter screen lists today's. */
+  serviceDate?: string;
+  /** Delivery: the courier (staffMembers id) and a copy of the name for the admin. Never sent to the customer. */
+  courierId?: string;
+  courierName?: string;
+  courierAssignedAt?: Timestamp | null;
+  /** "YYYY-MM-DD" (Jerusalem) of the assignment: the courier's list shows today's. */
+  courierAssignedDate?: string;
+  alerts?: {
+    receivedCritical?: FirestoreOrderAlert;
+    preparingCritical?: FirestoreOrderAlert;
+    readyCritical?: FirestoreOrderAlert;
+    preparingEscalation?: FirestoreOrderAlert;
+    readyEscalation?: FirestoreOrderAlert;
+  };
   cancelReason?: string;
   cancelledBy?: string;
+  /** Server-managed email notification flags (Admin SDK only). */
+  notifications?: {
+    newOrderEmail?: {
+      status: "SENDING" | "SENT" | "FAILED";
+      provider?: "BREVO";
+      claimedAt?: Timestamp | null;
+      sentAt?: Timestamp | null;
+      failedAt?: Timestamp | null;
+      lastAttemptAt?: Timestamp | null;
+      messageId?: string;
+      lastError?: string;
+      attempts?: number;
+      fingerprint?: string;
+    };
+    orderUpdatedEmail?: {
+      status: "SENDING" | "SENT" | "FAILED";
+      provider?: "BREVO";
+      claimedAt?: Timestamp | null;
+      sentAt?: Timestamp | null;
+      failedAt?: Timestamp | null;
+      lastAttemptAt?: Timestamp | null;
+      messageId?: string;
+      lastError?: string;
+      attempts?: number;
+      fingerprint?: string;
+    };
+    customerConfirmationEmail?: {
+      status: "SENDING" | "SENT" | "FAILED";
+      provider?: "BREVO";
+      claimedAt?: Timestamp | null;
+      sentAt?: Timestamp | null;
+      failedAt?: Timestamp | null;
+      lastAttemptAt?: Timestamp | null;
+      messageId?: string;
+      lastError?: string;
+      attempts?: number;
+    };
+    customerFailureEmail?: {
+      status: "SENDING" | "SENT" | "FAILED";
+      provider?: "BREVO";
+      claimedAt?: Timestamp | null;
+      sentAt?: Timestamp | null;
+      failedAt?: Timestamp | null;
+      lastAttemptAt?: Timestamp | null;
+      messageId?: string;
+      lastError?: string;
+      attempts?: number;
+    };
+    orderCancelledEmail?: {
+      status: "SENDING" | "SENT" | "FAILED";
+      provider?: "BREVO";
+      claimedAt?: Timestamp | null;
+      sentAt?: Timestamp | null;
+      failedAt?: Timestamp | null;
+      lastAttemptAt?: Timestamp | null;
+      messageId?: string;
+      lastError?: string;
+      attempts?: number;
+    };
+    /** Legacy compatibility — true only after confirmed SENT */
+    newOrderEmailSent?: boolean;
+    newOrderEmailSentAt?: Timestamp | null;
+    newOrderEmailProvider?: string;
+    newOrderEmailLastError?: string;
+    newOrderEmailFailedAt?: Timestamp | null;
+  };
 }
 
 export interface FirestoreBanner {
@@ -131,17 +285,32 @@ export interface FirestoreUser {
 
 export interface FirestoreSettings {
   storeName: string;
+  /** Arabic / English store name; `storeName` is the Hebrew. */
+  storeNameI18n?: { ar?: string; en?: string };
   logoUrl: string;
   storeImageUrl: string;
+  /** Admin login page picture (Settings → Branding); empty = the store image. */
+  adminLoginImageUrl?: string;
   phone: string;
   address: string;
+  /** Arabic / English address; `address` is the Hebrew. */
+  addressI18n?: { ar?: string; en?: string };
+  /** Legacy free text, kept in sync with openingHours for older readers. */
   hours: string;
+  /** Weekly schedule: { sun..sat: { open, from: "HH:MM", to: "HH:MM" } }. */
+  openingHours?: Record<string, { open: boolean; from: string; to: string }> | null;
+  /** Pickup / delivery / dine-in options. Parsed by normalizeFulfillmentSettings. */
+  fulfillment?: unknown;
   currency: string;
   theme: {
     primary: string;
     accent: string;
     background: string;
   };
+  /** Short description of the business (footer), one field per language. */
+  about?: { he?: string; ar?: string; en?: string };
+  /** Optional note under the opening hours (e.g. "Closed on holidays"), one field per language. */
+  hoursNote?: { he?: string; ar?: string; en?: string };
   seo?: { title: string; description: string };
   social?: { instagram: string; facebook: string; whatsapp: string };
   mapsUrl?: string;
@@ -159,9 +328,8 @@ export interface FirestoreUiTranslations {
 
 export type FirestoreDoc<T> = T & { id: string };
 
-export function timestampToIso(value: Timestamp | null | undefined): string {
-  if (!value) return new Date(0).toISOString();
-  return value.toDate().toISOString();
+export function timestampToIso(value: Timestamp | string | Date | null | undefined | unknown): string {
+  return toIsoTimestamp(value) ?? new Date(0).toISOString();
 }
 
 export function isoToTimestamp(iso: string): Timestamp {

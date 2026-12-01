@@ -86,6 +86,8 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
       if (defaultVal) return defaultVal;
       const adminFallback = ADMIN_TRANSLATIONS[locale]?.[key] ?? ADMIN_TRANSLATIONS[DEFAULT_LOCALE]?.[key];
       if (adminFallback) return adminFallback;
+      const seed = UI_TRANSLATIONS_SEED[locale]?.[key] ?? UI_TRANSLATIONS_SEED[DEFAULT_LOCALE]?.[key];
+      if (seed) return seed;
       return fallback ?? key;
     },
     [locale, strings]
@@ -118,4 +120,12 @@ export function useLocale() {
 
 export function useT() {
   return useLocale().t;
+}
+
+/**
+ * The translate function, or null outside LocaleProvider (shared pieces that can also render before
+ * the providers, such as the loading screen). Never throws.
+ */
+export function useOptionalT() {
+  return useContext(LocaleContext)?.t ?? null;
 }

@@ -5,6 +5,7 @@ import Image from "next/image";
 import { CheckCircle2, ImageIcon, Loader2, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/components/providers/locale-provider";
+import { isAllowedProductImageUrl } from "@/lib/menu/placeholders";
 import { cn } from "@/lib/utils";
 
 interface ProductImageSectionProps {
@@ -28,6 +29,7 @@ export function ProductImageSection({
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [uploadSuccess, setUploadSuccess] = useState(false);
+  const hasDisplayImage = Boolean(imageUrl && isAllowedProductImageUrl(imageUrl));
 
   const handleFile = async (file: File) => {
     if (!file.type.startsWith("image/")) {
@@ -63,7 +65,7 @@ export function ProductImageSection({
   return (
     <div className="mx-auto max-w-md space-y-4">
       <div>
-        <h3 className="text-sm font-semibold text-dark-brown dark:text-warm-white">
+        <h3 className="text-sm font-semibold text-dark-brown">
           {t("admin.productForm.productImageTitle")}
         </h3>
         <p className="mt-1 text-xs text-coffee/50">{t("admin.productForm.productImageHint")}</p>
@@ -75,12 +77,12 @@ export function ProductImageSection({
           imageUrl ? "border-beige-dark/25" : "border-dashed border-beige-dark/40"
         )}
       >
-        {imageUrl ? (
+        {hasDisplayImage ? (
           <div className="relative aspect-square w-full">
-            <Image src={imageUrl} alt="" fill className="object-cover" sizes="400px" priority />
+            <Image src={imageUrl} alt="" fill unoptimized={imageUrl.includes("firebasestorage")} className="object-cover" sizes="400px" priority />
             {uploading && (
-              <div className="absolute inset-0 flex items-center justify-center bg-dark-brown/40">
-                <Loader2 className="h-10 w-10 animate-spin text-warm-white" />
+              <div className="absolute inset-0 flex items-center justify-center bg-espresso/40">
+                <Loader2 className="h-10 w-10 animate-spin text-ivory" />
               </div>
             )}
           </div>

@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { X, Send, Phone, MessageCircle, Trash2, ShoppingBag, MapPin } from "lucide-react";
+import { X, Send, Phone, MessageCircle, Trash2, ShoppingBag, MapPin, Maximize2, Minimize2 } from "lucide-react";
 import { useAssistant, useAssistantCart } from "@/features/assistant/assistant-context";
 import {
   AssistantAvatar,
+  AssistantBundleCard,
   AssistantCartPanel,
   AssistantProductCard,
   AssistantProductDetail,
@@ -16,6 +17,11 @@ import { useT, useLocale } from "@/components/providers/locale-provider";
 import { cn } from "@/lib/utils";
 import { BRAND } from "@/lib/brand";
 import { resolveAssistantIcon } from "@/lib/icons/assistant-icons";
+import { whatsappUrl } from "@/lib/assistant/fulfillment-answers";
+import { ShowMoreList } from "@/components/ui/show-more";
+
+/** Product lists in an answer: the first 6, then "Show more". */
+const ASSISTANT_LIST_STEP = 6;
 
 export function AssistantDrawer() {
   const t = useT();
@@ -29,8 +35,7 @@ export function AssistantDrawer() {
     isLoading,
     config,
     settings,
-    cartOpen,
-    setCartOpen,
+    showCartInChat,
     selectedProduct,
     setSelectedProduct,
     suggestions,
@@ -42,23 +47,45 @@ export function AssistantDrawer() {
   } = useAssistant();
 
   const [input, setInput] = useState("");
+  // Full-screen chat (desktop + mobile); resets to the normal size whenever the drawer closes.
+  const [expanded, setExpanded] = useState(false);
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen);
+    if (!isOpen) setExpanded(false);
+  }
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const quickActions = config.quickActions
-    .filter((a) => a.enabled)
+    .filter((a) => a.enabled && a.action !== "cart")
     .sort((a, b) => a.sortOrder - b.sortOrder);
 
+  // Only one cart card: under the most recent message that asked for the cart.
+  const cartMessageIndex = messages.reduce((last, msg, index) => (msg.showCart ? index : last), -1);
+
   const phone = settings?.phone ?? "";
-  const whatsapp = settings?.social?.whatsapp ?? settings?.phone ?? "";
+  // Only when a WhatsApp number is entered in the settings (never the phone as a stand-in).
+  const whatsappHref = whatsappUrl(settings?.social?.whatsapp);
   const mapsUrl = settings?.mapsUrl ?? "";
 
   useEffect(() => {
-    if (isOpen) {
-      inputRef.current?.focus();
-      scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
-    }
-  }, [isOpen, messages, isLoading, cartOpen, selectedProduct]);
+    if (!isOpen) return;
+    inputRef.current?.focus();
+    const box = scrollRef.current;
+    if (!box) return;
+    // Wait a frame so the new message (and the cart card) are laid out.
+    const frame = requestAnimationFrame(() => {
+      const last = box.querySelector<HTMLElement>("[data-chat-message]:last-of-type");
+      const lastIsAnswer = last?.dataset.role === "assistant" && !isLoading;
+      if (last && lastIsAnswer && last.offsetHeight > box.clientHeight - 24) {
+        box.scrollTo({ top: last.offsetTop - box.offsetTop - 12, behavior: "smooth" });
+      } else {
+        box.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [isOpen, messages, isLoading, selectedProduct]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -84,14 +111,15 @@ export function AssistantDrawer() {
     void sendMessage(text);
   };
 
-  const showSuggestions = suggestions.length > 0 && !isLoading && !selectedProduct;
+  // Always above the input (after questions and after a refresh); disabled while answering.
+  const showSuggestions = suggestions.length > 0 && !selectedProduct;
 
   return (
     <AnimatePresence>
       {isOpen && (
         <>
           <motion.div
-            className="fixed inset-0 z-[70] bg-dark-brown/30 backdrop-blur-sm"
+            className="fixed inset-0 z-[110] bg-espresso/30 backdrop-blur-sm"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -106,42 +134,47 @@ export function AssistantDrawer() {
             aria-labelledby="assistant-drawer-title"
             dir={dir}
             className={cn(
-              "fixed z-[71] flex flex-col glass shadow-premium overflow-hidden",
+              // Above the bottom nav (z-index 100) so the message input is never covered.
+              "fixed z-[111] flex flex-col glass shadow-premium overflow-hidden",
               "border border-white/40 dark:border-white/10",
-              "inset-x-0 bottom-0 max-h-[min(92vh,720px)] rounded-t-3xl",
-              "md:inset-y-0 md:end-0 md:start-auto md:w-[min(100vw-2rem,420px)] md:max-h-none md:rounded-s-3xl md:rounded-te-none"
+              expanded
+                ? "inset-0 h-dvh max-h-none rounded-none"
+                : cn(
+                    "inset-x-0 bottom-0 max-h-[min(92vh,720px)] rounded-t-3xl",
+                    "md:inset-y-0 md:end-0 md:start-auto md:w-[min(100vw-2rem,420px)] md:max-h-none md:rounded-s-3xl md:rounded-te-none"
+                  )
             )}
             initial={{ y: "100%", opacity: 0.9 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: "100%", opacity: 0 }}
             transition={{ type: "spring", stiffness: 380, damping: 34 }}
           >
-            <div className="mx-auto mt-3 h-1 w-12 shrink-0 rounded-full bg-beige-dark/50 md:hidden" />
+            {!expanded && (
+              <div className="mx-auto mt-3 h-1 w-12 shrink-0 rounded-full bg-beige-dark/50 md:hidden" />
+            )}
 
             <div className="flex items-center justify-between gap-3 border-b border-beige-dark/20 px-4 py-3">
-              <div className="flex items-center gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
                 <AssistantAvatar size="md" />
-                <div>
-                  <h2 id="assistant-drawer-title" className="font-display text-base font-bold text-dark-brown">
+                <div className="min-w-0">
+                  <h2 id="assistant-drawer-title" className="truncate whitespace-nowrap font-display text-base font-bold text-dark-brown">
                     {t("assistant.title")}
                   </h2>
-                  <p className="text-xs text-coffee/50">{t("assistant.subtitle")}</p>
+                  <p className="truncate text-xs text-coffee/50">{t("assistant.subtitle")}</p>
                 </div>
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex shrink-0 items-center gap-1">
                 <button
                   type="button"
-                  onClick={() => setCartOpen(!cartOpen)}
+                  onClick={showCartInChat}
+                  disabled={isLoading}
                   aria-label={t("assistant.viewCart")}
-                  aria-pressed={cartOpen}
-                  className={cn(
-                    "relative flex h-9 w-9 items-center justify-center rounded-xl transition-colors",
-                    cartOpen ? "bg-turquoise/15 text-turquoise" : "text-coffee/50 hover:bg-beige/60"
-                  )}
+                  data-assistant-cart-button
+                  className="relative flex h-9 w-9 items-center justify-center rounded-xl text-coffee/50 transition-colors hover:bg-beige/60 disabled:opacity-50"
                 >
                   <ShoppingBag className="h-4 w-4" strokeWidth={1.75} />
                   {itemCount > 0 && (
-                    <span className="absolute -top-0.5 -end-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-turquoise px-1 text-[10px] font-bold text-warm-white">
+                    <span className="absolute -top-0.5 -end-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-turquoise px-1 text-[10px] font-bold text-ivory">
                       {itemCount > 99 ? "99+" : itemCount}
                     </span>
                   )}
@@ -156,6 +189,22 @@ export function AssistantDrawer() {
                 </button>
                 <button
                   type="button"
+                  onClick={() => setExpanded((v) => !v)}
+                  aria-label={
+                    expanded
+                      ? t("assistant.collapse", "Restore normal size")
+                      : t("assistant.expand", "Expand to full screen")
+                  }
+                  className="flex h-9 w-9 items-center justify-center rounded-xl text-coffee/60 hover:bg-beige/60"
+                >
+                  {expanded ? (
+                    <Minimize2 className="h-4 w-4" strokeWidth={1.75} />
+                  ) : (
+                    <Maximize2 className="h-4 w-4" strokeWidth={1.75} />
+                  )}
+                </button>
+                <button
+                  type="button"
                   onClick={close}
                   aria-label={t("common.close")}
                   className="flex h-9 w-9 items-center justify-center rounded-xl text-coffee/60 hover:bg-beige/60"
@@ -165,7 +214,8 @@ export function AssistantDrawer() {
               </div>
             </div>
 
-            <div className="flex gap-2 overflow-x-auto px-4 py-2.5 hide-scrollbar">
+            {/* All quick actions visible: content-width tags that wrap onto the next line (no sideways scrolling). */}
+            <div className="flex flex-wrap gap-1.5 px-4 py-2.5">
               {quickActions.map((action) => {
                 const Icon = resolveAssistantIcon(action);
                 const label = action.label[locale];
@@ -175,9 +225,9 @@ export function AssistantDrawer() {
                     type="button"
                     disabled={isLoading}
                     onClick={() => void sendQuickAction(action.id, label)}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-beige-dark/25 bg-warm-white/70 px-3 py-1.5 text-xs font-medium text-coffee transition-colors hover:bg-beige/60 disabled:opacity-50"
+                    className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-beige-dark/25 bg-warm-white/70 px-2.5 py-1 text-xs font-medium text-coffee transition-colors hover:bg-beige/60 disabled:opacity-50"
                   >
-                    <Icon className="h-3.5 w-3.5 text-turquoise" strokeWidth={1.75} aria-hidden />
+                    <Icon className="h-3.5 w-3.5 shrink-0 text-turquoise" strokeWidth={1.75} aria-hidden />
                     {label}
                   </button>
                 );
@@ -194,15 +244,20 @@ export function AssistantDrawer() {
                 </div>
               )}
 
-              {messages.map((msg) => (
-                <div key={msg.id} className={cn("flex gap-3", msg.role === "user" && "flex-row-reverse")}>
+              {messages.map((msg, index) => (
+                <div
+                  key={msg.id}
+                  data-chat-message
+                  data-role={msg.role}
+                  className={cn("flex gap-3", msg.role === "user" && "flex-row-reverse")}
+                >
                   {msg.role === "assistant" && <AssistantAvatar size="sm" />}
                   <div className={cn("max-w-[85%] space-y-2", msg.role === "user" && "items-end")}>
                     <div
                       className={cn(
                         "rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap",
                         msg.role === "user"
-                          ? "rounded-se-md bg-turquoise text-warm-white"
+                          ? "rounded-se-md bg-turquoise text-ivory"
                           : "rounded-ss-md bg-beige/50 text-dark-brown"
                       )}
                     >
@@ -210,15 +265,57 @@ export function AssistantDrawer() {
                     </div>
                     {msg.products && msg.products.length > 0 && (
                       <div className="grid gap-2">
-                        {msg.products.map((p) => (
-                          <AssistantProductCard
-                            key={p.id}
-                            product={p}
-                            onSelect={() => void viewProduct(p)}
-                            onAdd={() => addProductToCart(p.id)}
-                          />
+                        <ShowMoreList
+                          items={msg.products}
+                          step={ASSISTANT_LIST_STEP}
+                          render={(p) => (
+                            <AssistantProductCard
+                              key={p.id}
+                              product={p}
+                              onSelect={() => void viewProduct(p)}
+                              onAdd={() => addProductToCart(p.id)}
+                            />
+                          )}
+                        />
+                      </div>
+                    )}
+                    {/* "Offers": exactly the Offers page (bundles → on sale → marked categories → recommended). */}
+                    {msg.offers && (
+                      <div className="space-y-3" data-assistant-offers>
+                        {msg.offers.bundles.length > 0 && (
+                          <div className="space-y-2" data-assistant-offers-part="bundles">
+                            <p className="text-xs font-bold text-dark-brown">🎁 {t("bundles.title")}</p>
+                            {msg.offers.bundles.map((b) => (
+                              <AssistantBundleCard key={b.id} bundle={b} onOpen={close} />
+                            ))}
+                          </div>
+                        )}
+                        {msg.offers.sections.map((section, i) => (
+                          <div key={`${section.kind}-${i}`} className="space-y-2" data-assistant-offers-part={section.kind}>
+                            <p className="text-xs font-bold text-dark-brown">{section.title}</p>
+                            <ShowMoreList
+                              items={section.products}
+                              step={ASSISTANT_LIST_STEP}
+                              render={(p) => (
+                                <AssistantProductCard key={p.id} product={p} onSelect={() => void viewProduct(p)} onAdd={() => addProductToCart(p.id)} />
+                              )}
+                            />
+                          </div>
                         ))}
                       </div>
+                    )}
+                    {msg.menuLink && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          close();
+                          router.push("/catalog");
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-turquoise px-3 py-2 text-xs font-semibold text-ivory"
+                        data-assistant-menu-link
+                      >
+                        {t("assistant.toMenu")}
+                      </button>
                     )}
                     {msg.showContact && (
                       <div className="flex flex-wrap gap-2 pt-1">
@@ -231,9 +328,9 @@ export function AssistantDrawer() {
                             {t("assistant.callUs")}
                           </a>
                         )}
-                        {whatsapp && (
+                        {whatsappHref && (
                           <a
-                            href={`https://wa.me/${whatsapp.replace(/\D/g, "")}`}
+                            href={whatsappHref}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1.5 rounded-xl border border-beige-dark/30 bg-warm-white px-3 py-2 text-xs font-semibold text-coffee"
@@ -255,6 +352,19 @@ export function AssistantDrawer() {
                         )}
                       </div>
                     )}
+                    {index === cartMessageIndex && itemCount > 0 && (
+                      <div className="rounded-2xl border border-beige-dark/20 bg-beige/20 p-3" data-chat-cart>
+                        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-coffee/50">
+                          {t("cart.title")}
+                        </p>
+                        <AssistantCartPanel
+                          onCheckout={() => {
+                            close();
+                            router.push("/checkout");
+                          }}
+                        />
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
@@ -273,15 +383,6 @@ export function AssistantDrawer() {
                 )}
               </AnimatePresence>
 
-              {(cartOpen || messages.some((m) => m.showCart)) && (
-                <div className="rounded-2xl border border-beige-dark/20 bg-beige/20 p-3">
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-coffee/50">
-                    {t("cart.title")}
-                  </p>
-                  <AssistantCartPanel onCheckout={() => router.push("/checkout")} />
-                </div>
-              )}
-
               {isLoading && (
                 <div className="flex gap-3">
                   <AssistantAvatar size="sm" />
@@ -296,6 +397,8 @@ export function AssistantDrawer() {
                   <button
                     key={q}
                     type="button"
+                    disabled={isLoading}
+                    data-assistant-suggestion
                     onClick={() => void sendMessage(q)}
                     className="rounded-full border border-turquoise/30 bg-turquoise/10 px-3 py-1.5 text-xs font-medium text-turquoise hover:bg-turquoise/20"
                   >
@@ -317,7 +420,7 @@ export function AssistantDrawer() {
                   onChange={(e) => setInput(e.target.value)}
                   placeholder={t("assistant.inputPlaceholder")}
                   aria-label={t("assistant.inputPlaceholder")}
-                  className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm outline-none placeholder:text-coffee/40"
+                  className="min-w-0 flex-1 bg-transparent px-2 py-2 text-base outline-none placeholder:text-coffee/40 lg:text-sm"
                   maxLength={500}
                   disabled={isLoading}
                 />
@@ -325,7 +428,7 @@ export function AssistantDrawer() {
                   type="submit"
                   disabled={!input.trim() || isLoading}
                   aria-label={t("assistant.send")}
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-turquoise text-warm-white disabled:opacity-40"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-turquoise text-ivory disabled:opacity-40"
                 >
                   <Send className="h-4 w-4" strokeWidth={1.75} />
                 </button>

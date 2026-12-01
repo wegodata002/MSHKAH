@@ -6,12 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  AdminDialog,
-  AdminDialogContent,
-  AdminDialogFooter,
-  AdminDialogHeader,
-  AdminDialogTitle,
-} from "@/features/admin/components/admin-dialog";
+  AdminModal,
+  AdminModalBody,
+  AdminModalFooter,
+  AdminModalHeader,
+  AdminModalTitle,
+} from "@/features/admin/components/admin-modal";
 import { useT } from "@/components/providers/locale-provider";
 import { cn } from "@/lib/utils";
 import { normalizeModifierGroupInput } from "@/lib/validation/modifier-normalize";
@@ -64,7 +64,7 @@ function BigSwitch({
           : "border-beige-dark/25 bg-beige/20 dark:border-white/10 dark:bg-white/5"
       )}
     >
-      <span className="text-sm font-medium dark:text-warm-white">
+      <span className="text-sm font-medium">
         {checked ? labelOn : labelOff}
       </span>
       <span
@@ -75,7 +75,7 @@ function BigSwitch({
       >
         <span
           className={cn(
-            "absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all",
+            "absolute top-0.5 h-6 w-6 rounded-full bg-warm-white shadow transition-all",
             checked ? "start-5" : "start-0.5"
           )}
         />
@@ -107,7 +107,7 @@ function Stepper({
       >
         <Minus className="h-4 w-4" />
       </Button>
-      <span className="min-w-[2.5rem] text-center text-lg font-bold tabular-nums dark:text-warm-white">
+      <span className="min-w-[2.5rem] text-center text-lg font-bold tabular-nums">
         {value}
       </span>
       <Button
@@ -206,25 +206,26 @@ export function GroupFormDialog({
   };
 
   return (
-    <AdminDialog open={open} onOpenChange={onOpenChange}>
-      <AdminDialogContent
-        size="lg"
+    <AdminModal open={open} onOpenChange={onOpenChange} size="lg">
+      <div
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.target as HTMLElement).tagName !== "TEXTAREA") {
             e.preventDefault();
             void handleSubmit();
           }
         }}
+        className="flex min-h-0 flex-1 flex-col"
       >
-        <AdminDialogHeader>
-          <AdminDialogTitle className="text-start font-display text-xl">
+        <AdminModalHeader onClose={() => onOpenChange(false)}>
+          <AdminModalTitle className="text-start font-display text-xl">
             {editing ? t("admin.modifiers.editGroup") : t("admin.modifiers.newGroup")}
-          </AdminDialogTitle>
-        </AdminDialogHeader>
+          </AdminModalTitle>
+        </AdminModalHeader>
 
+        <AdminModalBody className="px-6 py-5">
         <form
           onSubmit={(e) => void handleSubmit(e)}
-          className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-5"
+          className="space-y-6"
         >
           <div className="space-y-6">
             {/* Step 1 — Names */}
@@ -286,7 +287,7 @@ export function GroupFormDialog({
                     )}
                   >
                     <span className="text-2xl">{type === "single" ? "⭕" : "☑️"}</span>
-                    <p className="mt-2 text-sm font-semibold dark:text-warm-white">
+                    <p className="mt-2 text-sm font-semibold">
                       {type === "single"
                         ? t("admin.modifiers.selectionSingle")
                         : t("admin.modifiers.selectionMultiple")}
@@ -360,13 +361,14 @@ export function GroupFormDialog({
           </div>
 
           {error && (
-            <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-950/30">
+            <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-950/30">
               {error}
             </p>
           )}
         </form>
+        </AdminModalBody>
 
-        <AdminDialogFooter>
+        <AdminModalFooter>
           <Button
             type="button"
             variant="outline"
@@ -388,8 +390,8 @@ export function GroupFormDialog({
               t("admin.action.save")
             )}
           </Button>
-        </AdminDialogFooter>
-      </AdminDialogContent>
-    </AdminDialog>
+        </AdminModalFooter>
+      </div>
+    </AdminModal>
   );
 }

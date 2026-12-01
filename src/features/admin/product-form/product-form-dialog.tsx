@@ -24,15 +24,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  AdminDialog,
-  AdminDialogBody,
-  AdminDialogContent,
-  AdminDialogFooter,
-  AdminDialogHeader,
-  AdminDialogTitle,
-} from "@/features/admin/components/admin-dialog";
+  AdminModal,
+  AdminModalBody,
+  AdminModalFooter,
+  AdminModalHeader,
+  AdminModalTitle,
+} from "@/features/admin/components/admin-modal";
 import { useLocale, useT } from "@/components/providers/locale-provider";
-import { cn } from "@/lib/utils";
+import { cn, displayPrice } from "@/lib/utils";
 import { CategorySearchSelect } from "./category-search-select";
 import {
   ProductModifiersPanel,
@@ -41,16 +40,22 @@ import {
 import { ProductImageSection } from "./product-image-section";
 import { AdminToastStack, createToast, type AdminToast } from "@/features/admin/components/admin-toast";
 import { getRootCategoriesForAdmin, getSubcategories } from "@/lib/menu/category-tree";
+import { isAllowedProductImageUrl } from "@/lib/menu/placeholders";
 import {
   calcProfitMetrics,
   clearProductDraft,
   DEFAULT_PRODUCT_VALUES,
+  draftHadLocalOnlyImage,
+  getDraftDurableImage,
   loadProductDraft,
   saveProductDraft,
   type ManualTranslateField,
+  type ProductDraftPayload,
   type ProductFormTab,
 } from "./product-form-types";
 import type { Category, Product } from "@/types";
+import { FreeDeliveryFields } from "@/features/admin/free-delivery-fields";
+import { useIsSystemAdmin } from "@/features/admin/use-is-system-admin";
 import type { ModifierGroup, ProductModifierGroup } from "@/types/modifiers";
 import {
   createSavePerfTimer,
@@ -82,6 +87,7 @@ export function ProductFormDialog({
   onDuplicate,
 }: ProductFormDialogProps) {
   const t = useT();
+  const isSystemAdmin = useIsSystemAdmin();
   const { dir } = useLocale();
   const [tab, setTab] = useState<ProductFormTab>("details");
   const [saving, setSaving] = useState(false);
@@ -91,12 +97,17 @@ export function ProductFormDialog({
   const [manualFields, setManualFields] = useState<Set<ManualTranslateField>>(new Set());
   const [galleryUrls, setGalleryUrls] = useState<string[]>([]);
   const [linkedGroupIds, setLinkedGroupIds] = useState<string[]>([]);
+  const [modifierLinks, setModifierLinks] = useState<ProductModifierGroup[]>([]);
   const [allGroups, setAllGroups] = useState<ModifierGroup[]>([]);
   const [savedProductId, setSavedProductId] = useState<string | null>(null);
   const [isDirty, setIsDirty] = useState(false);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const [toasts, setToasts] = useState<AdminToast[]>([]);
+  const [draftBanner, setDraftBanner] = useState(false);
+  const [pendingDraft, setPendingDraft] = useState<ProductDraftPayload | null>(null);
+  const [draftStatus, setDraftStatus] = useState<"idle" | "saving" | "saved">("idle");
   const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const draftStatusClearTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTranslatedName = useRef("");
   const lastTranslatedDesc = useRef("");
   const initialFormSnapshotRef = useRef<ProductInput | null>(null);
@@ -143,6 +154,7 @@ export function ProductFormDialog({
         });
         setGalleryUrls([]);
         setLinkedGroupIds([]);
+        setModifierLinks([]);
         initialLinkedGroupIdsRef.current = [];
         initialModifierLinksRef.current = [];
         initialFormSnapshotRef.current = form.getValues();
@@ -162,14 +174,19 @@ export function ProductFormDialog({
         cost: product.cost,
         profit: product.profit,
         businessType: product.businessType,
-        imageUrl: product.image,
+        imageUrl: product.image && isAllowedProductImageUrl(product.image) ? product.image : "",
         available: product.available,
         popular: product.isPopular,
         newProduct: product.isNew,
         active: product.active,
         sortOrder: product.sortOrder,
+        freeDelivery: product.freeDelivery === true,
+        freeDeliveryMin: product.freeDeliveryMin ?? 0,
+        showFullImage: product.showFullImage === true,
       });
-      setGalleryUrls(product.image ? [product.image] : []);
+      setGalleryUrls(
+        product.image && isAllowedProductImageUrl(product.image) ? [product.image] : []
+      );
       setSavedProductId(product.id);
       initialFormSnapshotRef.current = form.getValues();
     },
@@ -185,7 +202,11 @@ export function ProductFormDialog({
     setManualFields(new Set());
     setIsDirty(false);
     setSaveState("idle");
+    setDraftBanner(false);
+    setPendingDraft(null);
+    setDraftStatus("idle");
     initialModifierLinksRef.current = [];
+    setModifierLinks([]);
 
     if (editing) {
       resetFormFromProduct(editing, editing.sortOrder);
@@ -193,34 +214,87 @@ export function ProductFormDialog({
       initialLinkedGroupIdsRef.current = [];
       getProductModifierGroups(editing.id).then((links) => {
         if (cancelled) return;
-        const ids = links.sort((a, b) => a.sortOrder - b.sortOrder).map((l) => l.groupId);
+        const sorted = [...links].sort((a, b) => a.sortOrder - b.sortOrder);
+        const ids = sorted.map((l) => l.groupId);
         setLinkedGroupIds(ids);
+        setModifierLinks(sorted);
         initialLinkedGroupIdsRef.current = ids;
-        initialModifierLinksRef.current = links;
+        initialModifierLinksRef.current = sorted;
       });
       return () => {
         cancelled = true;
       };
     }
 
+    // Always open immediately with a fresh form. Draft never blocks the dialog.
+    // Valid draft → in-dialog banner (no window.confirm). Do NOT auto-save over it.
     const draft = loadProductDraft();
-    if (draft && !draft.editingId) {
-      const restore = confirm(t("admin.productForm.restoreDraft"));
-      if (restore) {
-        form.reset(draft.values);
-        setGalleryUrls(draft.galleryUrls);
-        setLinkedGroupIds(draft.linkedGroupIds);
-        initialLinkedGroupIdsRef.current = [...draft.linkedGroupIds];
-        initialModifierLinksRef.current = [];
-        initialFormSnapshotRef.current = draft.values;
-        setManualFields(new Set(draft.manualFields));
-        return;
-      }
-      clearProductDraft();
-    }
-
     resetFormFromProduct(null, productsCount + 1);
-  }, [open, editing, form, productsCount, resetFormFromProduct, t]);
+    if (draft && !draft.editingId) {
+      setPendingDraft(draft);
+      setDraftBanner(true);
+    }
+  }, [open, editing, productsCount, resetFormFromProduct]);
+
+  const applyPendingDraft = useCallback(() => {
+    const draft = pendingDraft ?? loadProductDraft();
+    if (!draft) {
+      setDraftBanner(false);
+      setPendingDraft(null);
+      return;
+    }
+    const durableImage = getDraftDurableImage(draft);
+    const values: ProductInput = {
+      ...DEFAULT_PRODUCT_VALUES,
+      ...draft.values,
+      imageUrl: durableImage ?? "",
+    };
+    form.reset(values);
+    setGalleryUrls(durableImage ? [durableImage] : []);
+    setLinkedGroupIds(draft.linkedGroupIds);
+    setModifierLinks([]);
+    initialLinkedGroupIdsRef.current = [...draft.linkedGroupIds];
+    initialModifierLinksRef.current = [];
+    initialFormSnapshotRef.current = values;
+    setManualFields(new Set(draft.manualFields));
+    setIsDirty(true);
+    setPendingDraft(null);
+    setDraftBanner(false);
+    setDraftStatus("saved");
+  }, [form, pendingDraft]);
+
+  const discardPendingDraft = useCallback(() => {
+    clearProductDraft();
+    setPendingDraft(null);
+    setDraftBanner(false);
+    setDraftStatus("idle");
+    resetFormFromProduct(null, productsCount + 1);
+    setIsDirty(false);
+  }, [productsCount, resetFormFromProduct]);
+
+  const draftPreview = useMemo(() => {
+    if (!pendingDraft) return null;
+    const values = pendingDraft.values;
+    const category = categories.find((c) => c.id === values.categoryId);
+    const categoryLabel =
+      category?.name_he || category?.name_en || category?.name_ar || "";
+    const durableImage = getDraftDurableImage(pendingDraft);
+    const localOnlyImage = !durableImage && draftHadLocalOnlyImage(pendingDraft);
+    let savedLabel = "";
+    try {
+      savedLabel = new Date(pendingDraft.savedAt).toLocaleString();
+    } catch {
+      savedLabel = pendingDraft.savedAt;
+    }
+    return {
+      name: values.nameHe.trim() || values.nameEn.trim() || values.nameAr.trim(),
+      categoryLabel,
+      price: Number(values.price) || 0,
+      durableImage,
+      localOnlyImage,
+      savedLabel,
+    };
+  }, [pendingDraft, categories]);
 
   useEffect(() => {
     if (!open) return;
@@ -247,6 +321,10 @@ export function ProductFormDialog({
       return;
     }
     if (saving) return;
+    // Persist draft on close for create flows — never clear draft here.
+    if (!editing && !draftBanner) {
+      persistDraft();
+    }
     if (isDirty && !confirm(t("admin.productForm.unsavedConfirm"))) return;
     onOpenChange(false);
   };
@@ -258,8 +336,20 @@ export function ProductFormDialog({
   }, [open]);
 
   const persistDraft = useCallback(() => {
-    if (editing) return;
+    if (editing || draftBanner) return;
     const values = form.getValues();
+    // Skip writing empty "noise" drafts that would clobber a richer saved draft.
+    const hasSignal =
+      values.nameHe.trim() ||
+      values.nameEn.trim() ||
+      values.nameAr.trim() ||
+      Number(values.price) > 0 ||
+      Boolean(values.imageUrl) ||
+      galleryUrls.length > 0 ||
+      linkedGroupIds.length > 0;
+    if (!hasSignal) return;
+
+    setDraftStatus("saving");
     saveProductDraft({
       values,
       galleryUrls,
@@ -268,16 +358,23 @@ export function ProductFormDialog({
       editingId: null,
       savedAt: new Date().toISOString(),
     });
-  }, [editing, form, galleryUrls, linkedGroupIds, manualFields]);
+    if (draftStatusClearTimer.current) clearTimeout(draftStatusClearTimer.current);
+    setDraftStatus("saved");
+    draftStatusClearTimer.current = setTimeout(() => setDraftStatus("idle"), 2500);
+  }, [draftBanner, editing, form, galleryUrls, linkedGroupIds, manualFields]);
 
   useEffect(() => {
-    if (!open || editing) return;
+    if (!open || editing || draftBanner) return;
     const sub = form.watch(() => {
+      setDraftStatus("saving");
       if (draftTimer.current) clearTimeout(draftTimer.current);
-      draftTimer.current = setTimeout(persistDraft, 800);
+      draftTimer.current = setTimeout(persistDraft, 700);
     });
-    return () => sub.unsubscribe();
-  }, [open, editing, form, persistDraft]);
+    return () => {
+      sub.unsubscribe();
+      if (draftTimer.current) clearTimeout(draftTimer.current);
+    };
+  }, [open, editing, form, persistDraft, draftBanner]);
 
   const markManual = (field: ManualTranslateField) => {
     setManualFields((prev) => new Set(prev).add(field));
@@ -369,6 +466,8 @@ export function ProductFormDialog({
           optionUpdates: [],
           optionCreates: [],
           groupCreates: [],
+          linkOverrides: [],
+          optionOverrides: [],
         };
 
       perf.mark("Image processing");
@@ -377,7 +476,7 @@ export function ProductFormDialog({
         productId: persistId,
         productValues: formValues,
         productPatch,
-        existingLinks: initialModifierLinksRef.current,
+        existingLinks: modifierLinks,
         desiredGroupIds: linkedGroupIds,
         modifiers: modifierChanges,
       });
@@ -395,6 +494,7 @@ export function ProductFormDialog({
         ...result.data.createdGroupIds,
       ];
       setLinkedGroupIds(savedGroupIds);
+      setModifierLinks(result.data.links);
       initialFormSnapshotRef.current = formValues;
       initialLinkedGroupIdsRef.current = savedGroupIds;
       initialModifierLinksRef.current = result.data.links;
@@ -433,16 +533,9 @@ export function ProductFormDialog({
   };
 
   return (
-    <AdminDialog open={open} onOpenChange={handleCloseRequest}>
-      <AdminDialogContent
-        size="product"
-        className={cn(
-          "h-[100dvh] max-h-[100dvh] w-full rounded-none border-0 sm:h-[min(900px,calc(100dvh-32px))] sm:w-[calc(100vw-32px)] sm:rounded-2xl sm:border",
-          dir === "rtl" && "[&>button]:left-4 [&>button]:right-auto"
-        )}
-      >
-        <AdminDialogHeader className="px-4 py-3 sm:px-6 sm:py-4">
-          <AdminDialogTitle className="flex items-center gap-2 text-start font-display text-lg sm:text-xl">
+    <AdminModal open={open} onOpenChange={handleCloseRequest} size="product">
+        <AdminModalHeader onClose={() => handleCloseRequest(false)} className="px-4 py-3 sm:px-6 sm:py-4">
+          <AdminModalTitle className="flex flex-wrap items-center gap-2 text-start font-display text-lg sm:text-xl">
             {editing ? t("admin.products.edit") : t("admin.products.new")}
             {isDirty && (
               <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
@@ -453,8 +546,81 @@ export function ProductFormDialog({
             {saveState === "saved" && (
               <span className="text-xs font-medium text-emerald-600">{t("admin.productForm.savedLabel")}</span>
             )}
-          </AdminDialogTitle>
-        </AdminDialogHeader>
+            {!editing && draftStatus === "saving" && (
+              <span className="text-xs font-medium text-coffee/55">{t("admin.productForm.draftSaving")}</span>
+            )}
+            {!editing && draftStatus === "saved" && (
+              <span className="text-xs font-medium text-turquoise">{t("admin.productForm.draftSaved")}</span>
+            )}
+          </AdminModalTitle>
+        </AdminModalHeader>
+
+        {draftBanner && !editing && draftPreview && (
+          <div className="shrink-0 border-b border-amber-200/80 bg-amber-50 px-4 py-3 sm:px-6 dark:border-amber-900/40 dark:bg-amber-950/40">
+            <p className="text-sm font-semibold text-amber-950 dark:text-amber-100">
+              {t("admin.productForm.draftBanner")}
+            </p>
+            <div className="mt-3 flex gap-3">
+              {draftPreview.durableImage ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={draftPreview.durableImage}
+                  alt=""
+                  className="h-16 w-16 shrink-0 rounded-xl object-cover ring-1 ring-amber-200/80"
+                />
+              ) : (
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-amber-100/80 text-[10px] text-amber-800/70 ring-1 ring-amber-200/60">
+                  {draftPreview.localOnlyImage
+                    ? t("admin.productForm.draftImageMissingShort")
+                    : "—"}
+                </div>
+              )}
+              <div className="min-w-0 flex-1 space-y-0.5 text-sm text-amber-950/90 dark:text-amber-50/90">
+                {draftPreview.name ? (
+                  <p className="truncate font-semibold">{draftPreview.name}</p>
+                ) : (
+                  <p className="text-amber-800/70 dark:text-amber-200/70">
+                    {t("admin.productForm.draftNoName")}
+                  </p>
+                )}
+                {draftPreview.categoryLabel ? (
+                  <p className="truncate text-xs">
+                    {t("admin.productForm.draftCategory")}: {draftPreview.categoryLabel}
+                  </p>
+                ) : null}
+                {draftPreview.price > 0 ? (
+                  <p className="text-xs">
+                    {t("admin.productForm.draftPrice")}: {displayPrice(draftPreview.price)}
+                  </p>
+                ) : null}
+                {draftPreview.localOnlyImage ? (
+                  <p className="text-xs text-amber-800 dark:text-amber-200">
+                    {t("admin.productForm.draftImageMissing")}
+                  </p>
+                ) : null}
+                {draftPreview.savedLabel ? (
+                  <p className="text-[11px] text-amber-800/65 dark:text-amber-200/65">
+                    {t("admin.productForm.draftSavedAt")}: {draftPreview.savedLabel}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button type="button" size="sm" className="rounded-xl" onClick={applyPendingDraft}>
+                {t("admin.productForm.draftRestore")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="rounded-xl"
+                onClick={discardPendingDraft}
+              >
+                {t("admin.productForm.draftDiscard")}
+              </Button>
+            </div>
+          </div>
+        )}
 
         <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-beige-dark/20 px-3 py-2 sm:px-4 dark:border-white/10">
           {TABS.map(({ id, icon: Icon, labelKey }) => (
@@ -465,8 +631,8 @@ export function ProductFormDialog({
               className={cn(
                 "flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition-colors",
                 tab === id
-                  ? "bg-coffee text-warm-white dark:bg-turquoise"
-                  : "text-coffee/70 hover:bg-beige/40 dark:text-warm-white/70 dark:hover:bg-white/10"
+                  ? "bg-coffee text-ivory dark:bg-turquoise"
+                  : "text-coffee/70 hover:bg-beige/40 dark:hover:bg-white/10"
               )}
             >
               <Icon className="h-4 w-4" />
@@ -475,7 +641,7 @@ export function ProductFormDialog({
           ))}
         </div>
 
-        <AdminDialogBody className="px-4 py-4 sm:px-6 sm:py-5">
+        <AdminModalBody className="px-4 py-4 sm:px-6 sm:py-5">
           {translateError && (
             <p className="mb-4 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
               {translateError}
@@ -651,11 +817,11 @@ export function ProductFormDialog({
                 <div className="grid grid-cols-2 gap-3 rounded-xl bg-beige/30 p-4 dark:bg-white/5">
                   <div>
                     <p className="text-xs text-coffee/50">{t("admin.products.profit")}</p>
-                    <p className="text-lg font-bold text-turquoise">₪{profit.toFixed(2)}</p>
+                    <p className="text-lg font-bold text-turquoise">{displayPrice(profit)}</p>
                   </div>
                   <div>
                     <p className="text-xs text-coffee/50">{t("admin.productForm.marginPercent")}</p>
-                    <p className="text-lg font-bold text-gold">{marginPercent.toFixed(1)}%</p>
+                    <p className="text-lg font-bold text-[#8A6327] dark:text-gold">{marginPercent.toFixed(1)}%</p>
                   </div>
                 </div>
               </div>
@@ -670,6 +836,15 @@ export function ProductFormDialog({
               onDelete={deleteImageByUrl}
             />
           )}
+          {tab === "images" && (
+            <label className="mt-3 flex items-start gap-3 rounded-xl border border-beige-dark/20 px-4 py-3 dark:border-white/10" data-product-full-image>
+              <input type="checkbox" {...form.register("showFullImage")} className="mt-0.5 rounded" />
+              <span className="text-sm">
+                {t("admin.productForm.showFullImage")}
+                <span className="block text-xs text-coffee/55">{t("admin.productForm.showFullImageHint")}</span>
+              </span>
+            </label>
+          )}
 
           <div className={tab === "modifiers" ? undefined : "hidden"}>
             <ProductModifiersPanel
@@ -677,6 +852,7 @@ export function ProductFormDialog({
               productId={productId}
               allGroups={allGroups}
               linkedGroupIds={linkedGroupIds}
+              existingLinks={modifierLinks}
               onLinkedChange={handleLinkedChange}
               onDirty={() => setIsDirty(true)}
             />
@@ -709,13 +885,25 @@ export function ProductFormDialog({
                 <input type="checkbox" {...form.register("newProduct")} className="rounded" />
                 <span className="text-sm">{t("admin.products.newBadge")}</span>
               </label>
+              <div className="sm:col-span-2" data-product-free-delivery>
+                <FreeDeliveryFields
+                  enabled={form.watch("freeDelivery") === true}
+                  min={form.watch("freeDeliveryMin") ? String(form.watch("freeDeliveryMin")) : ""}
+                  onChange={(patch) => {
+                    if (patch.freeDelivery !== undefined) form.setValue("freeDelivery", patch.freeDelivery, { shouldDirty: true });
+                    if (patch.freeDeliveryMin !== undefined) form.setValue("freeDeliveryMin", Number(patch.freeDeliveryMin) || 0, { shouldDirty: true });
+                  }}
+                  hint={t("admin.products.freeDeliveryHint")}
+                  locked={!isSystemAdmin}
+                />
+              </div>
             </div>
           )}
 
           {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
-        </AdminDialogBody>
+        </AdminModalBody>
 
-        <AdminDialogFooter className="justify-between px-4 py-3 sm:px-6 sm:py-4">
+        <AdminModalFooter className="justify-between px-4 py-3 sm:px-6 sm:py-4">
           <Button
             type="button"
             variant="outline"
@@ -742,9 +930,8 @@ export function ProductFormDialog({
               t("admin.productForm.saveChanges")
             )}
           </Button>
-        </AdminDialogFooter>
-      </AdminDialogContent>
+        </AdminModalFooter>
       <AdminToastStack toasts={toasts} onDismiss={dismissToast} />
-    </AdminDialog>
+    </AdminModal>
   );
 }

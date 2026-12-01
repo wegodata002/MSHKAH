@@ -1,17 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Eye, Loader2, Pencil, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
+import { Eye, Loader2, Pencil, Plus, RotateCcw, Save, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SortableList } from "@/components/admin/sortable-list";
 import {
-  AdminDialog,
-  AdminDialogBody,
-  AdminDialogContent,
-  AdminDialogHeader,
-  AdminDialogTitle,
-} from "@/features/admin/components/admin-dialog";
+  AdminModal,
+  AdminModalBody,
+  AdminModalHeader,
+  AdminModalTitle,
+} from "@/features/admin/components/admin-modal";
 import { AdminToastStack, createToast, type AdminToast } from "@/features/admin/components/admin-toast";
 import { AssistantManagerPreview } from "@/features/admin/assistant-manager/assistant-preview";
 import { LocalizedEditor } from "@/features/admin/assistant-manager/localized-editor";
@@ -25,6 +24,7 @@ import {
 import { useAllCategories, useAllProducts } from "@/hooks/useProducts";
 import { useT } from "@/components/providers/locale-provider";
 import { AdminPageHeader } from "./components/admin-page-header";
+import { UnsavedChangesBar, useUnsavedChangesGuard } from "./components/unsaved-changes-bar";
 import type {
   AssistantConfig,
   AssistantFaqItem,
@@ -33,6 +33,8 @@ import type {
 } from "@/lib/assistant/types";
 import { DEFAULT_ASSISTANT_CONFIG } from "@/lib/assistant/types";
 import { cn } from "@/lib/utils";
+import Link from "next/link";
+import { useAdminPath } from "@/hooks/useAdminPath";
 
 function reorderActions(actions: AssistantQuickAction[]): AssistantQuickAction[] {
   return actions.map((action, index) => ({ ...action, sortOrder: index }));
@@ -63,7 +65,7 @@ function Switch({
       >
         <span
           className={cn(
-            "absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all",
+            "absolute top-1 h-5 w-5 rounded-full bg-warm-white shadow transition-all",
             checked ? "start-6" : "start-1"
           )}
         />
@@ -88,7 +90,7 @@ function Card({
     <section className="rounded-[20px] border border-beige-dark/15 bg-warm-white p-5 shadow-soft sm:p-6">
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-display text-lg font-bold text-dark-brown dark:text-warm-white">{title}</h2>
+          <h2 className="font-display text-lg font-bold text-dark-brown">{title}</h2>
           {description && <p className="mt-1 text-sm text-coffee/50">{description}</p>}
         </div>
         {actions}
@@ -101,6 +103,7 @@ function Card({
 export function AssistantManagerAdmin() {
   const t = useT();
   const { products } = useAllProducts();
+  const adminHref = useAdminPath();
   const { categories } = useAllCategories();
   const [config, setConfig] = useState<AssistantConfig | null>(null);
   const [saving, setSaving] = useState(false);
@@ -136,7 +139,10 @@ export function AssistantManagerAdmin() {
     setSaving(true);
     setSaveError(null);
     try {
-      const result = await updateAssistantConfig(config);
+      // Everything but the recommended products (managed in Admin → Offers; never overwritten from here).
+      const { featuredProductIds: _managedOnOffers, ...rest } = config;
+      void _managedOnOffers;
+      const result = await updateAssistantConfig(rest);
       if (!result.success) {
         setSaveError(result.error);
         setToasts((current) => [...current, createToast(result.error, "error")]);
@@ -154,6 +160,8 @@ export function AssistantManagerAdmin() {
       setSaving(false);
     }
   };
+
+  useUnsavedChangesGuard(dirty, t("admin.assistant.leaveConfirm"));
 
   const sortedActions = useMemo(
     () => (config ? [...config.quickActions].sort((a, b) => a.sortOrder - b.sortOrder) : []),
@@ -412,30 +420,15 @@ export function AssistantManagerAdmin() {
             </div>
           </Card>
 
-          <Card title={t("admin.assistant.featuredProducts")} description={t("admin.assistant.featuredProductsHint")}>
-            <details>
-              <summary className="cursor-pointer text-sm font-semibold">{t("admin.assistant.chooseFeaturedProducts")}</summary>
-              <div className="mt-3 max-h-72 overflow-y-auto rounded-xl border border-beige-dark/15 p-2">
-                {products.slice(0, 100).map((product) => (
-                  <label key={product.id} className="flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-beige/30">
-                    <input
-                      type="checkbox"
-                      checked={config.featuredProductIds.includes(product.id)}
-                      onChange={(event) =>
-                        updateConfig((current) => ({
-                          ...current,
-                          featuredProductIds: event.target.checked
-                            ? [...current.featuredProductIds, product.id]
-                            : current.featuredProductIds.filter((id) => id !== product.id),
-                        }))
-                      }
-                    />
-                    <span className="text-sm">{product.name_he || product.name_en}</span>
-                    <span className="ms-auto text-xs text-coffee/50">₪{product.price}</span>
-                  </label>
-                ))}
-              </div>
-            </details>
+          {/* "Recommended (offers)" moved to Admin → Offers → Recommended (one place for the Offers page). */}
+          <Card title={t("admin.assistant.featuredProducts")} description={t("admin.offersHub.recommendedMoved")}>
+            <Link
+              href={`${adminHref("sales")}?tab=recommended`}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-turquoise/40 px-3 py-2 text-sm font-semibold text-turquoise hover:bg-turquoise/10"
+              data-offers-hub-link
+            >
+              {t("admin.offersHub.manageOnOffers")} →
+            </Link>
           </Card>
 
           <div className="flex items-center justify-between rounded-2xl bg-beige/25 p-4">
@@ -470,12 +463,18 @@ export function AssistantManagerAdmin() {
         onOpenChange={(open) => !open && setActionEditor(undefined)}
         onSave={saveAction}
       />
-      <AdminDialog open={mobilePreview} onOpenChange={setMobilePreview}>
-        <AdminDialogContent size="sm">
-          <AdminDialogHeader><AdminDialogTitle>{t("admin.assistant.preview")}</AdminDialogTitle></AdminDialogHeader>
-          <AdminDialogBody className="p-3"><AssistantManagerPreview config={config} /></AdminDialogBody>
-        </AdminDialogContent>
-      </AdminDialog>
+      <AdminModal open={mobilePreview} onOpenChange={setMobilePreview} size="sm">
+        <AdminModalHeader onClose={() => setMobilePreview(false)}><AdminModalTitle>{t("admin.assistant.preview")}</AdminModalTitle></AdminModalHeader>
+        <AdminModalBody className="p-3"><AssistantManagerPreview config={config} /></AdminModalBody>
+      </AdminModal>
+      <UnsavedChangesBar
+        visible={dirty}
+        saving={saving}
+        onSave={() => void handleSave()}
+        label={t("admin.assistant.unsaved")}
+        saveLabel={t("admin.assistant.saveChanges")}
+      />
+
       <AdminToastStack toasts={toasts} onDismiss={(id) => setToasts((current) => current.filter((toast) => toast.id !== id))} />
     </div>
   );

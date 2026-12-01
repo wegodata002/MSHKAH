@@ -22,13 +22,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  AdminDialog,
-  AdminDialogBody,
-  AdminDialogContent,
-  AdminDialogFooter,
-  AdminDialogHeader,
-  AdminDialogTitle,
-} from "@/features/admin/components/admin-dialog";
+  AdminModal,
+  AdminModalBody,
+  AdminModalFooter,
+  AdminModalHeader,
+  AdminModalTitle,
+} from "@/features/admin/components/admin-modal";
 import {
   AdminToastStack,
   createToast,
@@ -43,6 +42,8 @@ import {
 } from "@/components/ui/select";
 import { ROLES, type UserRole } from "@/lib/auth/roles";
 import { AdminPageHeader } from "./components/admin-page-header";
+import { ShowMoreButton, useShowMore } from "@/components/ui/show-more";
+import { ADMIN_LIST_STEP } from "./components/admin-list-steps";
 import { cn } from "@/lib/utils";
 
 interface AdminUser {
@@ -106,7 +107,7 @@ function StatusSwitch({
       className="inline-flex min-h-11 items-center gap-2 disabled:cursor-not-allowed disabled:opacity-50"
     >
       <span className={cn("relative h-7 w-12 rounded-full transition-colors", checked ? "bg-turquoise" : "bg-stone-300")}>
-        <span className={cn("absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all", checked ? "start-6" : "start-1")} />
+        <span className={cn("absolute top-1 h-5 w-5 rounded-full bg-warm-white shadow transition-all", checked ? "start-6" : "start-1")} />
       </span>
       <span className={cn("text-xs font-semibold", checked ? "text-emerald-700" : "text-stone-500")}>
         {label}
@@ -192,6 +193,7 @@ export function UsersAdmin() {
       return matchesSearch && (roleFilter === "all" || user.role === roleFilter);
     });
   }, [roleFilter, search, users]);
+  const moreUsers = useShowMore(filteredUsers, ADMIN_LIST_STEP, `${search}|${roleFilter}`);
 
   const openCreate = () => {
     setForm({ ...EMPTY_FORM });
@@ -438,7 +440,7 @@ export function UsersAdmin() {
               <thead><tr className="border-b border-beige-dark/15 bg-beige/20 text-start text-xs text-coffee/55">
                 <th className="px-4 py-3">{t("admin.users.user")}</th><th className="px-4 py-3">{t("admin.email")}</th><th className="px-4 py-3">{t("admin.users.role")}</th><th className="px-4 py-3">{t("admin.table.status")}</th><th className="px-4 py-3">{t("admin.users.lastLogin")}</th><th className="px-4 py-3">{t("admin.table.actions")}</th>
               </tr></thead>
-              <tbody>{filteredUsers.map((user) => {
+              <tbody>{moreUsers.visible.map((user) => {
                 const isCurrent = user.id === currentUser.uid;
                 return <tr key={user.id} className="border-b border-beige-dark/10 last:border-0 hover:bg-beige/15">
                   <td className="px-4 py-3"><div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-full bg-turquoise/10 text-xs font-bold text-turquoise">{initials(user)}</span><div><p className="text-sm font-semibold">{user.displayName || "—"}</p>{isCurrent && <p className="text-[11px] text-turquoise">{t("admin.users.currentUser")}</p>}</div></div></td>
@@ -453,7 +455,7 @@ export function UsersAdmin() {
           </div>
 
           <div className="grid gap-3 md:hidden">
-            {filteredUsers.map((user) => {
+            {moreUsers.visible.map((user) => {
               const isCurrent = user.id === currentUser.uid;
               return <article key={user.id} className="rounded-2xl border border-beige-dark/15 bg-warm-white p-4 shadow-soft">
                 <div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-turquoise/10 text-xs font-bold text-turquoise">{initials(user)}</span><div className="min-w-0 flex-1"><p className="font-semibold">{user.displayName || "—"}</p><p className="truncate text-sm text-coffee/55">{user.email}</p>{isCurrent && <p className="text-xs text-turquoise">{t("admin.users.currentUser")}</p>}</div><Actions user={user} /></div>
@@ -461,14 +463,14 @@ export function UsersAdmin() {
               </article>;
             })}
           </div>
+          <ShowMoreButton hidden={moreUsers.hidden} onClick={moreUsers.showMore} className="my-3" />
         </>
       )}
 
-      <AdminDialog open={dialogUser !== undefined} onOpenChange={(open) => !open && setDialogUser(undefined)}>
-        <AdminDialogContent size="sm">
+      <AdminModal open={dialogUser !== undefined} onOpenChange={(open) => !open && setDialogUser(undefined)} size="sm">
           <form onSubmit={saveUser} className="flex min-h-0 flex-1 flex-col">
-            <AdminDialogHeader><AdminDialogTitle>{dialogUser ? t("admin.users.edit") : t("admin.users.create")}</AdminDialogTitle></AdminDialogHeader>
-            <AdminDialogBody className="space-y-4">
+            <AdminModalHeader onClose={() => setDialogUser(undefined)}><AdminModalTitle>{dialogUser ? t("admin.users.edit") : t("admin.users.create")}</AdminModalTitle></AdminModalHeader>
+            <AdminModalBody className="space-y-4">
               <div><Label>{t("admin.users.displayName")} *</Label><Input value={form.displayName} onChange={(event) => setForm({ ...form, displayName: event.target.value })} className="mt-1 h-11" required /></div>
               <div><Label>{t("admin.email")} *</Label><Input type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} className="mt-1 h-11" required disabled={Boolean(dialogUser)} /></div>
               {!dialogUser && <div><Label>{t("admin.password")} *</Label><Input type="password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} className="mt-1 h-11" required minLength={6} autoComplete="new-password" /></div>}
@@ -476,15 +478,14 @@ export function UsersAdmin() {
               <div className="rounded-xl bg-beige/20 p-3"><StatusSwitch checked={form.active} disabled={dialogUser?.id === currentUser.uid} label={form.active ? t("admin.status.active") : t("admin.status.disabled")} onChange={() => setForm({ ...form, active: !form.active })} /></div>
               {dialogUser?.id === currentUser.uid && <p className="text-xs text-amber-700">{t("admin.users.selfGuardHint")}</p>}
               {formError && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{formError}</p>}
-            </AdminDialogBody>
-            <AdminDialogFooter><Button type="button" variant="outline" onClick={() => setDialogUser(undefined)} disabled={saving}>{t("admin.action.cancel")}</Button><Button type="submit" disabled={saving}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : dialogUser ? t("admin.action.save") : t("admin.users.create")}</Button></AdminDialogFooter>
+            </AdminModalBody>
+            <AdminModalFooter><Button type="button" variant="outline" onClick={() => setDialogUser(undefined)} disabled={saving}>{t("admin.action.cancel")}</Button><Button type="submit" disabled={saving}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : dialogUser ? t("admin.action.save") : t("admin.users.create")}</Button></AdminModalFooter>
           </form>
-        </AdminDialogContent>
-      </AdminDialog>
+      </AdminModal>
 
-      <AdminDialog open={Boolean(deleteUser)} onOpenChange={(open) => !open && setDeleteUser(null)}>
-        <AdminDialogContent size="sm"><AdminDialogHeader><AdminDialogTitle>{t("admin.users.deleteTitle")}</AdminDialogTitle></AdminDialogHeader><AdminDialogBody><p className="text-sm text-coffee/65">{t("admin.users.deleteQuestion").replace("{name}", deleteUser?.displayName || deleteUser?.email || "")}</p></AdminDialogBody><AdminDialogFooter><Button variant="outline" onClick={() => setDeleteUser(null)} disabled={saving}>{t("admin.action.cancel")}</Button><Button variant="destructive" onClick={() => void confirmDelete()} disabled={saving}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : t("admin.action.delete")}</Button></AdminDialogFooter></AdminDialogContent>
-      </AdminDialog>
+      <AdminModal open={Boolean(deleteUser)} onOpenChange={(open) => !open && setDeleteUser(null)} size="sm">
+        <AdminModalHeader onClose={() => setDeleteUser(null)}><AdminModalTitle>{t("admin.users.deleteTitle")}</AdminModalTitle></AdminModalHeader><AdminModalBody><p className="text-sm text-coffee/65">{t("admin.users.deleteQuestion").replace("{name}", deleteUser?.displayName || deleteUser?.email || "")}</p></AdminModalBody><AdminModalFooter><Button variant="outline" onClick={() => setDeleteUser(null)} disabled={saving}>{t("admin.action.cancel")}</Button><Button variant="destructive" onClick={() => void confirmDelete()} disabled={saving}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : t("admin.action.delete")}</Button></AdminModalFooter>
+      </AdminModal>
 
       <AdminToastStack toasts={toasts} onDismiss={(id) => setToasts((current) => current.filter((toast) => toast.id !== id))} />
     </div>

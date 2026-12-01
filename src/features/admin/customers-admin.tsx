@@ -1,12 +1,17 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeepLinkParams } from "@/hooks/useDeepLinkParams";
+import { matchScore, onlyDigits } from "@/lib/admin-search/search";
 import { motion } from "framer-motion";
-import { Plus, Pencil, Trash2, Loader2, User, ShoppingBag, Heart, StickyNote } from "lucide-react";
+import { Plus, Pencil, Trash2, Loader2, User, ShoppingBag, Heart, StickyNote, Search } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useCustomers } from "@/hooks/useCustomers";
 import { useOrders } from "@/hooks/useOrders";
+import { useCustomerMemberLinks } from "@/hooks/useCustomerMemberLinks";
+import { useAdminPath } from "@/hooks/useAdminPath";
+import { ClubMemberBadgeLink } from "@/features/admin/club-member-badge";
 import { createCustomer, updateCustomer, deleteCustomer } from "@/services";
 import { customerSchema, type CustomerInput } from "@/lib/validation/schemas";
 import { Button } from "@/components/ui/button";
@@ -16,15 +21,16 @@ import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
-  AdminDialog,
-  AdminDialogBody,
-  AdminDialogContent,
-  AdminDialogFooter,
-  AdminDialogHeader,
-  AdminDialogTitle,
-} from "@/features/admin/components/admin-dialog";
+  AdminModal,
+  AdminModalBody,
+  AdminModalFooter,
+  AdminModalHeader,
+  AdminModalTitle,
+} from "@/features/admin/components/admin-modal";
 import { Badge } from "@/components/ui/badge";
-import { getInitials, formatDateShort, formatPrice } from "@/lib/utils";
+import { ShowMoreButton, useShowMore } from "@/components/ui/show-more";
+import { ADMIN_LIST_STEP } from "./components/admin-list-steps";
+import { getInitials, formatDateShort, displayPrice } from "@/lib/utils";
 import { useT } from "@/components/providers/locale-provider";
 import { AdminPageHeader } from "./components/admin-page-header";
 import type { Customer, OrderStatus } from "@/types";
@@ -33,11 +39,42 @@ export function CustomersAdmin() {
   const t = useT();
   const { customers, loading } = useCustomers();
   const { orders } = useOrders();
+  // Customer id → club member, matched on the server (order, linked customer, email, phone). Admin only.
+  const { links: memberLinks, state: memberLinksState, retry: retryMemberLinks } = useCustomerMemberLinks();
+  const adminPath = useAdminPath();
   const [editing, setEditing] = useState<Customer | null>(null);
   const [profile, setProfile] = useState<Customer | null>(null);
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [onlyMembers, setOnlyMembers] = useState(false);
+  const [search, setSearch] = useState("");
+
+  const customerIsMember = (customer: Customer) => memberLinks[customer.id];
+  /** Club → Members, with this member's details open. */
+  const memberHref = (memberId: string) => `${adminPath("club")}?tab=members&member=${encodeURIComponent(memberId)}`;
+
+  // Search by name, email or phone (any 3+ digits), like the admin's top search.
+  const visibleCustomers = customers
+    .filter((customer) => !onlyMembers || Boolean(customerIsMember(customer)))
+    .filter((customer) => !search.trim() || matchScore(search, { texts: [customer.name, customer.email].filter(Boolean) as string[], digits: [onlyDigits(customer.phone)] }) !== null);
+  const moreCustomers = useShowMore(visibleCustomers, ADMIN_LIST_STEP, `${onlyMembers}|${search}`);
+
+  // From the admin search: ?q=… fills the search; ?customer=<id> opens that customer's card.
+  const deepLink = useDeepLinkParams(["q", "customer"]);
+  const deepLinkUsed = useRef(false);
+  useEffect(() => {
+    if (!deepLink || deepLinkUsed.current) return;
+    if (deepLink.q) setSearch(deepLink.q);
+    if (!deepLink.customer) {
+      deepLinkUsed.current = true;
+      return;
+    }
+    if (loading) return;
+    deepLinkUsed.current = true;
+    const customer = customers.find((c) => c.id === deepLink.customer);
+    if (customer) setProfile(customer);
+  }, [deepLink, loading, customers]);
 
   const statusLabel = (status: OrderStatus) => t(`admin.status.${status}`);
 
@@ -103,12 +140,47 @@ export function CustomersAdmin() {
         title={t("admin.customers.title")}
         subtitle={t("admin.customers.subtitle")}
         actions={
-          <Button onClick={openCreate}>
-            <Plus className="h-4 w-4" />
-            {t("admin.customers.new")}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 text-coffee/40" aria-hidden />
+              <Input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={t("admin.customers.searchPlaceholder")}
+                aria-label={t("admin.customers.searchPlaceholder")}
+                className="h-10 w-56 ps-9"
+                data-customers-search
+              />
+            </div>
+            <label className="flex items-center gap-1.5 rounded-xl border border-beige-dark/30 bg-warm-white px-2.5 py-1.5 text-xs text-coffee/80 dark:bg-white/5">
+              <input
+                type="checkbox"
+                checked={onlyMembers}
+                onChange={(event) => setOnlyMembers(event.target.checked)}
+              />
+              {t("admin.customers.clubFilter")}
+            </label>
+            <Button onClick={openCreate}>
+              <Plus className="h-4 w-4" />
+              {t("admin.customers.new")}
+            </Button>
+          </div>
         }
       />
+
+      {/* Club badges: a server failure says so (with "Try again"); no permission only when it matters (the filter is on). */}
+      {memberLinksState === "failed" ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700" data-customer-members-error="failed">
+          <p>{t("admin.customers.clubError")}</p>
+          <Button type="button" variant="outline" size="sm" onClick={retryMemberLinks} data-customer-members-retry>
+            {t("admin.action.retry")}
+          </Button>
+        </div>
+      ) : memberLinksState === "denied" && onlyMembers ? (
+        <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900" data-customer-members-error="denied">
+          {t("admin.customers.clubDenied")}
+        </p>
+      ) : null}
 
       {loading ? (
         <div className="space-y-3">
@@ -121,17 +193,17 @@ export function CustomersAdmin() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px]">
               <thead>
-                <tr className="border-b border-beige-dark/20 bg-beige/30 text-left text-xs uppercase tracking-wider text-coffee/60 dark:bg-white/5">
+                <tr className="border-b border-beige-dark/20 bg-beige/30 text-start text-xs uppercase tracking-wider text-coffee/60 dark:bg-white/5">
                   <th className="px-4 py-3">{t("admin.customers.name")}</th>
                   <th className="hidden px-4 py-3 md:table-cell">{t("admin.customers.phone")}</th>
                   <th className="px-4 py-3">{t("admin.customers.orders")}</th>
                   <th className="hidden px-4 py-3 sm:table-cell">{t("admin.customers.spending")}</th>
                   <th className="hidden px-4 py-3 lg:table-cell">{t("admin.customers.lastVisit")}</th>
-                  <th className="px-4 py-3 text-right">{t("admin.table.actions")}</th>
+                  <th className="px-4 py-3 text-end">{t("admin.table.actions")}</th>
                 </tr>
               </thead>
               <tbody>
-                {customers.map((customer, i) => (
+                {moreCustomers.visible.map((customer, i) => (
                   <motion.tr
                     key={customer.id}
                     initial={{ opacity: 0 }}
@@ -140,26 +212,31 @@ export function CustomersAdmin() {
                     className="border-b border-beige-dark/10 hover:bg-beige/20 dark:hover:bg-white/5"
                   >
                     <td className="px-4 py-3">
-                      <button
-                        type="button"
-                        onClick={() => setProfile(customer)}
-                        className="flex items-center gap-3 text-left"
-                      >
-                        <Avatar className="h-9 w-9">
-                          <AvatarFallback className="bg-beige text-coffee text-xs">
-                            {getInitials(customer.name)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <p className="text-sm font-medium text-dark-brown dark:text-warm-white">{customer.name}</p>
-                          <p className="text-xs text-coffee/50 md:hidden">{customer.phone}</p>
-                        </div>
-                      </button>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <button
+                          type="button"
+                          onClick={() => setProfile(customer)}
+                          className="flex items-center gap-3 text-start"
+                        >
+                          <Avatar className="h-9 w-9">
+                            <AvatarFallback className="bg-beige text-coffee text-xs">
+                              {getInitials(customer.name)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <p className="text-sm font-medium text-dark-brown">{customer.name}</p>
+                            <p className="text-xs text-coffee/50 md:hidden">{customer.phone}</p>
+                          </div>
+                        </button>
+                        {customerIsMember(customer) ? (
+                          <ClubMemberBadgeLink link={customerIsMember(customer)!} href={memberHref(customerIsMember(customer)!.memberId)} compact />
+                        ) : null}
+                      </div>
                     </td>
                     <td className="hidden px-4 py-3 text-sm text-coffee/60 md:table-cell">{customer.phone}</td>
                     <td className="px-4 py-3 text-sm font-medium text-coffee">{customer.ordersCount}</td>
                     <td className="hidden px-4 py-3 text-sm text-coffee sm:table-cell">
-                      {formatPrice(customer.totalSpending || totalSpendingFor(customer, orders))}
+                      {displayPrice(customer.totalSpending || totalSpendingFor(customer, orders))}
                     </td>
                     <td className="hidden px-4 py-3 text-sm text-coffee/50 lg:table-cell">
                       {formatDateShort(customer.lastOrder)}
@@ -182,30 +259,33 @@ export function CustomersAdmin() {
               </tbody>
             </table>
           </div>
+          <ShowMoreButton hidden={moreCustomers.hidden} onClick={moreCustomers.showMore} className="my-3" />
         </div>
       )}
 
-      <AdminDialog open={!!profile} onOpenChange={(v) => !v && setProfile(null)}>
-        <AdminDialogContent size="sm">
+      <AdminModal open={!!profile} onOpenChange={(v) => !v && setProfile(null)} size="sm">
           {profile && (
             <>
-              <AdminDialogHeader>
-                <AdminDialogTitle className="flex items-center gap-3">
+              <AdminModalHeader onClose={() => setProfile(null)}>
+                <AdminModalTitle className="flex items-center gap-3">
                   <Avatar className="h-10 w-10">
                     <AvatarFallback>{getInitials(profile.name)}</AvatarFallback>
                   </Avatar>
                   {profile.name}
-                </AdminDialogTitle>
-              </AdminDialogHeader>
-              <AdminDialogBody className="space-y-4">
+                </AdminModalTitle>
+              </AdminModalHeader>
+              <AdminModalBody className="space-y-4">
+              {customerIsMember(profile) ? (
+                <ClubMemberBadgeLink link={customerIsMember(profile)!} href={memberHref(customerIsMember(profile)!.memberId)} withDetails />
+              ) : null}
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-xl bg-beige/30 p-3 dark:bg-white/5">
                   <p className="text-xs text-coffee/50">{t("admin.customers.totalOrders")}</p>
-                  <p className="text-xl font-bold text-dark-brown dark:text-warm-white">{profile.ordersCount}</p>
+                  <p className="text-xl font-bold text-dark-brown">{profile.ordersCount}</p>
                 </div>
                 <div className="rounded-xl bg-beige/30 p-3 dark:bg-white/5">
                   <p className="text-xs text-coffee/50">{t("admin.customers.totalSpending")}</p>
-                  <p className="text-xl font-bold text-coffee">{formatPrice(totalSpending || profile.totalSpending)}</p>
+                  <p className="text-xl font-bold text-coffee">{displayPrice(totalSpending || profile.totalSpending)}</p>
                 </div>
               </div>
               <div className="space-y-2 text-sm">
@@ -248,25 +328,23 @@ export function CustomersAdmin() {
                           <p className="text-xs text-coffee/50">{formatDateShort(order.createdAt)}</p>
                         </div>
                         <Badge variant={order.status as "pending"}>{statusLabel(order.status)}</Badge>
-                        <span className="font-semibold text-coffee">{formatPrice(order.total)}</span>
+                        <span className="font-semibold text-coffee">{displayPrice(order.total)}</span>
                       </div>
                     ))}
                   </div>
                 )}
               </div>
-              </AdminDialogBody>
+              </AdminModalBody>
             </>
           )}
-        </AdminDialogContent>
-      </AdminDialog>
+      </AdminModal>
 
-      <AdminDialog open={open} onOpenChange={setOpen}>
-        <AdminDialogContent size="sm">
+      <AdminModal open={open} onOpenChange={setOpen} size="sm">
           <form onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
-          <AdminDialogHeader>
-            <AdminDialogTitle>{editing ? t("admin.customers.edit") : t("admin.customers.new")}</AdminDialogTitle>
-          </AdminDialogHeader>
-          <AdminDialogBody className="space-y-4">
+          <AdminModalHeader onClose={() => setOpen(false)}>
+            <AdminModalTitle>{editing ? t("admin.customers.edit") : t("admin.customers.new")}</AdminModalTitle>
+          </AdminModalHeader>
+          <AdminModalBody className="space-y-4">
             <div>
               <Label htmlFor="name">{t("admin.customers.name")}</Label>
               <Input id="name" {...form.register("name")} className="mt-1" />
@@ -288,18 +366,17 @@ export function CustomersAdmin() {
               <Textarea id="notes" {...form.register("notes")} className="mt-1" rows={3} />
             </div>
             {error && <p className="text-sm text-red-600">{error}</p>}
-          </AdminDialogBody>
-          <AdminDialogFooter>
+          </AdminModalBody>
+          <AdminModalFooter>
             <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={saving}>
               {t("admin.action.cancel")}
             </Button>
             <Button type="submit" disabled={saving}>
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : editing ? t("admin.action.save") : t("admin.action.create")}
             </Button>
-          </AdminDialogFooter>
+          </AdminModalFooter>
           </form>
-        </AdminDialogContent>
-      </AdminDialog>
+      </AdminModal>
     </div>
   );
 }

@@ -186,16 +186,43 @@ html.a11y-large-cursor * {
     0 4px 12px rgba(61, 43, 36, 0.15);
 }
 
+/*
+ * Admin: a smaller button in the bottom corner opposite the side menu (inline-end: left in
+ * Hebrew and Arabic, right in English), so it does not sit on the page's content and buttons.
+ * Phones: above the admin bottom bar. While "unsaved changes" is shown: just above that bar
+ * (its top is published as --admin-unsaved-top by unsaved-changes-bar.tsx).
+ * Doubled class: wins over the storefront position classes on the button.
+ */
+body:has([data-admin]) .a11y-fab.a11y-fab {
+  width: 2.75rem;
+  height: 2.75rem;
+  inset-inline-start: auto;
+  inset-inline-end: 0.75rem;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 0.75rem);
+}
+@media (max-width: 1023.98px) {
+  body:has([data-admin]):has(.mobile-bottom-nav) .a11y-fab.a11y-fab {
+    bottom: calc(var(--mobile-bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 0.75rem);
+  }
+}
+/* Staff screen on a phone: its tab bar is at the bottom — the button sits above it, not on a tab. */
+@media (max-width: 767.98px) {
+  body:has([data-staff-app]) .a11y-fab.a11y-fab {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 5.5rem);
+  }
+}
+body:has([data-admin]):has([data-unsaved-bar]) .a11y-fab.a11y-fab.a11y-fab {
+  bottom: calc(var(--admin-unsaved-top, 6rem) + 0.5rem);
+}
+body:has([data-admin]) .a11y-fab svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
 .a11y-panel {
   box-shadow:
     var(--shadow-premium),
     0 0 0 1px rgba(255, 255, 255, 0.08);
-}
-
-/* ── A11y panel scroll ── */
-.a11y-panel-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(61, 43, 36, 0.25) transparent;
 }
 
 @media (prefers-reduced-motion: reduce) {

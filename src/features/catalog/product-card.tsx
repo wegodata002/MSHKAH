@@ -3,14 +3,15 @@
 import { motion } from "framer-motion";
 import { Heart, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { formatPrice, cn } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { ProductFreeDeliveryTag, SaleBadge, SalePrice, useHasProductFreeDelivery, useProductPrice } from "@/features/sales/sale-price-view";
 import { useT, useLocale } from "@/components/providers/locale-provider";
 import { useLocalizedProduct } from "@/hooks/useLocalizedContent";
 import { useCart } from "@/features/cart/cart-context";
-import { useSettings } from "@/hooks/useSettings";
 import { useFavorites } from "@/hooks/useFavorites";
 import { ProductImage } from "@/components/catalog/product-image";
-import { hasRealProductImage } from "@/lib/menu/placeholders";
+import { ProductModifiersTeaser } from "@/features/catalog/product-modifiers-teaser";
+import { useProductModifierPreview } from "@/features/catalog/catalog-modifier-preview-context";
 import type { Product } from "@/types";
 
 interface ProductCardProps {
@@ -21,14 +22,13 @@ interface ProductCardProps {
 
 export function ProductCard({ product, index = 0, onClick }: ProductCardProps) {
   const t = useT();
+  const onSale = useProductPrice(product).sale !== null;
+  const freeDelivery = useHasProductFreeDelivery(product);
   const { dir } = useLocale();
   const localized = useLocalizedProduct(product);
-  const { settings } = useSettings();
   const { addItem, openCart } = useCart();
   const { isFavorite, toggleFavorite } = useFavorites();
-  const showThumbnails = settings?.showProductThumbnails !== false;
-  const showThumbnail = showThumbnails && hasRealProductImage(product.image);
-  const isRtl = dir === "rtl";
+  const modifierPreview = useProductModifierPreview(product.id);
 
   const handleAdd = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -48,56 +48,47 @@ export function ProductCard({ product, index = 0, onClick }: ProductCardProps) {
 
   return (
     <motion.article
-      initial={{ opacity: 0, y: 8 }}
+      initial={{ opacity: 0, y: 10 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-20px" }}
       transition={{ delay: (index % 8) * 0.03, duration: 0.28 }}
-      whileHover={{ backgroundColor: "rgba(248, 243, 237, 0.5)" }}
       onClick={onClick}
       dir={dir}
       className={cn(
-        "group grid cursor-pointer grid-cols-[72px_1fr_60px] items-center gap-3 border-b border-beige-dark/12 px-1 py-4 transition-colors last:border-b-0 sm:grid-cols-[88px_1fr_72px] sm:gap-4",
-        !product.available && "opacity-55",
-        isRtl ? "" : ""
+        "group flex h-full min-w-0 cursor-pointer flex-col overflow-hidden bg-warm-white",
+        "rounded-[16px] md:rounded-[22px]",
+        "ring-1 ring-black/[0.05] shadow-[0_4px_18px_rgba(60,40,20,0.06)]",
+        "transition-[transform,box-shadow] duration-300",
+        "hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(60,40,20,0.11)]",
+        !product.available && "opacity-55"
       )}
     >
-      {/* Price + add — visual left in RTL */}
-      <div className={cn("flex flex-col items-center gap-2", isRtl ? "order-3" : "order-1")}>
-        <span className="text-price text-lg sm:text-xl">{formatPrice(product.price)}</span>
+      {/* 4:3 everywhere: on phones a square photo made the card too tall. */}
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-beige/35">
+        <ProductImage
+          image={product.image}
+          full={product.showFullImage}
+          categoryId={product.categoryId}
+          alt={localized.name}
+          priority={index < 4}
+          sizes="(max-width: 767px) 50vw, (max-width: 1279px) 33vw, 25vw"
+          className="object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.02]"
+        />
         <button
           type="button"
-          onClick={handleAdd}
-          disabled={!product.available}
-          aria-label={t("catalog.addToCart")}
-          className="flex h-9 w-9 items-center justify-center rounded-full bg-turquoise text-warm-white shadow-soft transition-transform hover:scale-105 active:scale-95 disabled:opacity-40"
+          onClick={handleFavorite}
+          aria-label={t("catalog.favorite")}
+          className="absolute top-1.5 end-1.5 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-warm-white/90 text-coffee/35 shadow-soft backdrop-blur-[2px] transition-colors hover:text-gold md:top-2 md:end-2 md:h-8 md:w-8"
         >
-          <Plus className="h-4 w-4" strokeWidth={2} />
+          <Heart
+            className={cn("h-3 w-3 md:h-3.5 md:w-3.5", isFavorite(product.id) && "fill-gold text-gold")}
+            strokeWidth={1.75}
+          />
         </button>
-      </div>
-
-      {/* Name + description — center */}
-      <div className={cn("min-w-0 px-1", isRtl ? "order-2" : "order-2")}>
-        <div className="flex items-start gap-2">
-          <h3 className="heading-product flex-1" dir={localized.dir}>
-            {localized.name}
-          </h3>
-          <button
-            type="button"
-            onClick={handleFavorite}
-            aria-label={t("catalog.favorite")}
-            className="shrink-0 p-0.5 text-coffee/30 transition-colors hover:text-gold"
-          >
-            <Heart
-              className={cn(
-                "h-3.5 w-3.5",
-                isFavorite(product.id) && "fill-gold text-gold"
-              )}
-              strokeWidth={1.75}
-            />
-          </button>
-        </div>
-        {(product.isNew || product.isPopular) && (
-          <div className="mt-1 flex flex-wrap gap-1">
+        {(product.isNew || product.isPopular || onSale || freeDelivery) && (
+          <div className="absolute start-1.5 top-1.5 z-10 flex flex-wrap gap-1 md:start-2 md:top-2">
+            <SaleBadge product={product} />
+            <ProductFreeDeliveryTag product={product} />
             {product.isNew && (
               <Badge variant="new" className="px-1.5 py-0 text-[10px]">
                 {t("catalog.newBadge")}
@@ -110,32 +101,43 @@ export function ProductCard({ product, index = 0, onClick }: ProductCardProps) {
             )}
           </div>
         )}
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col px-2 pb-2 pt-2 md:px-3 md:pb-3 md:pt-3">
+        <h3
+          className="line-clamp-2 min-h-[2.4em] font-display text-[13px] font-bold leading-snug text-dark-brown sm:text-[15px] md:text-lg"
+          dir={localized.dir}
+        >
+          {localized.name}
+        </h3>
         {localized.description && (
-          <p className="text-description mt-1 line-clamp-2" dir={localized.dir}>
+          <p
+            className="text-description mt-1 line-clamp-1 text-[11px] leading-snug md:line-clamp-2 sm:text-[13px] sm:leading-relaxed md:text-sm"
+            dir={localized.dir}
+          >
             {localized.description}
           </p>
         )}
+        <ProductModifiersTeaser
+          groups={modifierPreview}
+          className="mt-1 text-[11px] md:mt-1.5 md:text-[12px]"
+        />
         {!product.available && (
-          <p className="text-caption mt-1">{t("catalog.unavailable")}</p>
+          <p className="text-caption mt-1 text-[11px]">{t("catalog.unavailable")}</p>
         )}
-      </div>
 
-      {/* Thumbnail — visual right in RTL */}
-      <div className={cn("flex justify-center", isRtl ? "order-1" : "order-3")}>
-        {showThumbnail ? (
-          <div className="relative h-[60px] w-[60px] overflow-hidden rounded-xl bg-beige/30 ring-1 ring-beige-dark/15">
-            <ProductImage
-              image={product.image}
-              categoryId={product.categoryId}
-              alt=""
-              thumbnail
-              sizes="60px"
-              className="rounded-xl"
-            />
-          </div>
-        ) : (
-          <div className="h-[60px] w-[60px] rounded-xl bg-cream ring-1 ring-beige-dark/10" aria-hidden />
-        )}
+        <div className="mt-auto flex items-center justify-between gap-1.5 pt-2 md:gap-3 md:pt-3">
+          <SalePrice product={product} size="md" until className="min-w-0 truncate text-[13px] sm:text-base md:text-lg lg:text-xl" />
+          <button
+            type="button"
+            onClick={handleAdd}
+            disabled={!product.available}
+            aria-label={t("catalog.addToCart")}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-turquoise text-ivory shadow-soft transition-transform hover:scale-105 active:scale-95 disabled:opacity-40 md:h-10 md:w-10 lg:h-11 lg:w-11"
+          >
+            <Plus className="h-4 w-4 md:h-5 md:w-5" strokeWidth={2} />
+          </button>
+        </div>
       </div>
     </motion.article>
   );

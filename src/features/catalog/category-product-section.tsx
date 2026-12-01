@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import Image from "next/image";
+import { motion } from "framer-motion";
 import {
   Coffee,
   GlassWater,
@@ -18,11 +18,12 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ProductCard } from "@/features/catalog/product-card";
+import { CATALOG_GRID_CLASS } from "@/features/catalog/catalog-grid";
 import { useT } from "@/components/providers/locale-provider";
 import { useLocalizedCategory } from "@/hooks/useLocalizedContent";
-import { MOBILE_CATALOG_PAGE_SIZE } from "@/hooks/useIsMobile";
+import { getCategoryHeroImage } from "@/lib/menu/placeholders";
+import type { CatalogSectionGroup } from "@/lib/menu/category-tree";
 import type { Category, Product } from "@/types";
-import { cn } from "@/lib/utils";
 
 const iconMap: Record<string, LucideIcon> = {
   coffee: Coffee,
@@ -39,110 +40,111 @@ const iconMap: Record<string, LucideIcon> = {
   "ice-cream": IceCream,
 };
 
-const GRID_CLASS =
-  "overflow-hidden rounded-2xl bg-warm-white ring-1 ring-beige-dark/10";
-
 interface CategoryProductSectionProps {
   category: Category;
-  products: Product[];
+  groups: CatalogSectionGroup[];
+  count: number;
+  /** Number of products rendered before this section, so card `index` (image priority) is page-wide. */
+  indexOffset?: number;
   onProductClick: (product: Product) => void;
-  defaultExpanded?: boolean;
 }
 
+/**
+ * One root category in the single-page catalog: heading + products, with subcategory
+ * products under small sub-headings. `data-category-id` is read by the scroll-spy.
+ */
 export function CategoryProductSection({
   category,
-  products,
+  groups,
+  count,
+  indexOffset = 0,
   onProductClick,
-  defaultExpanded = false,
 }: CategoryProductSectionProps) {
   const t = useT();
   const localized = useLocalizedCategory(category);
-  const [expanded, setExpanded] = useState(defaultExpanded);
-  const prevCountRef = useRef(MOBILE_CATALOG_PAGE_SIZE);
 
-  useEffect(() => {
-    setExpanded(defaultExpanded);
-    prevCountRef.current = MOBILE_CATALOG_PAGE_SIZE;
-  }, [products.length, defaultExpanded, category.id]);
-
-  if (products.length === 0) return null;
-
-  const shouldPaginate = !defaultExpanded && products.length > MOBILE_CATALOG_PAGE_SIZE;
-  const displayed =
-    shouldPaginate && !expanded ? products.slice(0, MOBILE_CATALOG_PAGE_SIZE) : products;
-  const animateFrom = prevCountRef.current;
-
-  const toggleExpanded = () => {
-    if (!expanded) {
-      prevCountRef.current = MOBILE_CATALOG_PAGE_SIZE;
-    }
-    setExpanded((v) => !v);
-  };
+  if (count === 0) return null;
 
   const Icon = iconMap[category.icon] ?? Coffee;
+  // The category image from the admin: a small round picture beside the name, in the heading row.
+  const thumb = getCategoryHeroImage(category.image, category.id);
 
   return (
-    <section id={`category-${category.id}`} className="scroll-mt-36 py-4 md:py-5">
-      <div className="mb-3 px-4 md:px-6">
-        <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-turquoise/10 text-turquoise">
+    <section
+      id={`category-${category.id}`}
+      data-category-id={category.id}
+      aria-labelledby={`category-title-${category.id}`}
+      className="pt-6 md:pt-8"
+    >
+      <div className="mb-3 flex items-center gap-3">
+        {thumb ? (
+          <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full ring-1 ring-beige-dark/20" data-category-thumb={category.id}>
+            <Image
+              src={thumb}
+              alt=""
+              aria-hidden
+              fill
+              loading="lazy"
+              unoptimized={thumb.includes("firebasestorage")}
+              className="object-cover"
+              sizes="40px"
+            />
+          </span>
+        ) : (
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-turquoise/10 text-turquoise">
             <Icon className="h-5 w-5" strokeWidth={1.75} />
           </span>
-          <div>
-            <h2 className="heading-section" dir={localized.dir}>
-              {localized.name}
-            </h2>
-            <p className="mt-0.5 text-sm text-coffee/55">
-              {products.length} {t("catalog.productsCount")}
-            </p>
-          </div>
+        )}
+        <div className="min-w-0">
+          <h2 id={`category-title-${category.id}`} className="heading-section" dir={localized.dir}>
+            {localized.name}
+          </h2>
+          <p className="mt-0.5 text-sm text-coffee/55">
+            {count} {t("catalog.productsCount")}
+          </p>
         </div>
       </div>
 
-      <div className={GRID_CLASS}>
-        <AnimatePresence mode="popLayout">
-          {displayed.map((product, index) => {
-            const isNewBatch = expanded && index >= animateFrom;
-            return (
-              <motion.div
-                key={product.id}
-                layout
-                initial={isNewBatch ? { opacity: 0, y: 16 } : false}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: 0.35,
-                  delay: isNewBatch ? (index - animateFrom) * 0.06 : 0,
-                  ease: [0.22, 1, 0.36, 1],
-                }}
-              >
-                <ProductCard
-                  product={product}
-                  index={index}
-                  onClick={() => onProductClick(product)}
-                />
-              </motion.div>
-            );
-          })}
-        </AnimatePresence>
+      <div className="space-y-5">
+        {groups.map((group, groupIndex) => {
+          const groupOffset =
+            indexOffset + groups.slice(0, groupIndex).reduce((sum, g) => sum + g.products.length, 0);
+          return (
+            <div key={group.subcategory?.id ?? "_root"}>
+              {group.subcategory && <SubcategoryHeading category={group.subcategory} />}
+              <div className={CATALOG_GRID_CLASS}>
+                {group.products.map((product, index) => (
+                  <motion.div
+                    key={product.id}
+                    className="h-full min-w-0"
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.3, delay: Math.min(index, 6) * 0.03, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    {/* Page-wide index: only the first few cards on the page get image priority. */}
+                    <ProductCard
+                      product={product}
+                      index={groupOffset + index}
+                      onClick={() => onProductClick(product)}
+                    />
+                  </motion.div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
       </div>
-
-      {shouldPaginate && (
-        <div className="mt-4 flex justify-center px-4">
-          <button
-            type="button"
-            onClick={toggleExpanded}
-            className={cn(
-              "rounded-full border border-coffee/15 bg-warm-white px-6 py-2.5 text-sm font-semibold text-coffee",
-              "shadow-soft transition-all hover:border-turquoise hover:text-turquoise",
-              "active:scale-[0.98]"
-            )}
-          >
-            {expanded ? t("catalog.showLess") : t("catalog.showMore")}
-          </button>
-        </div>
-      )}
     </section>
   );
 }
 
-export { GRID_CLASS as CATALOG_GRID_CLASS };
+function SubcategoryHeading({ category }: { category: Category }) {
+  const localized = useLocalizedCategory(category);
+  return (
+    <h3 className="mb-2 text-sm font-semibold text-coffee/75" dir={localized.dir}>
+      {localized.name}
+    </h3>
+  );
+}
+
+export { CATALOG_GRID_CLASS } from "@/features/catalog/catalog-grid";

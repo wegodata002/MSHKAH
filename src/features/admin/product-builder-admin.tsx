@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowRight,
   Eye,
   Loader2,
   Pencil,
@@ -17,26 +18,33 @@ import {
   useModifierGroups,
   useProductBuilderConfig,
 } from "@/hooks/useModifiers";
-import { syncProductModifierLinks } from "@/services/modifierService";
+import {
+  createModifierGroup,
+  syncProductModifierLinks,
+} from "@/services/modifierService";
 import { ProductBuilderPreview } from "@/features/catalog/product-builder";
 import { SortableList } from "@/components/admin/sortable-list";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { getProductImage } from "@/lib/menu/placeholders";
 import {
-  AdminDialog,
-  AdminDialogBody,
-  AdminDialogContent,
-  AdminDialogFooter,
-  AdminDialogHeader,
-  AdminDialogTitle,
-} from "@/features/admin/components/admin-dialog";
+  AdminModal,
+  AdminModalBody,
+  AdminModalFooter,
+  AdminModalHeader,
+  AdminModalTitle,
+} from "@/features/admin/components/admin-modal";
 import {
   AdminToastStack,
   createToast,
   type AdminToast,
 } from "@/features/admin/components/admin-toast";
 import { useT } from "@/components/providers/locale-provider";
+import { useAdminPath } from "@/hooks/useAdminPath";
 import { AdminPageHeader } from "./components/admin-page-header";
+import { UnsavedChangesBar, useUnsavedChangesGuard } from "./components/unsaved-changes-bar";
+import { normalizeModifierGroupInput } from "@/lib/validation/modifier-normalize";
 import type { ModifierGroup, ProductModifierGroup } from "@/types/modifiers";
 import { cn } from "@/lib/utils";
 
@@ -51,6 +59,7 @@ const SELECTION_TYPE_KEYS = {
 
 export function ProductBuilderAdmin() {
   const t = useT();
+  const adminPath = useAdminPath();
   const { products, loading: productsLoading } = useProducts(undefined, { admin: true });
   const { categories } = useAllCategories();
   const { groups, loading: groupsLoading } = useModifierGroups();
@@ -63,12 +72,19 @@ export function ProductBuilderAdmin() {
   const dirtyRef = useRef(false);
   const [saving, setSaving] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
+  const [createMode, setCreateMode] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [newGroupName, setNewGroupName] = useState("");
+  const [newGroupSelection, setNewGroupSelection] = useState<"single" | "multiple">("single");
+  const [newGroupRequired, setNewGroupRequired] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
   const [selectedGroupIds, setSelectedGroupIds] = useState<Set<string>>(new Set());
   const [removeLink, setRemoveLink] = useState<DraftLink | null>(null);
   const [editLink, setEditLink] = useState<DraftLink | null>(null);
   const [editRequirement, setEditRequirement] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
   const [toasts, setToasts] = useState<AdminToast[]>([]);
+  const [localGroups, setLocalGroups] = useState<ModifierGroup[]>([]);
   const { config } = useProductBuilderConfig(previewOpen && productId ? productId : null);
 
   const product = products.find((item) => item.id === productId);
@@ -76,10 +92,11 @@ export function ProductBuilderAdmin() {
     () => new Map(categories.map((category) => [category.id, category])),
     [categories]
   );
-  const groupById = useMemo(
-    () => new Map(groups.map((group) => [group.id, group])),
-    [groups]
-  );
+  const groupById = useMemo(() => {
+    const map = new Map(groups.map((group) => [group.id, group]));
+    localGroups.forEach((group) => map.set(group.id, group));
+    return map;
+  }, [groups, localGroups]);
   const linkCounts = useMemo(() => {
     const counts = new Map<string, number>();
     allLinks.forEach((link) => {
@@ -140,9 +157,19 @@ export function ProductBuilderAdmin() {
         .includes(groupSearch.trim().toLocaleLowerCase())
   );
 
+  const resetCreateForm = () => {
+    setCreateMode(false);
+    setCreating(false);
+    setNewGroupName("");
+    setNewGroupSelection("single");
+    setNewGroupRequired(false);
+    setCreateError(null);
+  };
+
   const openAddGroups = () => {
     setSelectedGroupIds(new Set());
     setGroupSearch("");
+    resetCreateForm();
     setLinkOpen(true);
   };
 
@@ -159,6 +186,61 @@ export function ProductBuilderAdmin() {
       })),
     ]);
     setLinkOpen(false);
+    resetCreateForm();
+  };
+
+  const createAndAssignGroup = async () => {
+    const nameHe = newGroupName.trim();
+    if (!nameHe) {
+      setCreateError(t("admin.modifiers.nameHeMissing"));
+      return;
+    }
+    if (creating) return;
+    setCreating(true);
+    setCreateError(null);
+
+    const result = await createModifierGroup(
+      normalizeModifierGroupInput({
+        nameHe,
+        selectionType: newGroupSelection,
+        requirement: newGroupRequired ? "required" : "optional",
+        minSelections: newGroupRequired ? 1 : 0,
+        maxSelections: newGroupSelection === "multiple" ? 3 : 1,
+        sortOrder: groups.length + 1,
+        active: true,
+        archived: false,
+        displayType: "buttons",
+      })
+    );
+
+    setCreating(false);
+
+    if (!result.success) {
+      setCreateError(result.error);
+      setToasts((current) => [...current, createToast(result.error, "error")]);
+      return;
+    }
+
+    const group = result.data;
+    setLocalGroups((current) =>
+      current.some((item) => item.id === group.id) ? current : [...current, group]
+    );
+    updateDraft((current) => [
+      ...current,
+      {
+        id: `draft-${group.id}`,
+        productId,
+        groupId: group.id,
+        sortOrder: current.length + 1,
+        active: true,
+      },
+    ]);
+    setToasts((current) => [
+      ...current,
+      createToast(t("admin.builder.groupCreated")),
+    ]);
+    setLinkOpen(false);
+    resetCreateForm();
   };
 
   const save = async () => {
@@ -188,6 +270,19 @@ export function ProductBuilderAdmin() {
     } finally {
       setSaving(false);
     }
+  };
+
+  // Leaving with unsaved links (link, tab close, browser Back) asks first; so does picking another product.
+  useUnsavedChangesGuard(dirty);
+  const pickProduct = (id: string) => {
+    if (id === productId) return;
+    if (dirty && !window.confirm(t("admin.unsaved.switchConfirm"))) return;
+    setProductId(id);
+  };
+  const discard = () => {
+    dirtyRef.current = false;
+    setDirty(false);
+    setDraftLinks(persistedLinks);
   };
 
   const loading = productsLoading || groupsLoading || linksLoading;
@@ -231,7 +326,7 @@ export function ProductBuilderAdmin() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setProductId(item.id)}
+                  onClick={() => pickProduct(item.id)}
                   className={cn(
                     "flex w-full items-center gap-3 rounded-2xl border p-2.5 text-start transition-colors",
                     productId === item.id
@@ -241,7 +336,9 @@ export function ProductBuilderAdmin() {
                 >
                   <span
                     className="h-11 w-11 shrink-0 rounded-xl bg-beige/50 bg-cover bg-center"
-                    style={item.image ? { backgroundImage: `url("${item.image}")` } : undefined}
+                    style={{
+                      backgroundImage: `url("${getProductImage(item.image, item.categoryId)}")`,
+                    }}
                   />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold">
@@ -281,7 +378,7 @@ export function ProductBuilderAdmin() {
                   <Button variant="outline" onClick={() => setPreviewOpen(true)}>
                     <Eye className="h-4 w-4" /> {t("admin.builder.preview")}
                   </Button>
-                  <Button onClick={openAddGroups} disabled={unlinkedGroups.length === 0}>
+                  <Button onClick={openAddGroups}>
                     <Plus className="h-4 w-4" /> {t("admin.builder.addGroup")}
                   </Button>
                 </div>
@@ -352,141 +449,262 @@ export function ProductBuilderAdmin() {
         </section>
       </div>
 
-      <AdminDialog open={linkOpen} onOpenChange={setLinkOpen}>
-        <AdminDialogContent size="sm">
-          <AdminDialogHeader>
-            <AdminDialogTitle>{t("admin.builder.addModifierGroup")}</AdminDialogTitle>
-          </AdminDialogHeader>
-          <AdminDialogBody>
-            <div className="relative">
-              <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-coffee/40" />
-              <Input
-                value={groupSearch}
-                onChange={(event) => setGroupSearch(event.target.value)}
-                placeholder={t("admin.builder.searchGroups")}
-                className="h-11 ps-10"
-              />
-            </div>
-            <div className="mt-3 space-y-2">
-              {availableGroups.map((group) => (
-                <label
-                  key={group.id}
-                  className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-beige-dark/15 px-3"
-                >
+      <AdminModal
+        open={linkOpen}
+        onOpenChange={(open) => {
+          setLinkOpen(open);
+          if (!open) resetCreateForm();
+        }}
+        size="sm"
+      >
+        <AdminModalHeader onClose={() => { setLinkOpen(false); resetCreateForm(); }}>
+          <AdminModalTitle>
+            {createMode
+              ? t("admin.builder.createNewGroup")
+              : t("admin.builder.addModifierGroup")}
+          </AdminModalTitle>
+        </AdminModalHeader>
+        <AdminModalBody>
+            {createMode ? (
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor="builder-new-group-name">
+                    {t("admin.modifiers.nameHeRequired")}
+                  </Label>
+                  <Input
+                    id="builder-new-group-name"
+                    dir="rtl"
+                    autoFocus
+                    value={newGroupName}
+                    onChange={(event) => setNewGroupName(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        void createAndAssignGroup();
+                      }
+                    }}
+                    className="mt-1 h-11 rounded-xl"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {(["single", "multiple"] as const).map((type) => (
+                    <button
+                      key={type}
+                      type="button"
+                      onClick={() => setNewGroupSelection(type)}
+                      className={cn(
+                        "rounded-xl border px-3 py-3 text-sm font-medium transition-colors",
+                        newGroupSelection === type
+                          ? "border-turquoise bg-turquoise/10 text-turquoise"
+                          : "border-beige-dark/20 text-coffee/70 hover:bg-beige/30"
+                      )}
+                    >
+                      {t(
+                        type === "single"
+                          ? "admin.modifiers.selectionSingle"
+                          : "admin.modifiers.selectionMultiple"
+                      )}
+                    </button>
+                  ))}
+                </div>
+                <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-beige-dark/15 px-3">
                   <input
                     type="checkbox"
-                    checked={selectedGroupIds.has(group.id)}
-                    onChange={(event) => {
-                      const next = new Set(selectedGroupIds);
-                      if (event.target.checked) next.add(group.id);
-                      else next.delete(group.id);
-                      setSelectedGroupIds(next);
-                    }}
+                    checked={newGroupRequired}
+                    onChange={(event) => setNewGroupRequired(event.target.checked)}
                   />
-                  <span>{group.name_he || group.name_en}</span>
+                  <span className="text-sm">{t("admin.modifiers.required")}</span>
                 </label>
-              ))}
-            </div>
-            <p className="mt-5 text-sm text-coffee/50">
-              {t("admin.builder.groupNotFound")}{" "}
-              <Link href="/admin/modifier-groups" className="font-semibold text-turquoise underline">
-                {t("admin.builder.goToModifierManagement")}
-              </Link>
-            </p>
-          </AdminDialogBody>
-          <AdminDialogFooter>
-            <Button variant="outline" onClick={() => setLinkOpen(false)}>
-              {t("admin.action.cancel")}
-            </Button>
-            <Button disabled={selectedGroupIds.size === 0} onClick={addSelectedGroups}>
-              {t("admin.builder.addSelectedGroups")}
-            </Button>
-          </AdminDialogFooter>
-        </AdminDialogContent>
-      </AdminDialog>
-
-      <AdminDialog open={Boolean(removeLink)} onOpenChange={(open) => !open && setRemoveLink(null)}>
-        <AdminDialogContent size="sm">
-          <AdminDialogHeader><AdminDialogTitle>{t("admin.builder.removeAssignment")}</AdminDialogTitle></AdminDialogHeader>
-          <AdminDialogBody>
-            <p>
-              {t("admin.builder.removeAssignmentQuestion")
-                .replace("{group}", groupById.get(removeLink?.groupId ?? "")?.name_he || "")
-                .replace("{product}", product?.name_he || "")}
-            </p>
-          </AdminDialogBody>
-          <AdminDialogFooter>
-            <Button variant="outline" onClick={() => setRemoveLink(null)}>{t("admin.action.cancel")}</Button>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                if (removeLink) {
-                  updateDraft((current) => current.filter((link) => link.id !== removeLink.id));
-                }
-                setRemoveLink(null);
-              }}
-            >
-              {t("admin.builder.removeLinkOnly")}
-            </Button>
-          </AdminDialogFooter>
-        </AdminDialogContent>
-      </AdminDialog>
-
-      <AdminDialog open={Boolean(editLink)} onOpenChange={(open) => !open && setEditLink(null)}>
-        <AdminDialogContent size="sm">
-          <AdminDialogHeader><AdminDialogTitle>{t("admin.builder.editAssignment")}</AdminDialogTitle></AdminDialogHeader>
-          <AdminDialogBody>
-            <label className="text-sm font-medium">{t("admin.builder.requirementForProduct")}</label>
-            <select
-              value={editRequirement}
-              onChange={(event) => setEditRequirement(event.target.value)}
-              className="mt-2 h-11 w-full rounded-xl border border-beige-dark/25 bg-warm-white px-3"
-            >
-              <option value="">{t("admin.builder.useGroupDefault")}</option>
-              <option value="required">{t("admin.modifiers.required")}</option>
-              <option value="optional">{t("admin.modifiers.optional")}</option>
-            </select>
-          </AdminDialogBody>
-          <AdminDialogFooter>
-            <Button variant="outline" onClick={() => setEditLink(null)}>{t("admin.action.cancel")}</Button>
-            <Button
-              onClick={() => {
-                if (editLink) {
-                  updateDraft((current) =>
-                    current.map((link) =>
-                      link.id === editLink.id
-                        ? {
-                            ...link,
-                            requirement:
-                              (editRequirement || undefined) as ProductModifierGroup["requirement"],
-                          }
-                        : link
-                    )
-                  );
-                }
-                setEditLink(null);
-              }}
-            >
-              {t("admin.action.save")}
-            </Button>
-          </AdminDialogFooter>
-        </AdminDialogContent>
-      </AdminDialog>
-
-      <AdminDialog open={previewOpen} onOpenChange={setPreviewOpen}>
-        <AdminDialogContent size="md">
-          <AdminDialogHeader><AdminDialogTitle>{t("admin.builder.customerPreview")}</AdminDialogTitle></AdminDialogHeader>
-          <AdminDialogBody>
-            {product && config ? (
-              <ProductBuilderPreview product={product} config={config} />
-            ) : (
-              <div className="grid min-h-48 place-items-center">
-                <Loader2 className="h-6 w-6 animate-spin text-turquoise" />
+                {createError && (
+                  <p className="text-sm text-red-600">{createError}</p>
+                )}
+                <p className="text-xs text-coffee/45">
+                  {t("admin.builder.createGroupHint")}{" "}
+                  <Link
+                    href={adminPath("modifier-groups")}
+                    className="font-semibold text-turquoise underline"
+                  >
+                    {t("admin.builder.goToModifierManagement")}
+                  </Link>
+                </p>
               </div>
+            ) : (
+              <>
+                <div className="relative">
+                  <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-coffee/40" />
+                  <Input
+                    value={groupSearch}
+                    onChange={(event) => setGroupSearch(event.target.value)}
+                    placeholder={t("admin.builder.searchGroups")}
+                    className="h-11 ps-10"
+                  />
+                </div>
+                <div className="mt-3 max-h-[40vh] space-y-2 overflow-y-auto">
+                  {availableGroups.length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-beige-dark/25 px-3 py-6 text-center text-sm text-coffee/50">
+                      {t("admin.builder.noGroupsToAdd")}
+                    </p>
+                  ) : (
+                    availableGroups.map((group) => (
+                      <label
+                        key={group.id}
+                        className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-beige-dark/15 px-3"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedGroupIds.has(group.id)}
+                          onChange={(event) => {
+                            const next = new Set(selectedGroupIds);
+                            if (event.target.checked) next.add(group.id);
+                            else next.delete(group.id);
+                            setSelectedGroupIds(next);
+                          }}
+                        />
+                        <span>{group.name_he || group.name_en}</span>
+                      </label>
+                    ))
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCreateMode(true);
+                    setCreateError(null);
+                  }}
+                  className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-turquoise/40 px-3 py-3 text-sm font-semibold text-turquoise transition-colors hover:bg-turquoise/5"
+                >
+                  <Plus className="h-4 w-4" />
+                  {t("admin.builder.createNewGroup")}
+                </button>
+              </>
             )}
-          </AdminDialogBody>
-        </AdminDialogContent>
-      </AdminDialog>
+        </AdminModalBody>
+        <AdminModalFooter className="justify-between">
+          {createMode ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setCreateMode(false);
+                  setCreateError(null);
+                }}
+                disabled={creating}
+              >
+                <ArrowRight className="h-4 w-4" />
+                {t("admin.builder.backToList")}
+              </Button>
+              <Button
+                type="button"
+                disabled={creating || !newGroupName.trim()}
+                onClick={() => void createAndAssignGroup()}
+              >
+                {creating ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  t("admin.builder.createAndAssign")
+                )}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setLinkOpen(false)}
+              >
+                {t("admin.action.cancel")}
+              </Button>
+              <Button
+                type="button"
+                disabled={selectedGroupIds.size === 0}
+                onClick={addSelectedGroups}
+              >
+                {t("admin.builder.addSelectedGroups")}
+              </Button>
+            </>
+          )}
+        </AdminModalFooter>
+      </AdminModal>
+
+      <AdminModal open={Boolean(removeLink)} onOpenChange={(open) => !open && setRemoveLink(null)} size="sm">
+        <AdminModalHeader onClose={() => setRemoveLink(null)}><AdminModalTitle>{t("admin.builder.removeAssignment")}</AdminModalTitle></AdminModalHeader>
+        <AdminModalBody>
+          <p>
+            {t("admin.builder.removeAssignmentQuestion")
+              .replace("{group}", groupById.get(removeLink?.groupId ?? "")?.name_he || "")
+              .replace("{product}", product?.name_he || "")}
+          </p>
+        </AdminModalBody>
+        <AdminModalFooter>
+          <Button variant="outline" onClick={() => setRemoveLink(null)}>{t("admin.action.cancel")}</Button>
+          <Button
+            variant="destructive"
+            onClick={() => {
+              if (removeLink) {
+                updateDraft((current) => current.filter((link) => link.id !== removeLink.id));
+              }
+              setRemoveLink(null);
+            }}
+          >
+            {t("admin.builder.removeLinkOnly")}
+          </Button>
+        </AdminModalFooter>
+      </AdminModal>
+
+      <AdminModal open={Boolean(editLink)} onOpenChange={(open) => !open && setEditLink(null)} size="sm">
+        <AdminModalHeader onClose={() => setEditLink(null)}><AdminModalTitle>{t("admin.builder.editAssignment")}</AdminModalTitle></AdminModalHeader>
+        <AdminModalBody>
+          <label className="text-sm font-medium">{t("admin.builder.requirementForProduct")}</label>
+          <select
+            value={editRequirement}
+            onChange={(event) => setEditRequirement(event.target.value)}
+            className="mt-2 h-11 w-full rounded-xl border border-beige-dark/25 bg-warm-white px-3"
+          >
+            <option value="">{t("admin.builder.useGroupDefault")}</option>
+            <option value="required">{t("admin.modifiers.required")}</option>
+            <option value="optional">{t("admin.modifiers.optional")}</option>
+          </select>
+        </AdminModalBody>
+        <AdminModalFooter>
+          <Button variant="outline" onClick={() => setEditLink(null)}>{t("admin.action.cancel")}</Button>
+          <Button
+            onClick={() => {
+              if (editLink) {
+                updateDraft((current) =>
+                  current.map((link) =>
+                    link.id === editLink.id
+                      ? {
+                          ...link,
+                          requirement:
+                            (editRequirement || undefined) as ProductModifierGroup["requirement"],
+                        }
+                      : link
+                  )
+                );
+              }
+              setEditLink(null);
+            }}
+          >
+            {t("admin.action.save")}
+          </Button>
+        </AdminModalFooter>
+      </AdminModal>
+
+      <AdminModal open={previewOpen} onOpenChange={setPreviewOpen} size="md">
+        <AdminModalHeader onClose={() => setPreviewOpen(false)}><AdminModalTitle>{t("admin.builder.customerPreview")}</AdminModalTitle></AdminModalHeader>
+        <AdminModalBody>
+          {product && config ? (
+            <ProductBuilderPreview product={product} config={config} />
+          ) : (
+            <div className="grid min-h-48 place-items-center">
+              <Loader2 className="h-6 w-6 animate-spin text-turquoise" />
+            </div>
+          )}
+        </AdminModalBody>
+      </AdminModal>
+
+      <UnsavedChangesBar visible={dirty} saving={saving} onSave={() => void save()} onDiscard={discard} />
 
       <AdminToastStack
         toasts={toasts}

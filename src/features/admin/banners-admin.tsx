@@ -9,15 +9,15 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  AdminDialog,
-  AdminDialogBody,
-  AdminDialogContent,
-  AdminDialogFooter,
-  AdminDialogHeader,
-  AdminDialogTitle,
-} from "@/features/admin/components/admin-dialog";
+  AdminModal,
+  AdminModalBody,
+  AdminModalFooter,
+  AdminModalHeader,
+  AdminModalTitle,
+} from "@/features/admin/components/admin-modal";
 import { AdminToastStack, createToast, type AdminToast } from "@/features/admin/components/admin-toast";
 import { BannerWizard } from "@/features/admin/banners/banner-wizard";
+import { bannerMissingLanguages } from "@/lib/banners/display";
 import { BannerHero } from "@/features/catalog/banner-hero";
 import { SortableList } from "@/components/admin/sortable-list";
 import {
@@ -27,6 +27,7 @@ import {
   pickChangedBannerFields,
 } from "@/lib/banners/manager";
 import { formatDate, cn } from "@/lib/utils";
+import { isAllowedProductImageUrl } from "@/lib/menu/placeholders";
 import { useT } from "@/components/providers/locale-provider";
 import { AdminPageHeader } from "./components/admin-page-header";
 import { AdminEmptyState } from "./components/admin-empty-state";
@@ -173,7 +174,11 @@ export function BannersAdmin() {
   const renderCard = (banner: BannerSlide, dragHandle?: React.ReactNode) => (
     <article className={cn("overflow-hidden rounded-2xl border border-beige-dark/15 bg-warm-white shadow-soft", !banner.active && "opacity-80")}>
       <div className="relative aspect-[16/9] bg-beige/30">
-        <Image src={banner.image} alt={banner.title} fill className="object-cover" sizes="(max-width: 640px) 100vw, 33vw" />
+        {banner.image && isAllowedProductImageUrl(banner.image) ? (
+          <Image src={banner.image} alt={banner.title} fill className="object-cover" sizes="(max-width: 640px) 100vw, 33vw" />
+        ) : (
+          <div className="absolute inset-0 bg-gradient-to-br from-coffee/15 via-beige/40 to-turquoise/10" aria-hidden />
+        )}
         <div className="absolute inset-x-0 top-0 flex items-start justify-between p-3">
           <Badge
             variant="outline"
@@ -192,8 +197,14 @@ export function BannersAdmin() {
 
       <div className="space-y-3 p-4">
         <div>
-          <h3 className="truncate font-semibold text-dark-brown dark:text-warm-white">{banner.title}</h3>
+          <h3 className="truncate font-semibold text-dark-brown">{banner.title}</h3>
           <p className="mt-0.5 line-clamp-2 text-sm text-coffee/55">{banner.subtitle}</p>
+          {bannerMissingLanguages(banner).length > 0 && (
+            <span className="mt-1.5 inline-flex rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs text-amber-800" data-banner-missing>
+              {t("admin.banners.missing")}:{" "}
+              {bannerMissingLanguages(banner).map((l) => t(l === "ar" ? "admin.banners.lang.ar" : "admin.banners.lang.en")).join(", ")}
+            </span>
+          )}
         </div>
         <div className="flex flex-wrap gap-2 text-xs text-coffee/55">
           <span>{t("admin.banners.desktop")} ✓</span>
@@ -281,8 +292,12 @@ export function BannersAdmin() {
           className="space-y-3"
           renderItem={(banner, dragHandle) => (
             <div className="grid grid-cols-[140px_1fr_auto] items-center gap-3 rounded-2xl border border-beige-dark/15 bg-warm-white p-3 shadow-soft">
-              <div className="relative aspect-video overflow-hidden rounded-xl">
-                <Image src={banner.image} alt="" fill className="object-cover" sizes="140px" />
+              <div className="relative aspect-video overflow-hidden rounded-xl bg-beige/30">
+                {banner.image && isAllowedProductImageUrl(banner.image) ? (
+                  <Image src={banner.image} alt="" fill className="object-cover" sizes="140px" />
+                ) : (
+                  <div className="absolute inset-0 bg-gradient-to-br from-coffee/15 via-beige/40 to-turquoise/10" aria-hidden />
+                )}
               </div>
               <div className="min-w-0"><p className="truncate font-semibold">{banner.title}</p><p className="text-xs text-coffee/50">{visibilityLabel(banner)}</p></div>
               {dragHandle}
@@ -305,10 +320,9 @@ export function BannersAdmin() {
         onSave={(draft, initial) => void saveBanner(draft, initial)}
       />
 
-      <AdminDialog open={preview != null} onOpenChange={(open) => !open && setPreview(null)}>
-        <AdminDialogContent size="product">
-          <AdminDialogHeader>
-            <AdminDialogTitle>{t("admin.banners.preview")}</AdminDialogTitle>
+      <AdminModal open={preview != null} onOpenChange={(open) => !open && setPreview(null)} size="product">
+          <AdminModalHeader onClose={() => setPreview(null)}>
+            <AdminModalTitle>{t("admin.banners.preview")}</AdminModalTitle>
             <div className="mt-2 flex max-w-xs gap-2">
               {(["desktop", "mobile"] as const).map((device) => (
                 <button key={device} onClick={() => setPreviewDevice(device)} className={cn("flex-1 rounded-lg px-3 py-2 text-sm", previewDevice === device ? "bg-turquoise text-white" : "bg-beige/30")}>
@@ -316,26 +330,23 @@ export function BannersAdmin() {
                 </button>
               ))}
             </div>
-          </AdminDialogHeader>
-          <AdminDialogBody>
+          </AdminModalHeader>
+          <AdminModalBody>
             {preview && <div className={cn("mx-auto", previewDevice === "mobile" ? "max-w-[360px]" : "max-w-5xl")}><BannerHero banner={preview} device={previewDevice} interactive={false} /></div>}
-          </AdminDialogBody>
-        </AdminDialogContent>
-      </AdminDialog>
+          </AdminModalBody>
+      </AdminModal>
 
-      <AdminDialog open={deleteTarget != null} onOpenChange={(open) => !saving && !open && setDeleteTarget(null)}>
-        <AdminDialogContent size="sm">
-          <AdminDialogHeader><AdminDialogTitle>{t("admin.banners.deleteTitle")}</AdminDialogTitle></AdminDialogHeader>
-          <AdminDialogBody>
+      <AdminModal open={deleteTarget != null} onOpenChange={(open) => !saving && !open && setDeleteTarget(null)} size="sm">
+          <AdminModalHeader onClose={() => setDeleteTarget(null)}><AdminModalTitle>{t("admin.banners.deleteTitle")}</AdminModalTitle></AdminModalHeader>
+          <AdminModalBody>
             <p>{t("admin.banners.deleteQuestion").replace("{title}", deleteTarget?.title ?? "")}</p>
             <p className="mt-2 text-sm text-coffee/55">{t("admin.banners.deleteHint")}</p>
-          </AdminDialogBody>
-          <AdminDialogFooter>
+          </AdminModalBody>
+          <AdminModalFooter>
             <Button variant="outline" disabled={saving} onClick={() => setDeleteTarget(null)}>{t("admin.action.cancel")}</Button>
             <Button variant="destructive" disabled={saving} onClick={() => void handleDelete()}>{t("admin.action.delete")}</Button>
-          </AdminDialogFooter>
-        </AdminDialogContent>
-      </AdminDialog>
+          </AdminModalFooter>
+      </AdminModal>
 
       <AdminToastStack toasts={toasts} onDismiss={(id) => setToasts((current) => current.filter((toast) => toast.id !== id))} />
     </div>

@@ -22,6 +22,7 @@ export function CartDrawer() {
             <CartPanel
               compact
               onCheckout={closeCart}
+              onClose={closeCart}
               className="flex h-full min-h-0 flex-col"
             />
           </div>
@@ -33,12 +34,15 @@ export function CartDrawer() {
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && closeCart()}>
       <DialogContent
+        layout="custom"
         dir={dir}
+        hideCloseButton
         className={cn(
-          "top-0 flex h-[100dvh] w-[min(420px,92vw)] max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-y-0 bg-warm-white p-0",
+          "top-0 flex h-[100dvh] w-[min(420px,92vw)] max-w-none flex-col gap-0 rounded-none border-y-0 bg-warm-white p-0",
+          // Border on the inner edge (the side facing the page).
           dir === "rtl"
-            ? "left-0 right-auto border-l"
-            : "left-auto right-0 border-r"
+            ? "left-0 right-auto border-r border-beige-dark/30"
+            : "left-auto right-0 border-l border-beige-dark/30"
         )}
       >
         <DialogHeader className="sr-only">
@@ -48,6 +52,7 @@ export function CartDrawer() {
         <div className="min-h-0 flex-1 px-6 pb-6 pt-7">
           <CartPanel
             onCheckout={closeCart}
+            onClose={closeCart}
             className="flex h-full min-h-0 flex-col"
           />
         </div>

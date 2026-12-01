@@ -1,0 +1,677 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { Camera } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useT } from "@/components/providers/locale-provider";
+import { useAdminPath } from "@/hooks/useAdminPath";
+import { AdminCard } from "@/features/admin/components/admin-card";
+import { displayIls } from "@/lib/costing/money";
+import { unitLabelKey } from "@/features/admin/costing/costing-shared";
+import type { CostingIngredient, DishRecipe } from "@/lib/costing/types";
+import { filterUnifiedIngredients } from "@/lib/inventory/ingredient-core";
+import { ComparePane } from "@/features/admin/inventory/compare-pane";
+import { cheapestOffer, currentStockBase, offerNormalizedNet, reorderQty } from "@/lib/inventory/stock";
+import { attributedPurchaseQty, displayedLastPrice } from "@/lib/inventory/last-price";
+import { explainStock } from "@/lib/inventory/stock-sheet";
+import { InventorySheet } from "@/features/admin/inventory/inventory-sheet";
+import { InvoiceEditDialog } from "@/features/admin/inventory/invoice-edit-dialog";
+import { purchaseQuantityInBase } from "@/lib/costing/units";
+import { stockInDisplayUnit } from "@/lib/inventory/issue";
+import type { PurchaseUnit } from "@/lib/costing/types";
+import { IssueIngredientForm } from "@/features/admin/inventory/issue-ingredient-form";
+import { InvoiceStockTransfer } from "@/features/admin/inventory/invoice-stock-transfer";
+import type {
+  InventoryMovement,
+  PosFinanceEntry,
+  PosImport,
+  PosProductMap,
+  PosZReport,
+  PurchaseInvoice,
+  PurchasePriceRecord,
+  Supplier,
+  SupplierOffer,
+} from "@/lib/inventory/types";
+import type { Product } from "@/types";
+import type { Locale } from "@/lib/i18n/types";
+import { SupplierLedgerPanel } from "@/features/admin/inventory/supplier-ledger-panel";
+import { cn } from "@/lib/utils";
+import { PosExcelPanel } from "@/features/admin/inventory/pos-excel-panel";
+import { PosHistoryPanel } from "@/features/admin/inventory/pos-history-panel";
+import { PosZPanel } from "@/features/admin/inventory/pos-z-panel";
+import { SupplierInvoiceForm } from "@/features/admin/inventory/supplier-invoice-form";
+import { IngredientCategoriesPanel } from "@/features/admin/inventory/ingredient-categories-panel";
+import { InventoryProductDetails } from "@/features/admin/inventory/inventory-product-details";
+import { InventoryLedgerTable } from "@/features/admin/inventory/inventory-ledger-table";
+import { InvoiceArchivePanel, type AddDocumentAction } from "@/features/admin/inventory/invoice-archive-panel";
+import { InvoiceCancelDialog } from "@/features/admin/inventory/invoice-cancel-dialog";
+import { cancelPurchaseInvoice } from "@/services/inventoryService";
+import { SmartInvoiceFlow, useSmartInvoiceEnabled } from "@/features/admin/inventory/smart-invoice-flow";
+import { StockCountPanel } from "@/features/admin/inventory/stock-count-panel";
+import { PurchaseListPanel } from "@/features/admin/inventory/purchase-list-panel";
+import { ProductSourceDialog, sourceSummaryText } from "@/features/admin/inventory/product-source-dialog";
+import { buildProductSource, productMatchesSourceKind, productMatchesSupplier, type ProductSourceKind } from "@/lib/inventory/product-source";
+
+function priceUnitKey(unit: PurchaseUnit): string {
+  if (unit === "kg") return "admin.compare.eachKg";
+  if (unit === "g") return "admin.costing.perGram";
+  if (unit === "liter") return "admin.compare.eachLiter";
+  if (unit === "ml") return "admin.costing.perMl";
+  return "admin.compare.eachUnit";
+}
+
+function moneyWithUnit(amount: number, unit: PurchaseUnit, t: (key: string) => string): string {
+  return `${displayIls(amount)} ${t(priceUnitKey(unit))}`;
+}
+
+type InventoryPane = "products" | "ledger" | "alerts" | "categories";
+type PurchasePane = "invoices" | "suppliers" | "compare";
+type PosPane = "excel" | "z" | "history";
+
+type InventorySectionProps = InventoryHubProps & {
+  pane: InventoryPane;
+  /** From the admin search: the search filled in and the item whose details open. */
+  initialSearch?: string;
+  initialDetailsId?: string;
+};
+
+/**
+ * "Categories" is its own panel; the other panes share the items table. Two components, so every
+ * hook below runs on every render (Rules of Hooks). An early return before them only held because
+ * the one hook above it read context; a stateful hook there would crash the switch to Categories
+ * ("Rendered fewer hooks than expected").
+ */
+export function InventorySection(props: InventorySectionProps) {
+  if (props.pane === "categories") {
+    return <IngredientCategoriesPanel ingredients={props.ingredients} movements={props.movements} onToast={props.onToast} />;
+  }
+  return <InventoryItemsSection {...props} />;
+}
+
+function InventoryItemsSection(props: InventorySectionProps) {
+  const t = useT();
+  const adminPath = useAdminPath();
+  const [search, setSearch] = useState(props.initialSearch ?? "");
+  const [missingOnly, setMissingOnly] = useState(false);
+  const [lowStockOnly, setLowStockOnly] = useState(false);
+  const [category, setCategory] = useState("");
+  const [supplierId, setSupplierId] = useState("");
+  const [ledgerId, setLedgerId] = useState<string | null>(null);
+  const [detailsId, setDetailsId] = useState<string | null>(props.initialDetailsId ?? null);
+  const [issueId, setIssueId] = useState<string | null | "all">(null);
+  const [purchaseImport, setPurchaseImport] = useState(false);
+  const [sourceKind, setSourceKind] = useState<"" | ProductSourceKind>("");
+  const [sourceId, setSourceId] = useState<string | null>(null);
+  const [editInvoiceId, setEditInvoiceId] = useState<string | null>(null);
+  const [highlightMovementId, setHighlightMovementId] = useState<string | null>(null);
+  const categories = Array.from(new Set(props.ingredients.map((item) => item.category).filter(Boolean))) as string[];
+  const sources = useMemo(() => {
+    const mapped = new Map<string, ReturnType<typeof buildProductSource>>();
+    for (const item of props.ingredients) {
+      mapped.set(
+        item.id,
+        buildProductSource({
+          product: item,
+          invoices: props.invoices,
+          movements: props.movements,
+          maps: props.itemMaps,
+          suppliers: props.suppliers,
+        })
+      );
+    }
+    return mapped;
+  }, [props.ingredients, props.invoices, props.movements, props.itemMaps, props.suppliers]);
+
+  const rows = filterUnifiedIngredients({
+    ingredients: props.ingredients,
+    maps: props.itemMaps,
+    offers: props.offers,
+    movements: props.movements,
+    query: search,
+    category: category || undefined,
+    lowStockOnly,
+  })
+    .filter((item) => {
+      const source = sources.get(item.id);
+      if (!source) return false;
+      if (supplierId && !productMatchesSupplier({ product: item, supplierId, maps: props.itemMaps, offers: props.offers, source })) return false;
+      if (sourceKind && !productMatchesSourceKind(source, sourceKind)) return false;
+      return true;
+    })
+    .filter((item) => item.active !== false)
+    .filter((item) => {
+      if (!missingOnly) return true;
+      return !props.offers.some((offer) => offer.productId === item.id && offer.active !== false);
+    })
+    .map((item) => {
+      const explained = explainStock(props.movements, item.id);
+      const current = explained.current;
+      const incoming = explained.incoming;
+      const outgoing = explained.consumption;
+      const lastPrice = displayedLastPrice(item, props.records);
+      const last = props.records.find((row) => row.productId === item.id && row.invoiceId && row.invoiceId === lastPrice?.invoiceId) ?? props.records.find((row) => row.productId === item.id);
+      const stockNames = attributedPurchaseQty({
+        productId: item.id,
+        movements: props.movements,
+        lines: props.invoices.flatMap((invoice) => (invoice.lines ?? []).filter((line) => line.productId === item.id).map((line) => ({
+          invoiceId: invoice.id,
+          lineKey: line.key,
+          name: line.correctedInvoiceName || line.rawName,
+          quantity: line.quantity,
+        }))),
+      });
+      const itemOffers = props.offers.filter((offer) => offer.productId === item.id && offer.active !== false);
+      const lastOffer = itemOffers
+        .slice()
+        .sort((a, b) => (b.lastPurchasedAt ?? b.lastPurchaseDate ?? "").localeCompare(a.lastPurchasedAt ?? a.lastPurchaseDate ?? ""))[0];
+      const cheap = cheapestOffer(itemOffers, item.baseUnit);
+      const supplierName =
+        props.suppliers.find((s) => s.id === (item.lastSupplierId || last?.supplierId || lastOffer?.supplierId))?.name ||
+        item.supplier?.trim() ||
+        "";
+      const cheapName = props.suppliers.find((s) => s.id === cheap?.supplierId)?.name;
+      const belowMin = item.minStock != null && current < item.minStock;
+      const opening = explained.opening;
+      const bestAmount = cheap ? (offerNormalizedNet(cheap) ?? 0) * purchaseQuantityInBase(1, item.purchaseUnit) : null;
+      const toOrder = reorderQty(current, item.recommendedStock ?? item.minStock ?? 0);
+      return {
+        item,
+        current,
+        incoming,
+        outgoing,
+        last,
+        lastPrice,
+        stockNames,
+        cheap,
+        cheapName,
+        supplierName,
+        belowMin,
+        missingSupplier: !itemOffers.length,
+        opening,
+        returns: explained.returns,
+        discrepancy: Math.abs(explained.gap) > 0.0001,
+        duplicate: explained.duplicatePurchases > 0,
+        bestText: bestAmount != null ? `${moneyWithUnit(bestAmount, item.purchaseUnit, t)} — ${cheapName ?? ""}` : "",
+        paid: lastPrice?.includingVat ?? null,
+        toOrder,
+        source: sources.get(item.id)!,
+      };
+    });
+
+  const alerts = rows.filter((row) => row.belowMin || row.missingSupplier);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        <select className="h-10 rounded-xl border px-2 text-sm" value={sourceKind} onChange={(e) => setSourceKind(e.target.value as "" | ProductSourceKind)}>
+          <option value="">{t("admin.inventory.source.filter")}</option>
+          <option value="invoice">{t("admin.inventory.source.kind.invoice")}</option>
+          <option value="purchase-file">{t("admin.inventory.source.kind.purchase-file")}</option>
+          <option value="manual">{t("admin.inventory.source.kind.manual")}</option>
+          <option value="other">{t("admin.inventory.source.kind.other")}</option>
+          <option value="undocumented">{t("admin.inventory.source.kind.undocumented")}</option>
+        </select>
+        <Button type="button" variant={lowStockOnly ? "turquoise" : "outline"} onClick={() => setLowStockOnly((v) => !v)}>
+          {t("admin.inventory.belowMin")}
+        </Button>
+        <Button type="button" variant={missingOnly ? "turquoise" : "outline"} onClick={() => setMissingOnly((v) => !v)}>
+          {t("admin.inventory.filterMissingSupplier")}
+        </Button>
+        <Button type="button" variant="outline" onClick={() => setIssueId("all")}>
+          {t("admin.inventory.issue")}
+        </Button>
+        <StockCountPanel ingredients={props.ingredients} movements={props.movements} onToast={props.onToast} />
+        {props.pane === "products" && (
+          <Button type="button" variant="outline" onClick={() => setPurchaseImport((value) => !value)}>
+            {t("admin.purchaseList.open")}
+          </Button>
+        )}
+        <Button type="button" variant="turquoise" className="min-h-12" asChild>
+          <Link href={`${adminPath("costing")}?capture=1`}>
+            <Camera className="h-5 w-5" />
+            {t("admin.inventory.smart.camera")}
+          </Link>
+        </Button>
+      </div>
+      {purchaseImport && props.pane === "products" && <PurchaseListPanel {...props} />}
+
+      {props.pane === "alerts" && (
+        <AdminCard title={t("admin.inventory.alerts")}>
+          {alerts.length === 0 ? (
+            <p className="text-sm text-coffee/55">{t("admin.inventory.noAlerts")}</p>
+          ) : (
+            <div className="space-y-2">
+              {alerts.map((row) => (
+                <div key={row.item.id} className="flex items-center justify-between rounded-xl bg-amber-50 px-3 py-2 text-sm">
+                  <span>{row.item.name}</span>
+                  <span className="text-amber-800">
+                    {row.missingSupplier ? t("admin.inventory.missingSupplier") : t("admin.inventory.belowMin")}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </AdminCard>
+      )}
+
+      {props.pane === "ledger" && (
+        <LedgerPane
+          ingredients={props.ingredients}
+          movements={props.movements}
+          invoices={props.invoices}
+          suppliers={props.suppliers}
+          selectedId={ledgerId}
+          highlightMovementId={highlightMovementId}
+          onSelect={setLedgerId}
+          onOpenInvoice={props.onOpenInvoice}
+        />
+      )}
+
+      {props.pane !== "ledger" && (
+        <InventorySheet
+          rows={rows.map((row) => ({
+            item: row.item,
+            sourceText: sourceSummaryText(row.source, t),
+            supplierName: row.supplierName,
+            opening: row.opening,
+            incoming: row.incoming,
+            consumption: row.outgoing,
+            returns: row.returns,
+            current: row.current,
+            discrepancy: row.discrepancy,
+            duplicate: row.duplicate,
+            belowMin: row.belowMin,
+            missingSupplier: row.missingSupplier,
+            lastPrice: row.lastPrice,
+            bestText: row.bestText,
+            paid: row.paid,
+            invoiceId: row.lastPrice?.invoiceId,
+            invoiceNumber: props.invoices.find((invoice) => invoice.id === row.lastPrice?.invoiceId)?.invoiceNumber,
+            stockNames: row.stockNames.byName,
+          }))}
+          suppliers={props.suppliers}
+          categories={categories}
+          onOpenSource={setSourceId}
+          onEditInvoice={setEditInvoiceId}
+          onShowLedger={(productId) => {
+            setLedgerId(productId);
+            props.onShowLedger?.();
+          }}
+          onEditProduct={props.onEditProduct}
+          onOpenDetails={setDetailsId}
+          onToast={props.onToast}
+          search={search}
+          onSearch={setSearch}
+          category={category}
+          onCategory={setCategory}
+          supplierId={supplierId}
+          onSupplier={setSupplierId}
+          onAddProduct={props.onAddProduct}
+        />
+      )}
+      {detailsId && (() => {
+        const product = props.ingredients.find((item) => item.id === detailsId);
+        if (!product) return null;
+        return (
+          <InventoryProductDetails
+            product={product}
+            suppliers={props.suppliers}
+            offers={props.offers}
+            records={props.records}
+            movements={props.movements}
+            invoices={props.invoices}
+            recipes={props.recipes}
+            products={props.products}
+            itemMaps={props.itemMaps ?? []}
+            allIngredients={props.ingredients}
+            locale={props.locale}
+            onOpenInvoice={(invoiceId, lineId) => {
+              setDetailsId(null);
+              props.onOpenInvoice?.(invoiceId, lineId);
+            }}
+            onIssue={() => setIssueId(product.id)}
+            onEdit={() => {
+              setDetailsId(null);
+              props.onEditProduct(product);
+            }}
+            onClose={() => setDetailsId(null)}
+            onToast={props.onToast}
+          />
+        );
+      })()}
+      {sourceId && sources.get(sourceId) && props.ingredients.some((item) => item.id === sourceId) && (
+        <ProductSourceDialog
+          product={props.ingredients.find((item) => item.id === sourceId)!}
+          source={sources.get(sourceId)!}
+          onClose={() => setSourceId(null)}
+          onOpenInvoice={(invoiceId, lineId) => {
+            setSourceId(null);
+            props.onOpenInvoice?.(invoiceId, lineId);
+          }}
+          onEditInvoice={(invoiceId) => {
+            setSourceId(null);
+            setEditInvoiceId(invoiceId);
+          }}
+          onOpenMovement={(movementId) => {
+            setSourceId(null);
+            setLedgerId(sourceId);
+            setHighlightMovementId(movementId);
+            props.onShowLedger?.();
+          }}
+        />
+      )}
+      {editInvoiceId && props.invoices.some((invoice) => invoice.id === editInvoiceId) ? (
+        <InvoiceEditDialog
+          invoice={props.invoices.find((invoice) => invoice.id === editInvoiceId)!}
+          suppliers={props.suppliers.map((supplier) => ({ id: supplier.id, name: supplier.name }))}
+          products={props.ingredients.map((item) => ({ id: item.id, name: item.name }))}
+          onClose={() => setEditInvoiceId(null)}
+          onSaved={() => {
+            setEditInvoiceId(null);
+            props.onToast(t("admin.inventory.editInvoice.saved"));
+          }}
+        />
+      ) : null}
+      {issueId != null && (
+        <IssueIngredientForm
+          open
+          ingredients={props.ingredients}
+          movements={props.movements}
+          recipes={props.recipes}
+          products={props.products}
+          initialProductId={issueId === "all" ? undefined : issueId}
+          onClose={() => setIssueId(null)}
+          onToast={props.onToast}
+        />
+      )}
+    </div>
+  );
+}
+
+function LedgerPane({
+  ingredients,
+  movements,
+  invoices,
+  suppliers,
+  selectedId,
+  highlightMovementId,
+  onSelect,
+  onOpenInvoice,
+}: {
+  ingredients: CostingIngredient[];
+  movements: InventoryMovement[];
+  invoices: PurchaseInvoice[];
+  suppliers: Supplier[];
+  selectedId: string | null;
+  highlightMovementId?: string | null;
+  onSelect: (id: string) => void;
+  onOpenInvoice?: (invoiceId: string, lineId?: string) => void;
+}) {
+  const t = useT();
+  const productId = selectedId ?? ingredients[0]?.id;
+  const product = ingredients.find((item) => item.id === productId);
+  return (
+    <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
+      <div className="space-y-1">
+        {ingredients.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => onSelect(item.id)}
+            className={cn("w-full rounded-xl px-3 py-2 text-start text-sm", productId === item.id ? "bg-coffee text-warm-white" : "hover:bg-beige/50")}
+          >
+            {item.name}
+          </button>
+        ))}
+      </div>
+      <AdminCard title={t("admin.inventory.ledger")} className="min-w-0">
+        {product ? (
+          <InventoryLedgerTable
+            product={product}
+            movements={movements}
+            invoices={invoices}
+            suppliers={suppliers}
+            highlightMovementId={highlightMovementId}
+            onOpenInvoice={onOpenInvoice}
+          />
+        ) : null}
+        <p className="mt-3 text-sm font-semibold">
+          {t("admin.inventory.balance")}: {product ? `${stockInDisplayUnit(currentStockBase(movements, productId ?? ""), product).toFixed(2)} ${t(unitLabelKey(product.purchaseUnit))}` : currentStockBase(movements, productId ?? "").toFixed(2)}
+        </p>
+      </AdminCard>
+    </div>
+  );
+}
+
+export function PurchaseSection(props: InventoryHubProps & { pane: PurchasePane; onViewInventory?: () => void; focusInvoiceId?: string | null; focusInvoiceLineId?: string | null; onFocusInvoiceHandled?: () => void }) {
+  if (props.pane === "suppliers") return <SuppliersPane {...props} />;
+  if (props.pane === "compare") return <ComparePane {...props} />;
+  return <InvoicesPane {...props} />;
+}
+
+function SuppliersPane(props: InventoryHubProps) {
+  return <SupplierLedgerPanel {...props} />;
+}
+
+function InvoicesPane(props: InventoryHubProps & { onViewInventory?: () => void; focusInvoiceId?: string | null; focusInvoiceLineId?: string | null; onFocusInvoiceHandled?: () => void }) {
+  const t = useT();
+  const ai = useSmartInvoiceEnabled();
+  const [draft, setDraft] = useState<PurchaseInvoice | "new" | null>(null);
+  const [smart, setSmart] = useState(false);
+  const [smartInvoice, setSmartInvoice] = useState<PurchaseInvoice | null>(null);
+  const [transferInvoice, setTransferInvoice] = useState<PurchaseInvoice | null>(null);
+  const [invoiceToCancel, setInvoiceToCancel] = useState<PurchaseInvoice | null>(null);
+  const [focusLineKey, setFocusLineKey] = useState<string | null>(null);
+  const [showPurchaseList, setShowPurchaseList] = useState(false);
+  function handleAddAction(action: AddDocumentAction) {
+    setFocusLineKey(null);
+    setSmartInvoice(null);
+    if (action === "manual") {
+      setShowPurchaseList(false);
+      setSmart(false);
+      setDraft("new");
+      return;
+    }
+    if (action === "import-list") {
+      setShowPurchaseList(true);
+      setSmart(false);
+      setDraft(null);
+      return;
+    }
+    setShowPurchaseList(false);
+    setDraft(null);
+    setSmart(true);
+  }
+  useEffect(() => {
+    if (!props.focusInvoiceId) return;
+    const invoice = props.invoices.find((item) => item.id === props.focusInvoiceId);
+    if (invoice) {
+      setFocusLineKey(props.focusInvoiceLineId ?? null);
+      if (invoice.sourceFile || invoice.scanStatus || invoice.aiProvider) {
+        setDraft(null);
+        setSmartInvoice(invoice);
+        setSmart(true);
+      } else {
+        setSmart(false);
+        setSmartInvoice(null);
+        setDraft(invoice);
+      }
+    }
+    props.onFocusInvoiceHandled?.();
+  }, [props.focusInvoiceId, props.focusInvoiceLineId, props.invoices, props.onFocusInvoiceHandled]);
+  useEffect(() => {
+    if (!props.startInvoiceIntake) return;
+    setDraft(null);
+    setSmartInvoice(null);
+    setSmart(true);
+    props.onInvoiceIntakeHandled?.();
+  }, [props.startInvoiceIntake, props.onInvoiceIntakeHandled]);
+
+  if (transferInvoice) {
+    return (
+      <InvoiceStockTransfer
+        invoice={transferInvoice}
+        ingredients={props.ingredients}
+        suppliers={props.suppliers}
+        onToast={props.onToast}
+        onClose={() => setTransferInvoice(null)}
+      />
+    );
+  }
+
+  if (smart) {
+    return (
+      <SmartInvoiceFlow
+        ingredients={props.ingredients}
+        suppliers={props.suppliers}
+        maps={props.itemMaps}
+        offers={props.offers}
+        invoices={props.invoices}
+        vatRate={props.settingsVatRate}
+        initialInvoice={smartInvoice}
+        initialLineKey={focusLineKey}
+        onToast={props.onToast}
+        onViewInventory={props.onViewInventory}
+        onOpenExisting={(invoice) => {
+          setFocusLineKey(null);
+          setSmartInvoice(invoice);
+        }}
+        onClose={() => {
+          setSmart(false);
+          setSmartInvoice(null);
+        }}
+        onManual={() => {
+          setSmart(false);
+          setDraft(smartInvoice ?? "new");
+          setSmartInvoice(null);
+        }}
+        onRequestCancel={(invoice) => {
+          setSmart(false);
+          setSmartInvoice(null);
+          setInvoiceToCancel(invoice);
+        }}
+      />
+    );
+  }
+
+  if (draft) {
+    return (
+      <SupplierInvoiceForm
+        invoice={draft}
+        ingredients={props.ingredients}
+        suppliers={props.suppliers}
+        vatRate={props.settingsVatRate}
+        focusLineKey={focusLineKey}
+        onToast={props.onToast}
+        onClose={() => setDraft(null)}
+      />
+    );
+  }
+
+  if (showPurchaseList) {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold text-dark-brown">{t("admin.purchaseList.title")}</h2>
+          <Button type="button" variant="ghost" onClick={() => setShowPurchaseList(false)}>
+            {t("admin.inventory.hub.backToList")}
+          </Button>
+        </div>
+        <PurchaseListPanel {...props} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <InvoiceArchivePanel
+        invoices={props.invoices}
+        suppliers={props.suppliers}
+        products={props.ingredients.map((item) => ({ id: item.id, name: item.name }))}
+        aiState={ai}
+        onAddAction={handleAddAction}
+        onOpen={(invoice) => {
+          setFocusLineKey(null);
+          if (invoice.sourceFile || invoice.scanStatus || invoice.aiProvider) {
+            setSmartInvoice(invoice);
+            setSmart(true);
+            return;
+          }
+          setDraft(invoice);
+        }}
+        onRescan={(invoice) => {
+          setFocusLineKey(null);
+          setSmartInvoice(invoice);
+          setSmart(true);
+        }}
+        onTransfer={setTransferInvoice}
+        onDelete={(invoice) => setInvoiceToCancel(invoice)}
+        onToast={props.onToast}
+      />
+      <InvoiceCancelDialog
+        invoice={invoiceToCancel}
+        movements={props.movements}
+        ingredients={props.ingredients}
+        onClose={() => setInvoiceToCancel(null)}
+        onConfirmed={(updated) => {
+          setInvoiceToCancel(null);
+          props.onToast(
+            t("admin.invoice.cancel.toast.success").replace(
+              "{number}",
+              updated.invoiceNumber || updated.id
+            ),
+            "success"
+          );
+        }}
+        cancelFn={async ({ invoiceId, reason }) => {
+          const result = await cancelPurchaseInvoice({ invoiceId, reason });
+          if (result.success) return { ok: true, invoice: result.data.invoice };
+          return { ok: false, code: result.error };
+        }}
+      />
+    </div>
+  );
+}
+
+export function PosSection(props: InventoryHubProps & { pane: PosPane }) {
+  const [opened, setOpened] = useState<PosImport | null>(null);
+  if (props.pane === "z") return <PosZPanel {...props} />;
+  if (props.pane === "history") {
+    return (
+      <div className="space-y-4">
+        <PosHistoryPanel {...props} onOpenExcel={setOpened} />
+        {opened && <PosExcelPanel {...props} opened={opened} onCloseOpened={() => setOpened(null)} />}
+      </div>
+    );
+  }
+  return <PosExcelPanel {...props} opened={opened} onCloseOpened={() => setOpened(null)} />;
+}
+
+export type InventoryHubProps = {
+  ingredients: CostingIngredient[];
+  suppliers: Supplier[];
+  offers: SupplierOffer[];
+  movements: InventoryMovement[];
+  records: PurchasePriceRecord[];
+  invoices: PurchaseInvoice[];
+  posImports: PosImport[];
+  zReports: PosZReport[];
+  financeEntries: PosFinanceEntry[];
+  maps: PosProductMap[];
+  recipes: DishRecipe[];
+  products: Product[];
+  itemMaps?: import("@/lib/inventory/types").SupplierItemMap[];
+  locale: Locale;
+  settingsVatRate: number;
+  onToast: (message: string, variant?: "success" | "error") => void;
+  onOpenInvoice?: (invoiceId: string, lineId?: string) => void;
+  onAddDocument?: () => void;
+  startInvoiceIntake?: boolean;
+  onInvoiceIntakeHandled?: () => void;
+  onShowLedger?: () => void;
+  onAddProduct: () => void;
+  onEditProduct: (item: CostingIngredient) => void;
+};
+
+export { SupplierOffersPanel as SupplierOffersEditor } from "@/features/admin/inventory/supplier-offers-panel";

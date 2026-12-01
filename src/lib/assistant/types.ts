@@ -1,4 +1,6 @@
 import type { Locale } from "@/lib/i18n/types";
+import type { FulfillmentSettings } from "@/lib/fulfillment/settings";
+import type { OpeningHours } from "@/lib/settings/opening-hours";
 
 export type LocalizedText = Record<Locale, string>;
 
@@ -62,18 +64,29 @@ export const BEVERAGE_CATEGORIES = [
   "shakes",
 ] as const;
 
+/**
+ * The opening message before it said "pick a topic or type a question" (the topics are above the
+ * chat too, not only below). It is stored like this in the live settings; when the stored text is
+ * exactly this old default (never edited), the new default is shown instead.
+ */
+export const PREVIOUS_DEFAULT_GREETING = {
+  he: "שלום!\n\nאני העוזר של MISHKAT CAFÉ.\n\nאיך אפשר לעזור?\n\nאפשר לבחור אחת מהאפשרויות למטה.",
+  ar: "مرحباً!\n\nأنا مساعد MISHKAT CAFÉ.\n\nكيف يمكنني مساعدتك؟\n\nاختر أحد الخيارات أدناه.",
+  en: "Hello!\n\nI'm the MISHKAT CAFÉ assistant.\n\nHow can I help?\n\nChoose one of the options below.",
+} as const;
+
 export const DEFAULT_ASSISTANT_CONFIG: AssistantConfig = {
   enabled: true,
   greeting: {
-    he: "שלום!\n\nאני העוזר של MISHKAT CAFÉ.\n\nאיך אפשר לעזור?\n\nאפשר לבחור אחת מהאפשרויות למטה.",
-    ar: "مرحباً!\n\nأنا مساعد MISHKAT CAFÉ.\n\nكيف يمكنني مساعدتك؟\n\nاختر أحد الخيارات أدناه.",
-    en: "Hello!\n\nI'm the MISHKAT CAFÉ assistant.\n\nHow can I help?\n\nChoose one of the options below.",
+    he: "שלום!\n\nאני העוזר של MISHKAT CAFÉ.\n\nאיך אפשר לעזור?\n\nבחרו נושא מהכפתורים, או כתבו שם של מוצר או קטגוריה.",
+    ar: "مرحباً!\n\nأنا مساعد MISHKAT CAFÉ.\n\nكيف يمكنني مساعدتك؟\n\nاختاروا موضوعاً من الأزرار، أو اكتبوا اسم منتج أو فئة.",
+    en: "Hello!\n\nI'm the MISHKAT CAFÉ assistant.\n\nHow can I help?\n\nPick a topic from the buttons, or type a product or category name.",
   },
   suggestedQuestions: [
     { he: "שעות פתיחה", ar: "ساعات العمل", en: "Opening hours" },
     { he: "כתובת", ar: "العنوان", en: "Address" },
     { he: "טלפון", ar: "الهاتف", en: "Phone" },
-    { he: "משלוחים", ar: "التوصيل", en: "Delivery" },
+    { he: "איסוף עצמי", ar: "استلام ذاتي", en: "Pickup" },
   ],
   quickActions: [
     {
@@ -172,13 +185,45 @@ export interface AssistantProduct {
   name: string;
   description: string;
   price: number;
+  /** Admin → Sales: the product's sales (the card shows the sale price while one is on). */
+  sales?: import("@/lib/sales/sale-price").ProductSale[];
   image: string;
+  /** Admin → "Show the whole picture" (no cropping). */
+  showFullImage?: boolean;
   categoryId: string;
   categoryName?: string;
   available: boolean;
   isPopular: boolean;
   isNew: boolean;
+  /** Place in "most popular" (0 = best seller; pinned products after the sellers); none = not popular. */
+  popularRank?: number;
   searchText?: string;
+}
+
+/** A bundle on now, as a small card in the chat (it links to the Offers page to choose). */
+export interface AssistantBundle {
+  id: string;
+  name: string;
+  price: number;
+  /** "Save at least ₪X" (vs. its cheapest products bought separately now); 0 = not shown. */
+  saveAtLeast: number;
+  imageUrl?: string;
+  showFullImage?: boolean;
+  /** 🚚 Free delivery from ₪ (0 = any); none = no free delivery. */
+  freeDeliveryMin?: number;
+}
+
+/** One part of the Offers page in the chat: its title (in the page language) and its products. */
+export interface AssistantOfferSection {
+  kind: "onSale" | "category" | "recommended";
+  title: string;
+  products: AssistantProduct[];
+}
+
+/** Exactly what the Offers page shows: bundles → on sale now → marked categories → recommended. */
+export interface AssistantOffers {
+  bundles: AssistantBundle[];
+  sections: AssistantOfferSection[];
 }
 
 export interface AssistantCartItem {
@@ -209,12 +254,24 @@ export interface AssistantChatResponse {
   showContact?: boolean;
   showCart?: boolean;
   clientAction?: AssistantClientAction;
+  /** "Offers": the Offers page's parts (instead of `products`). */
+  offers?: AssistantOffers;
+  /** A "To the menu" button (e.g. no offers right now). */
+  menuLink?: boolean;
 }
 
 export interface AssistantContext {
   locale: Locale;
   products: AssistantProduct[];
-  categories: { id: string; name: string; searchText: string }[];
+  categories: {
+    id: string;
+    name: string;
+    searchText: string;
+    /** Parent category id (subcategories), if any. */
+    parentId?: string | null;
+    /** All localized names (he/ar/en), used to resolve seed category ids by name. */
+    names?: string[];
+  }[];
   config: AssistantConfig;
   settings: {
     phone: string;
@@ -224,6 +281,12 @@ export interface AssistantContext {
     mapsUrl: string;
   };
   banners: { title: string; subtitle: string }[];
+  /** The Offers page's parts, without their titles for on sale / recommended (set by the engine). */
+  offers?: { bundles: AssistantBundle[]; sections: Array<{ kind: AssistantOfferSection["kind"]; categoryName?: string; productIds: string[] }> };
+  /** Order options and weekly hours for delivery / pickup / hours answers (defaults when missing). */
+  fulfillment?: { settings: FulfillmentSettings; openingHours: OpeningHours };
+  /** The time answers are computed for (defaults to now). */
+  now?: Date;
 }
 
 export const ASSISTANT_DOC_ID = "config";

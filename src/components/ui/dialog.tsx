@@ -1,13 +1,31 @@
+"use client";
+
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useOptionalT } from "@/components/providers/locale-provider";
+
+/**
+ * Single z-index hierarchy for overlays:
+ * content/sidebar 0–50 · dropdown 100 · popover 200 ·
+ * fullscreen surfaces (kitchen) 900 ·
+ * modal overlay 1000 · modal positioner/content 1010 · nested select 1020 · toast 1100
+ */
+export const DIALOG_Z = {
+  overlay: "z-[1000]",
+  content: "z-[1010]",
+  nested: "z-[1020]",
+  toast: "z-[1100]",
+  fullscreen: "z-[900]",
+} as const;
 
 const Dialog = DialogPrimitive.Root;
 const DialogTrigger = DialogPrimitive.Trigger;
 const DialogPortal = DialogPrimitive.Portal;
 const DialogClose = DialogPrimitive.Close;
 
+/** Dimmer only — never a flex centering container, never nests Content. */
 const DialogOverlay = React.forwardRef<
   React.ComponentRef<typeof DialogPrimitive.Overlay>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
@@ -15,7 +33,8 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "fixed inset-0 z-50 bg-dark-brown/40 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+      "fixed inset-0 bg-black/[0.38] backdrop-blur-[2px]",
+      DIALOG_Z.overlay,
       className
     )}
     {...props}
@@ -23,30 +42,103 @@ const DialogOverlay = React.forwardRef<
 ));
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
-const DialogContent = React.forwardRef<
-  React.ComponentRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
-    overlayClassName?: string;
-  }
->(({ className, overlayClassName, children, ...props }, ref) => (
-  <DialogPortal>
-    <DialogOverlay className={overlayClassName} />
-    <DialogPrimitive.Content
-      ref={ref}
+/**
+ * Viewport positioner — sibling of Overlay (NOT a child).
+ * Centers Content; overflow scrolls the shell if needed.
+ * pointer-events:none so clicks on empty space hit the Overlay and dismiss.
+ */
+function DialogPositioner({
+  className,
+  children,
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      data-slot="dialog-positioner"
       className={cn(
-        "fixed left-[50%] top-[50%] z-50 grid w-full max-w-md translate-x-[-50%] translate-y-[-50%] gap-4 rounded-2xl border border-beige-dark/30 bg-warm-white p-6 shadow-elevated duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
+        // Sibling of Overlay — centers Content in the VIEWPORT.
+        // Content must keep max-h ≤ viewport so items-center cannot push top < 0.
+        "fixed inset-0 flex items-center justify-center overflow-y-auto",
+        "p-3 sm:p-6",
+        "pointer-events-none",
+        DIALOG_Z.content,
         className
       )}
-      {...props}
     >
       {children}
-      <DialogPrimitive.Close className="absolute right-4 top-4 rounded-lg p-1 text-coffee/60 transition-colors hover:bg-beige/60 hover:text-dark-brown focus:outline-none">
-        <X className="h-4 w-4" />
-        <span className="sr-only">Close</span>
-      </DialogPrimitive.Close>
-    </DialogPrimitive.Content>
-  </DialogPortal>
-));
+    </div>
+  );
+}
+
+type DialogContentProps = React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
+  overlayClassName?: string;
+  /**
+   * center — Overlay (dimmer) + Positioner (flex center) as siblings
+   * custom — consumer owns all positioning (side panels / bottom sheets)
+   */
+  layout?: "center" | "custom";
+  /** Skip the default Dialog close control when the consumer renders its own. */
+  hideCloseButton?: boolean;
+};
+
+const DialogContent = React.forwardRef<
+  React.ComponentRef<typeof DialogPrimitive.Content>,
+  DialogContentProps
+>(({ className, overlayClassName, layout = "center", hideCloseButton = false, children, style, ...props }, ref) => {
+  const t = useOptionalT();
+  // Screen-reader text in the page language (English "Close" outside the providers).
+  const closeLabel = t ? t("common.close") : "Close";
+  const closeButton = hideCloseButton ? null : (
+    <DialogPrimitive.Close className="absolute end-4 top-4 z-10 rounded-lg p-1 text-coffee/60 transition-colors hover:bg-beige/60 hover:text-dark-brown focus:outline-none">
+      <X className="h-4 w-4" />
+      <span className="sr-only">{closeLabel}</span>
+    </DialogPrimitive.Close>
+  );
+
+  if (layout === "custom") {
+    return (
+      <DialogPortal>
+        <DialogOverlay className={overlayClassName} />
+        <DialogPrimitive.Content
+          ref={ref}
+          className={cn("fixed outline-none", DIALOG_Z.content, className)}
+          style={{ opacity: 1, ...style }}
+          {...props}
+        >
+          {children}
+          {closeButton}
+        </DialogPrimitive.Content>
+      </DialogPortal>
+    );
+  }
+
+  // ROOT FIX: Overlay and Content are SIBLINGS.
+  // Overlay = dimmer only. Positioner = viewport centering.
+  return (
+    <DialogPortal>
+      <DialogOverlay className={overlayClassName} />
+      <DialogPositioner>
+        <DialogPrimitive.Content
+          ref={ref}
+          className={cn(
+            "pointer-events-auto relative flex w-full max-w-md shrink-0 flex-col gap-4",
+            "max-h-[calc(100dvh-24px)] sm:max-h-[calc(100dvh-48px)]",
+            "overflow-hidden rounded-[20px]",
+            "border border-black/[0.06] p-6 text-dark-brown shadow-elevated outline-none",
+            className
+          )}
+          style={{ backgroundColor: "#FFFFFF", opacity: 1, ...style }}
+          {...props}
+        >
+          {children}
+          {closeButton}
+        </DialogPrimitive.Content>
+      </DialogPositioner>
+    </DialogPortal>
+  );
+});
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 const DialogHeader = ({

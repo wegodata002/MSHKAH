@@ -1,9 +1,23 @@
 import type { Locale } from "@/lib/i18n/types";
-import { fuzzyScore, matchesAny, normalizeText } from "@/lib/assistant/fuzzy";
+import { fuzzyScore, isRelevantMatch, matchesAny, normalizeText } from "@/lib/assistant/fuzzy";
+import { typoTextMatch } from "@/lib/search/typo";
+import {
+  deliveryAnswer,
+  hoursAnswer,
+  pickupAnswer,
+  whatsappUrl,
+  zoneMentioned,
+  type FulfillmentFacts,
+} from "@/lib/assistant/fulfillment-answers";
+import { DEFAULT_FULFILLMENT } from "@/lib/fulfillment/settings";
+import { DEFAULT_OPENING_HOURS } from "@/lib/settings/opening-hours";
+import { getCategoryMeta } from "@/lib/menu/category-meta";
 import type {
   AssistantChatRequest,
   AssistantChatResponse,
   AssistantContext,
+  AssistantOffers,
+  AssistantOfferSection,
   AssistantProduct,
   AssistantQuickAction,
 } from "@/lib/assistant/types";
@@ -12,21 +26,24 @@ const MSG: Record<
   Locale,
   {
     noResults: string;
+    /** Free text the assistant does not understand: polite, points to the buttons and the phone. */
+    notUnderstood: (phone: string) => string;
     popularIntro: string;
     offersIntro: string;
+    /** Offers page part titles (same words as the page). */
+    offersOnSale: string;
+    offersRecommended: string;
     categoryIntro: (name: string) => string;
     categoriesIntro: string;
     searchIntro: (query: string) => string;
     priceIntro: (max: number) => string;
     cartEmpty: string;
-    cartSummary: (count: number, total: number) => string;
+    cartCount: (count: number) => string;
+    noOffers: string;
     checkoutHint: string;
     contactIntro: string;
-    hours: (h: string) => string;
     address: (a: string) => string;
     phone: (p: string) => string;
-    delivery: string;
-    pickup: string;
     addedToCart: (name: string) => string;
     productDetail: (name: string, price: number) => string;
     mapsLink: string;
@@ -34,63 +51,75 @@ const MSG: Record<
 > = {
   he: {
     noResults: "לא מצאתי מוצרים מתאימים. נסו לחפש שם מוצר, קטגוריה, או בחרו מהכפתורים למטה.",
+    notUnderstood: (phone) =>
+      `סליחה, לא הבנתי את השאלה 🙏\nאפשר לבחור נושא מהכפתורים, או לכתוב שם של מוצר או קטגוריה (למשל: קפה, קינוחים).${
+        phone ? `\nלכל שאלה אחרת נשמח לעזור בטלפון: ${phone}` : ""
+      }`,
     popularIntro: "הנה המוצרים הכי פופולריים:",
     offersIntro: "הנה המבצעים שלנו:",
+    offersOnSale: "במבצע עכשיו",
+    offersRecommended: "מומלצים",
     categoryIntro: (name) => `הנה ${name}:`,
     categoriesIntro: "הנה המשקאות שלנו:",
     searchIntro: (q) => `תוצאות עבור "${q}":`,
     priceIntro: (max) => `מוצרים עד ₪${max}:`,
     cartEmpty: "העגלה ריקה. בחרו מוצרים מהתפריט.",
-    cartSummary: (count, total) => `בעגלה ${count} פריטים — סה״כ ₪${total.toFixed(0)}`,
+    cartCount: (count) => (count === 1 ? "בעגלה פריט אחד:" : `בעגלה ${count} פריטים:`),
+    noOffers: "אין מבצעים כרגע. כל המוצרים מחכים לכם בתפריט.",
     checkoutHint: "לחצו 'לתשלום' להשלמת ההזמנה.",
     contactIntro: "ניתן ליצור קשר:",
-    hours: (h) => `שעות פתיחה:\n${h}`,
     address: (a) => (a ? `כתובת:\n${a}` : "פרטי כתובת בקופה."),
     phone: (p) => (p ? `טלפון:\n${p}` : "טלפון לא הוגדר."),
-    delivery: "משלוחים זמינים — בחרו 'משלוח' בעת התשלום.",
-    pickup: "איסוף עצמי זמין — בחרו 'איסוף' בעת התשלום.",
     addedToCart: (name) => `✓ ${name} נוסף לעגלה`,
     productDetail: (name, price) => `${name}\nמחיר: ₪${price.toFixed(0)}`,
     mapsLink: "פתחו במפות",
   },
   ar: {
     noResults: "لم أجد منتجات مطابقة. جرّب اسم منتج أو اختر من الأزرار أدناه.",
+    notUnderstood: (phone) =>
+      `عذرًا، لم أفهم السؤال 🙏\nيمكنكم اختيار موضوع من الأزرار، أو كتابة اسم منتج أو فئة (مثلًا: قهوة، حلويات).${
+        phone ? `\nلأي سؤال آخر يسعدنا مساعدتكم عبر الهاتف: ${phone}` : ""
+      }`,
     popularIntro: "إليك المنتجات الأكثر شعبية:",
     offersIntro: "إليك عروضنا:",
+    offersOnSale: "في العرض الآن",
+    offersRecommended: "موصى به",
     categoryIntro: (name) => `إليك ${name}:`,
     categoriesIntro: "إليك مشروباتنا:",
     searchIntro: (q) => `نتائج "${q}":`,
     priceIntro: (max) => `منتجات حتى ₪${max}:`,
     cartEmpty: "السلة فارغة. اختر من القائمة.",
-    cartSummary: (count, total) => `${count} عناصر — ₪${total.toFixed(0)}`,
+    cartCount: (count) => (count === 1 ? "في السلة منتج واحد:" : `في السلة ${count} منتجات:`),
+    noOffers: "لا توجد عروض حاليًا. كل المنتجات بانتظاركم في القائمة.",
     checkoutHint: "اضغط 'الدفع' لإتمام الطلب.",
     contactIntro: "للتواصل:",
-    hours: (h) => `ساعات العمل:\n${h}`,
     address: (a) => (a ? `العنوان:\n${a}` : "تفاصيل العنوان عند الكاشير."),
     phone: (p) => (p ? `الهاتف:\n${p}` : "لم يُحدد رقم."),
-    delivery: "التوصيل متاح — اختر 'توصيل' عند الدفع.",
-    pickup: "الاستلام الذاتي متاح.",
     addedToCart: (name) => `✓ تمت إضافة ${name} إلى السلة`,
     productDetail: (name, price) => `${name}\nالسعر: ₪${price.toFixed(0)}`,
     mapsLink: "افتح في الخرائط",
   },
   en: {
     noResults: "No matching products. Try a product name or use the buttons below.",
+    notUnderstood: (phone) =>
+      `Sorry, I didn't understand that 🙏\nPick a topic from the buttons, or type a product or category name (for example: coffee, desserts).${
+        phone ? `\nFor anything else, we're happy to help by phone: ${phone}` : ""
+      }`,
     popularIntro: "Our most popular items:",
     offersIntro: "Current offers:",
+    offersOnSale: "On sale now",
+    offersRecommended: "Recommended",
     categoryIntro: (name) => `${name}:`,
     categoriesIntro: "Our beverages:",
     searchIntro: (q) => `Results for "${q}":`,
     priceIntro: (max) => `Items up to ₪${max}:`,
     cartEmpty: "Your cart is empty. Browse the menu to add items.",
-    cartSummary: (count, total) => `${count} items — ₪${total.toFixed(0)} total`,
+    cartCount: (count) => (count === 1 ? "1 item in your cart:" : `${count} items in your cart:`),
+    noOffers: "No offers right now. Everything is waiting for you on the menu.",
     checkoutHint: "Tap checkout to complete your order.",
     contactIntro: "Contact us:",
-    hours: (h) => `Opening hours:\n${h}`,
     address: (a) => (a ? `Address:\n${a}` : "Address at the counter."),
     phone: (p) => (p ? `Phone:\n${p}` : "No phone configured."),
-    delivery: "Delivery available — choose 'Delivery' at checkout.",
-    pickup: "Pickup available — choose 'Pickup' at checkout.",
     addedToCart: (name) => `✓ ${name} added to cart`,
     productDetail: (name, price) => `${name}\nPrice: ₪${price.toFixed(0)}`,
     mapsLink: "Open in Maps",
@@ -105,28 +134,49 @@ function available(ctx: AssistantContext): AssistantProduct[] {
   return ctx.products.filter((p) => p.available);
 }
 
+const rankOf = (p: AssistantProduct) => p.popularRank ?? Number.MAX_SAFE_INTEGER;
+
+/** Best sellers first (real sales, then manual pins), then by name. */
 function top(products: AssistantProduct[], limit = 8): AssistantProduct[] {
-  return [...products]
-    .sort((a, b) => Number(b.isPopular) - Number(a.isPopular) || a.name.localeCompare(b.name))
-    .slice(0, limit);
+  return [...products].sort((a, b) => rankOf(a) - rankOf(b) || a.name.localeCompare(b.name)).slice(0, limit);
+}
+
+/**
+ * Names customers type for products that the menu calls differently. The menu's name is searched
+ * instead (product search covers he / ar / en names, so it works in every language).
+ */
+const PRODUCT_SYNONYMS: Array<{ pattern: RegExp; menuName: string }> = [
+  {
+    // קפוצינו / קפוצ'ינו / קפוצ׳ינו / كابتشينو / كابوتشينو / cappuccino (and common misspellings)
+    pattern: /קפו?צ['׳"`’]?ינו|كاب(?:و)?ت?شينو|كابتشينو|ca+pp?u+c+h?ino/giu,
+    menuName: "הפוך",
+  },
+];
+
+export function withProductSynonyms(message: string): string {
+  return PRODUCT_SYNONYMS.reduce((text, { pattern, menuName }) => text.replace(pattern, menuName), message);
 }
 
 function search(ctx: AssistantContext, query: string, limit = 8): AssistantProduct[] {
-  return available(ctx)
-    .map((p) => ({
-      p,
-      score: fuzzyScore(query, p.searchText ?? `${p.name} ${p.description}`),
-    }))
-    .filter(({ score }) => score >= 0.35)
+  const scored = available(ctx).map((p) => {
+    const target = p.searchText ?? `${p.name} ${p.description}`;
+    return { p, target, score: fuzzyScore(query, target) };
+  });
+  const found = scored
+    // A sentence sharing one small word with a product is not a match ("מה מזג האוויר מחר?").
+    .filter(({ score, target }) => score >= 0.35 && isRelevantMatch(query, target))
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
     .map(({ p }) => p);
+  if (found.length > 0) return found;
+  // Nothing found: forgive a small typo ("לאטע" → "לאטה"), same rule as the menu search.
+  return scored.filter(({ target }) => typoTextMatch(query, target, "half")).slice(0, limit).map(({ p }) => p);
 }
 
 function searchByCategoryName(ctx: AssistantContext, query: string, limit = 8): AssistantProduct[] {
   const matched = ctx.categories
-    .map((c) => ({ c, score: fuzzyScore(query, c.searchText || c.name) }))
-    .filter(({ score }) => score >= 0.4)
+    .map((c) => ({ c, target: c.searchText || c.name, score: fuzzyScore(query, c.searchText || c.name) }))
+    .filter(({ score, target }) => score >= 0.4 && isRelevantMatch(query, target))
     .sort((a, b) => b.score - a.score);
 
   if (matched.length === 0) return [];
@@ -141,25 +191,64 @@ function findProduct(ctx: AssistantContext, productId: string): AssistantProduct
   return available(ctx).find((p) => p.id === productId);
 }
 
-function cartTotals(ctx: AssistantContext, req: AssistantChatRequest) {
-  const ids = req.cartProductIds ?? [];
-  let total = 0;
-  for (const id of ids) {
-    const p = available(ctx).find((x) => x.id === id);
-    if (p) total += p.price;
+/** Adds every descendant (via parentId, any depth) of the given category ids. Cycle-safe. */
+function withDescendants(ctx: AssistantContext, rootIds: Iterable<string>): Set<string> {
+  const result = new Set(rootIds);
+  let added = true;
+  while (added) {
+    added = false;
+    for (const c of ctx.categories) {
+      if (c.parentId && result.has(c.parentId) && !result.has(c.id)) {
+        result.add(c.id);
+        added = true;
+      }
+    }
   }
-  return { count: ids.length, total };
+  return result;
+}
+
+/**
+ * Resolves a quick-action category id to the set of category ids whose products
+ * should be shown. Always includes the id itself (previous behaviour), plus:
+ * - categories whose name (he/ar/en) equals or contains a seed name for that id
+ *   (e.g. "מאפים וקינוחים" contains "קינוחים", "Our Salads" contains "Salads"),
+ *   so a seed id like "desserts" still works when the real category has an
+ *   auto-generated id and a longer name. Substring (not whole-word) matching is
+ *   intentional: Hebrew/Arabic attach prefixes (ו/ה/و). Seed names shorter than
+ *   4 characters only match exactly;
+ * - all subcategories of every matched category.
+ */
+export function resolveCategoryIds(ctx: AssistantContext, categoryId: string): Set<string> {
+  const roots = new Set<string>([categoryId]);
+  const meta = getCategoryMeta(categoryId);
+  if (meta) {
+    const wanted = new Set(
+      [meta.nameHe, meta.nameAr, meta.nameEn].map(normalizeText).filter(Boolean)
+    );
+    for (const c of ctx.categories) {
+      const names = (c.names?.length ? c.names : [c.name]).map(normalizeText);
+      const matches = names.some((n) =>
+        [...wanted].some((w) => n === w || (w.length >= 4 && n.includes(w)))
+      );
+      if (matches) roots.add(c.id);
+    }
+  }
+  return withDescendants(ctx, roots);
 }
 
 function byCategory(ctx: AssistantContext, categoryId: string, limit = 8): AssistantProduct[] {
+  const ids = resolveCategoryIds(ctx, categoryId);
   return top(
-    available(ctx).filter((p) => p.categoryId === categoryId),
+    available(ctx).filter((p) => ids.has(p.categoryId)),
     limit
   );
 }
 
 function byCategories(ctx: AssistantContext, categoryIds: string[], limit = 8): AssistantProduct[] {
-  const set = new Set(categoryIds);
+  const set = new Set<string>();
+  for (const id of categoryIds) {
+    for (const resolved of resolveCategoryIds(ctx, id)) set.add(resolved);
+  }
   return top(
     available(ctx).filter((p) => set.has(p.categoryId)),
     limit
@@ -185,6 +274,20 @@ function suggestions(ctx: AssistantContext): string[] {
   return ctx.config.suggestedQuestions.map((q) => q[ctx.locale]).slice(0, 6);
 }
 
+/** The Offers page's parts for the chat (see buildAssistantContext), with their titles. */
+export function offersReply(ctx: AssistantContext): AssistantOffers {
+  const t = m(ctx);
+  const byId = new Map(ctx.products.map((p) => [p.id, p]));
+  const sections: AssistantOfferSection[] = (ctx.offers?.sections ?? [])
+    .map((s) => ({
+      kind: s.kind,
+      title: s.kind === "onSale" ? t.offersOnSale : s.kind === "recommended" ? t.offersRecommended : (s.categoryName ?? ""),
+      products: s.productIds.map((id) => byId.get(id)).filter((p): p is AssistantProduct => !!p),
+    }))
+    .filter((s) => s.products.length > 0);
+  return { bundles: ctx.offers?.bundles ?? [], sections };
+}
+
 function respond(
   ctx: AssistantContext,
   message: string,
@@ -198,13 +301,49 @@ function respond(
     showContact: extra.showContact,
     showCart: extra.showCart,
     clientAction: extra.clientAction,
+    ...(extra.offers ? { offers: extra.offers } : {}),
+    ...(extra.menuLink ? { menuLink: true } : {}),
+  };
+}
+
+/** Plain substring match on normalized text (no fuzzy), for the added keywords. */
+function containsAny(text: string, keywords: string[]): boolean {
+  const norm = normalizeText(text);
+  return keywords.some((kw) => norm.includes(normalizeText(kw)));
+}
+
+const DELIVERY_WORDS = ["משלוח", "delivery", "توصيل"];
+const DELIVERY_EXTRA = ["משלוחים", "שליח", "דליברי", "מגיעים", "deliver", "ديليفري", "دليفري", "توصل"];
+const PICKUP_WORDS = ["איסוף", "pickup", "استلام"];
+const PICKUP_EXTRA = ["לאסוף", "אסוף", "pick up", "collect", "takeaway", "استلم"];
+const HOURS_WORDS = ["שעות", "hours", "פתוח", "open", "ساعات"];
+const HOURS_EXTRA = ["פתוחים", "נפתח", "פותחים", "סגור", "סגורים", "مفتوح", "تفتح", "تفتحون", "مغلق", "closed", "close"];
+
+function fulfillmentFacts(ctx: AssistantContext): FulfillmentFacts {
+  return {
+    fulfillment: ctx.fulfillment?.settings ?? DEFAULT_FULFILLMENT,
+    openingHours: ctx.fulfillment?.openingHours ?? DEFAULT_OPENING_HOURS,
+    now: ctx.now ?? new Date(),
+    phone: ctx.settings.phone,
   };
 }
 
 function handleFaq(ctx: AssistantContext, text: string): AssistantChatResponse | null {
   const t = m(ctx);
-  if (matchesAny(text, ["שעות", "hours", "פתוח", "open", "ساعات"])) {
-    return respond(ctx, t.hours(ctx.settings.hours));
+  const facts = fulfillmentFacts(ctx);
+  // Delivery first, so "שעות משלוח" is about delivery, not opening hours.
+  const zone = zoneMentioned(text, facts.fulfillment.delivery.zones);
+  if (zone || matchesAny(text, DELIVERY_WORDS) || containsAny(text, DELIVERY_EXTRA)) {
+    const answer = deliveryAnswer(facts, ctx.locale, zone);
+    return respond(ctx, answer.text, [], { showContact: answer.showContact });
+  }
+  if (matchesAny(text, PICKUP_WORDS) || containsAny(text, PICKUP_EXTRA)) {
+    const answer = pickupAnswer(facts, ctx.locale);
+    return respond(ctx, answer.text, [], { showContact: answer.showContact });
+  }
+  if (matchesAny(text, HOURS_WORDS) || containsAny(text, HOURS_EXTRA)) {
+    const answer = hoursAnswer(facts, ctx.locale);
+    return respond(ctx, answer.text, [], { showContact: answer.showContact });
   }
   if (matchesAny(text, ["כתובת", "address", "איפה", "where", "عنوان", "מפה", "maps"])) {
     const addr = t.address(ctx.settings.address);
@@ -215,12 +354,6 @@ function handleFaq(ctx: AssistantContext, text: string): AssistantChatResponse |
   if (matchesAny(text, ["טלפון", "phone", "התקשר", "call", "هاتف", "צור קשר", "contact"])) {
     return respond(ctx, t.phone(ctx.settings.phone), [], { showContact: true });
   }
-  if (matchesAny(text, ["משלוח", "delivery", "توصيل"])) {
-    return respond(ctx, t.delivery);
-  }
-  if (matchesAny(text, ["איסוף", "pickup", "استلام"])) {
-    return respond(ctx, t.pickup);
-  }
   for (const item of ctx.config.faq.filter((f) => f.enabled)) {
     if (matchesAny(text, item.keywords) || matchesAny(text, [item.question[ctx.locale]])) {
       return respond(ctx, item.answer[ctx.locale]);
@@ -229,18 +362,24 @@ function handleFaq(ctx: AssistantContext, text: string): AssistantChatResponse |
   return null;
 }
 
-function handleCart(ctx: AssistantContext, req: AssistantChatRequest): AssistantChatResponse | null {
+function cartCount(req: AssistantChatRequest): number {
+  if (req.cartItems?.length) return req.cartItems.reduce((sum, item) => sum + item.quantity, 0);
+  return req.cartProductIds?.length ?? 0;
+}
+
+/**
+ * The cart in the conversation: a count line, and the live cart card right under this message
+ * (showCart). An empty cart is just the text (no empty card).
+ */
+export function cartReply(ctx: AssistantContext, req: AssistantChatRequest): AssistantChatResponse {
   const t = m(ctx);
-  const { count, total } = cartTotals(ctx, req);
-  if (count === 0) {
-    return respond(ctx, t.cartEmpty, [], { showCart: true, clientAction: { type: "show_cart" } });
-  }
-  const uniqueIds = [...new Set(req.cartProductIds ?? [])];
-  const cartProducts = available(ctx).filter((p) => uniqueIds.includes(p.id));
-  return respond(ctx, `${t.cartSummary(count, total)}\n${t.checkoutHint}`, cartProducts, {
-    showCart: true,
-    clientAction: { type: "show_cart" },
-  });
+  const count = cartCount(req);
+  if (count === 0) return respond(ctx, t.cartEmpty);
+  return respond(ctx, t.cartCount(count), [], { showCart: true });
+}
+
+function handleCart(ctx: AssistantContext, req: AssistantChatRequest): AssistantChatResponse | null {
+  return cartReply(ctx, req);
 }
 
 function handleProductDetail(ctx: AssistantContext, productId: string): AssistantChatResponse | null {
@@ -263,18 +402,17 @@ function runQuickAction(action: AssistantQuickAction, ctx: AssistantContext, req
       return respond(ctx, t.popularIntro, items.length ? items : top(available(ctx), 8));
     }
     case "offers": {
-      const items = ctx.config.featuredProductIds.length
-        ? available(ctx).filter((p) => ctx.config.featuredProductIds.includes(p.id))
-        : top(available(ctx).filter((p) => p.isPopular || p.isNew), 8);
-      const intro =
-        ctx.banners.length > 0
-          ? `${t.offersIntro}\n${ctx.banners.map((b) => `• ${b.title}`).join("\n")}`
-          : t.offersIntro;
-      return respond(ctx, intro, items);
+      // Exactly the Offers page: bundles → on sale now → marked categories → recommended (each
+      // product once), in the page language. No banners and no popular products in their place.
+      const offers = offersReply(ctx);
+      if (offers.bundles.length === 0 && offers.sections.length === 0) return respond(ctx, t.noOffers, [], { menuLink: true });
+      return respond(ctx, t.offersIntro, [], { offers });
     }
     case "cart":
-      return handleCart(ctx, req) ?? respond(ctx, t.cartEmpty, [], { showCart: true });
+      return cartReply(ctx, req);
     case "checkout":
+      // "My order": nothing to pay for in an empty cart → say so instead of opening an empty checkout.
+      if (cartCount(req) === 0) return respond(ctx, t.cartEmpty);
       return respond(ctx, t.checkoutHint, [], { clientAction: { type: "checkout" } });
     case "contact":
       return respond(ctx, `${t.contactIntro}\n${t.phone(ctx.settings.phone)}`, [], { showContact: true });
@@ -290,13 +428,12 @@ function runQuickAction(action: AssistantQuickAction, ctx: AssistantContext, req
         });
       }
       break;
-    case "whatsapp":
-      return respond(ctx, action.label[ctx.locale], [], {
-        clientAction: {
-          type: "open_url",
-          url: action.url || ctx.settings.whatsapp || `https://wa.me/${ctx.settings.phone}`,
-        },
-      });
+    case "whatsapp": {
+      // Only a WhatsApp number from the settings (or the action's own link); never the phone.
+      const url = action.url || whatsappUrl(ctx.settings.whatsapp);
+      if (!url) return respond(ctx, `${t.contactIntro}\n${t.phone(ctx.settings.phone)}`, [], { showContact: true });
+      return respond(ctx, action.label[ctx.locale], [], { clientAction: { type: "open_url", url } });
+    }
     case "question":
       if (action.question?.[ctx.locale]) {
         return processMessage({ ...req, message: action.question[ctx.locale] }, ctx);
@@ -304,13 +441,20 @@ function runQuickAction(action: AssistantQuickAction, ctx: AssistantContext, req
       break;
     case "category":
       if (action.categoryId) {
-        const cat = ctx.categories.find((c) => c.id === action.categoryId);
-        return respond(ctx, t.categoryIntro(cat?.name ?? action.categoryId), byCategory(ctx, action.categoryId, 8));
+        const items = byCategory(ctx, action.categoryId, 8);
+        if (items.length === 0) break; // fall through to "no results" + popular
+        const ids = resolveCategoryIds(ctx, action.categoryId);
+        const cat =
+          ctx.categories.find((c) => c.id === action.categoryId) ??
+          ctx.categories.find((c) => ids.has(c.id) && !(c.parentId && ids.has(c.parentId)));
+        return respond(ctx, t.categoryIntro(cat?.name ?? action.categoryId), items);
       }
       break;
     case "categories":
       if (action.categoryIds?.length) {
-        return respond(ctx, t.categoriesIntro, byCategories(ctx, action.categoryIds, 8));
+        const items = byCategories(ctx, action.categoryIds, 8);
+        if (items.length === 0) break; // fall through to "no results" + popular
+        return respond(ctx, t.categoriesIntro, items);
       }
       break;
   }
@@ -367,15 +511,19 @@ export function processMessage(req: AssistantChatRequest, ctx: AssistantContext)
     return processQuickAction("offers", ctx, req);
   }
 
-  const results = search(ctx, req.message, 8);
+  // Other names customers use for a product ("קפוצ'ינו" is "הפוך" on the menu).
+  const query = withProductSynonyms(req.message);
+  const results = search(ctx, query, 8);
   if (results.length > 0) {
     return respond(ctx, m(ctx).searchIntro(req.message.trim()), results);
   }
 
-  const categoryResults = searchByCategoryName(ctx, req.message, 8);
+  const categoryResults = searchByCategoryName(ctx, query, 8);
   if (categoryResults.length > 0) {
     return respond(ctx, m(ctx).searchIntro(req.message.trim()), categoryResults);
   }
 
-  return respond(ctx, m(ctx).noResults, top(available(ctx), 4), { showContact: true });
+  // Not understood: only a polite answer with the topic buttons and the shop's phone (call /
+  // WhatsApp buttons below the message) — no products.
+  return respond(ctx, m(ctx).notUnderstood(ctx.settings.phone?.trim() ?? ""), [], { showContact: true });
 }
