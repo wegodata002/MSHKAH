@@ -93,7 +93,7 @@ export function toCourierDelivery(order: CourierOrderInput): CourierDelivery {
     collect: awaitsPaymentAtDoor(order) ? order.total ?? 0 : null,
     paidWith: !paid
       ? null
-      : order.paidVia === "courier_card"
+      : order.paidVia === "courier_card" || order.paidVia === "counter_card"
         ? "card"
         : order.paidVia === "courier_cash" || order.paidVia === "cash_counter"
           ? "cash"

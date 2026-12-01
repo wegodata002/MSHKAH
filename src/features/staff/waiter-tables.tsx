@@ -1,13 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Banknote, Check, CreditCard, Loader2, Plus, Tablet } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
+import { ArrowRight, Banknote, Check, CreditCard, Loader2, Plus } from "lucide-react";
 import { useLocale, useT } from "@/components/providers/locale-provider";
 import { formatPrice, cn } from "@/lib/utils";
 import { tableAreaName, tableDisplayName, tablesByArea, type DineInTable, type TableArea } from "@/lib/fulfillment/settings";
 import { WaiterNewOrder } from "@/features/staff/waiter-new-order";
-import { SoundButton } from "@/features/staff/sound-button";
-import { useScreenWakeLock, useSeenHighlight, useWorkAlerts } from "@/features/staff/use-work-alerts";
+import { useScreenWakeLock, useSeenHighlight, type WorkAlerts } from "@/features/staff/use-work-alerts";
 import { newWaiterWork } from "@/lib/staff/alerts";
 import { tableHasWork, summarizeTable, type PaidWith, type TableSummary, type WaiterOrder } from "@/lib/waiter/tables";
 
@@ -28,7 +27,7 @@ type Data = {
 };
 
 const TILE: Record<TableSummary["state"], string> = {
-  ready: "border-orange-500 bg-orange-50",
+  ready: "border-orange-500 bg-orange-50 dark:bg-orange-500/15",
   in_kitchen: "border-turquoise",
   to_pay: "border-amber-700",
   free: "border-beige-dark/40",
@@ -38,7 +37,7 @@ function timeOf(iso: string | null): string {
   return iso ? new Date(iso).toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Jerusalem" }) : "";
 }
 
-function PaySheet({
+export function PaySheet({
   title,
   amount,
   busy,
@@ -186,8 +185,20 @@ function OrderCard({
   );
 }
 
-/** The waiter screen: tables by area, a table's open orders, "Served", "Paid", pay for the whole table. */
-export function WaiterTables({ onSignedOut }: { onSignedOut: () => void }) {
+/**
+ * Staff screen → "Tables": tables by area, a table's open orders, "Served", "Paid", pay for the whole
+ * table. The sound and the orders this device sent come from the staff screen (shared by its tabs).
+ */
+export function WaiterTables({
+  onSignedOut,
+  alerts,
+  sentHere,
+}: {
+  onSignedOut: () => void;
+  alerts: WorkAlerts;
+  /** Orders this device sent itself (any tab): no alert for them. */
+  sentHere: MutableRefObject<Set<string>>;
+}) {
   const t = useT();
   const { locale } = useLocale();
   const [data, setData] = useState<Data | null>(null);
@@ -212,13 +223,10 @@ export function WaiterTables({ onSignedOut }: { onSignedOut: () => void }) {
 
   // New work: a new order at a table, or a dish that became ready. Sound, vibration, tab title,
   // the table tile highlighted until it is opened, and the order card for 6 seconds once seen.
-  const alerts = useWorkAlerts();
   const { notify } = alerts;
   const { keys: flashOrders, add: flashOrder } = useSeenHighlight(alerts.visible, 6000);
   const [attention, setAttention] = useState<Set<string>>(new Set());
   const lastStages = useRef<Map<string, string> | null>(null);
-  /** Orders this screen sent itself: no alert for them. */
-  const sentHere = useRef<Set<string>>(new Set());
   const openTable = useRef<string | null>(null);
   openTable.current = tableId;
 
@@ -242,7 +250,7 @@ export function WaiterTables({ onSignedOut }: { onSignedOut: () => void }) {
     } catch {
       setOffline(true);
     }
-  }, [flashOrder, notify, onSignedOut]);
+  }, [flashOrder, notify, onSignedOut, sentHere]);
 
   useEffect(() => {
     void load();
@@ -324,22 +332,15 @@ export function WaiterTables({ onSignedOut }: { onSignedOut: () => void }) {
   const unpaid = selected ? selected.openOrders.filter((o) => !o.paid) : [];
 
   return (
-    <div className="w-full max-w-3xl self-stretch pb-24" data-waiter-screen={data.mode}>
-      {/* Header: this device's name (the actions are recorded under it). */}
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="flex items-center gap-2 font-display text-xl font-bold text-dark-brown" data-device-name>
-            <Tablet className="h-5 w-5 text-turquoise" />
-            {data.device.name}
-          </h1>
-          <p className="flex items-center gap-1.5 text-xs text-coffee/55">
-            <span className={cn("h-2 w-2 rounded-full", offline ? "bg-amber-500" : "animate-pulse bg-emerald-500")} />
-            {offline ? t("courier.offline") : t("waiter.live")}
-          </p>
-        </div>
+    <div className="w-full self-stretch pb-6" data-waiter-screen={data.mode}>
+      {/* The device's name and the sound button are in the staff screen's header (shared by the tabs). */}
+      <div className="mb-4 flex items-center gap-3">
+        <h1 className="font-display text-2xl font-bold text-dark-brown">{t("staffApp.tab.tables")}</h1>
+        <p className="flex items-center gap-1.5 text-xs text-coffee/55">
+          <span className={cn("h-2 w-2 rounded-full", offline ? "bg-amber-500" : "animate-pulse bg-emerald-500")} />
+          {offline ? t("courier.offline") : t("waiter.live")}
+        </p>
       </div>
-
-      {!alerts.soundReady && <SoundButton onEnable={alerts.enableSound} />}
 
       {error && (
         <p className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert" data-waiter-error>

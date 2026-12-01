@@ -83,7 +83,7 @@ export function toWaiterOrder(order: WaiterOrderInput): WaiterOrder {
     paid,
     paidWith: !paid
       ? null
-      : order.paidVia === "waiter_card" || order.paidVia === "courier_card"
+      : order.paidVia === "waiter_card" || order.paidVia === "courier_card" || order.paidVia === "counter_card"
         ? "card"
         : order.paidVia
           ? "cash"

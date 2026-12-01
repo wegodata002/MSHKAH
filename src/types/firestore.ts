@@ -153,7 +153,7 @@ export interface FirestoreOrder {
   pointsDiscount?: number;
   /** When the points were given back (order cancelled / card payment failed). */
   pointsReleasedAt?: string;
-  paidVia?: "cash_counter" | "courier_cash" | "courier_card" | "waiter_cash" | "waiter_card";
+  paidVia?: "cash_counter" | "counter_card" | "courier_cash" | "courier_card" | "waiter_cash" | "waiter_card";
   /** Dine-in: who marked it served ("רנא" or "רנא · טאבלט בר"). */
   servedBy?: string;
   /** Entered by a waiter for the guest. */

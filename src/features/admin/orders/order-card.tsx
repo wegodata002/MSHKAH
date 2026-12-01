@@ -369,6 +369,13 @@ export function OrderCard({
                   {t(order.paidVia === "courier_card" ? "admin.payment.paidCourierCard" : "admin.payment.paidCourierCash")}
                 </p>
               )}
+              {/* Paid at the counter: cash, or card on the counter's terminal (staff screen). */}
+              {(order.paidVia === "cash_counter" || order.paidVia === "counter_card") && (
+                <p className="font-medium text-emerald-800" data-paid-via-counter={order.paidVia}>
+                  {t(order.paidVia === "counter_card" ? "admin.payment.paidCounterCard" : "admin.payment.paidCounterCash")}
+                  {order.paidBy ? ` · ${order.paidBy}` : ""}
+                </p>
+              )}
               {(order.paidVia === "waiter_cash" || order.paidVia === "waiter_card") && (
                 <p className="font-medium text-emerald-800" data-paid-via-waiter>
                   {t(order.paidVia === "waiter_card" ? "admin.payment.paidWaiterCard" : "admin.payment.paidWaiterCash")}
