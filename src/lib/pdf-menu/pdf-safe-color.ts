@@ -104,7 +104,7 @@ function sanitizeElementColors(el: HTMLElement, view: Window): void {
  * Makes a node safe for HTML→canvas capture: HEX/RGB only, no scale, no oklab.
  * Use on the off-screen export tree — never on the scaled preview.
  */
-export function preparePdfExportNode(node: HTMLElement): void {
+export function preparePdfExportNode(node: HTMLElement, direction: "rtl" | "ltr" = "rtl"): void {
   const view = node.ownerDocument.defaultView ?? window;
   node.classList.add("pdf-export-mode", "pdf-export-page");
   node.style.setProperty("transform", "none", "important");
@@ -113,7 +113,7 @@ export function preparePdfExportNode(node: HTMLElement): void {
   node.style.setProperty("margin", "0", "important");
   node.style.setProperty("box-shadow", "none", "important");
   node.style.setProperty("overflow", "hidden", "important");
-  node.style.setProperty("direction", "rtl", "important");
+  node.style.setProperty("direction", direction, "important");
   node.style.setProperty("background-color", node.style.backgroundColor || PDF_SAFE.background, "important");
   node.style.setProperty("color", node.style.color || PDF_SAFE.foreground, "important");
   node.style.setProperty("border-color", PDF_SAFE.border, "important");

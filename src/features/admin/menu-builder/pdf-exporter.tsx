@@ -35,7 +35,6 @@ const EXPORT_HOST_CSS = `
   margin: 0 !important;
   padding: 0;
   overflow: hidden;
-  direction: rtl;
   background: #fffaf6;
   box-shadow: none !important;
   -webkit-print-color-adjust: exact;
@@ -67,7 +66,7 @@ function PdfExportRoot({ page, template }: { page: MenuPage; template: PdfMenuTe
         margin: 0,
         padding: 0,
         overflow: "hidden",
-        direction: "rtl",
+        direction: template.direction ?? "rtl",
         background: PDF_SAFE.background,
         boxShadow: "none",
       }}
@@ -104,9 +103,9 @@ function cleanupExportRoot(root?: Root | null, host?: HTMLElement | null): void 
   host?.remove();
 }
 
-function stripClonedStylesheets(doc: Document): void {
-  doc.documentElement.lang = "ar";
-  doc.documentElement.dir = "rtl";
+function stripClonedStylesheets(doc: Document, template: PdfMenuTemplate): void {
+  doc.documentElement.lang = template.language ?? "ar";
+  doc.documentElement.dir = template.direction ?? "rtl";
   doc.body.style.margin = "0";
   doc.body.style.background = PDF_SAFE.background;
   doc.querySelectorAll("style, link[rel='stylesheet']").forEach((node) => {
@@ -174,10 +173,11 @@ async function canvasToJpeg(canvas: HTMLCanvasElement): Promise<string> {
   }
 }
 
-async function captureElement(el: HTMLElement, pageNumber: number): Promise<HTMLCanvasElement> {
+async function captureElement(el: HTMLElement, pageNumber: number, template: PdfMenuTemplate): Promise<HTMLCanvasElement> {
+  const direction = template.direction ?? "rtl";
   logPdfStage("cloning renderer", { pageNumber });
   const html2canvas = (await import("html2canvas-pro")).default;
-  preparePdfExportNode(el);
+  preparePdfExportNode(el, direction);
   const canvas = await html2canvas(el, {
     scale: 2,
     useCORS: true,
@@ -198,8 +198,8 @@ async function captureElement(el: HTMLElement, pageNumber: number): Promise<HTML
           img.remove();
         }
       });
-      preparePdfExportNode(clonedEl);
-      stripClonedStylesheets(clonedDoc);
+      preparePdfExportNode(clonedEl, direction);
+      stripClonedStylesheets(clonedDoc, template);
     },
   });
   console.info("[PDF_EXPORT] canvas", {
@@ -288,13 +288,13 @@ async function renderPageToCanvas(
     const overflowPx = pageNode ? measurePdfPageOverflow(pageNode) : 0;
 
     try {
-      const canvas = await captureElement(el, pageNumber);
+      const canvas = await captureElement(el, pageNumber, template);
       return { canvas, overflowPx };
     } catch (firstError) {
       console.warn("[PDF_EXPORT] capture retry", firstError);
       hideRemoteImages(el);
       await waitTwoFrames();
-      const canvas = await captureElement(el, pageNumber);
+      const canvas = await captureElement(el, pageNumber, template);
       return { canvas, overflowPx };
     }
   } finally {
@@ -316,7 +316,7 @@ export async function buildMenuPdfBlob(
   logPdfStage("preparing pages");
   const working = renumberPages(filterExportPages(pages));
   if (working.length === 0) {
-    throw new Error("لا توجد صفحات للتصدير");
+    throw new Error("NO_PAGES_TO_EXPORT");
   }
 
   const { default: jsPDF } = await import("jspdf");

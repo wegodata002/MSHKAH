@@ -1,7 +1,9 @@
 "use client";
 
 import { Sparkles, Hand, ChevronUp, ChevronDown } from "lucide-react";
+import { useLocale } from "@/components/providers/locale-provider";
 import { cn } from "@/lib/utils";
+import { fillText } from "./wizard-text";
 import type { ArrangeMode, PdfMenuPageSlot, PdfPageSize } from "@/types/pdf-menu";
 
 interface StepLayoutProps {
@@ -16,13 +18,7 @@ interface StepLayoutProps {
   onMoveCategory: (fromPage: number, categoryId: string, toPage: number) => void;
 }
 
-const SIZES: { id: PdfPageSize; label: string }[] = [
-  { id: "AUTO", label: "تلقائي" },
-  { id: "QUARTER", label: "صغير" },
-  { id: "HALF", label: "نصف" },
-  { id: "THREE_QUARTERS", label: "كبير" },
-  { id: "FULL", label: "صفحة كاملة" },
-];
+const SIZES: PdfPageSize[] = ["AUTO", "QUARTER", "HALF", "THREE_QUARTERS", "FULL"];
 
 export function StepLayout({
   layoutMode,
@@ -35,10 +31,11 @@ export function StepLayout({
   onMovePage,
   onMoveCategory,
 }: StepLayoutProps) {
+  const { t } = useLocale();
   return (
     <div>
-      <h2 className="text-2xl font-bold text-dark-brown">كيف تريد ترتيب القائمة؟</h2>
-      <p className="mt-1 text-sm text-coffee/55">الترتيب التلقائي موصى به. يمكنك تعديله بعد ذلك.</p>
+      <h2 className="text-2xl font-bold text-dark-brown">{t("admin.pdfMenu.layout.title")}</h2>
+      <p className="mt-1 text-sm text-coffee/55">{t("admin.pdfMenu.layout.hint")}</p>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
         <button
@@ -51,10 +48,10 @@ export function StepLayout({
         >
           <div className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-[#E07A5F]" />
-            <span className="font-bold text-dark-brown">ترتيب تلقائي</span>
-            <span className="rounded-full bg-[#E8A87C]/20 px-2 py-0.5 text-[10px] font-bold text-[#9B4B5A]">موصى به</span>
+            <span className="font-bold text-dark-brown">{t("admin.pdfMenu.layout.auto")}</span>
+            <span className="rounded-full bg-[#E8A87C]/20 px-2 py-0.5 text-[10px] font-bold text-[#9B4B5A]">{t("admin.pdfMenu.recommended")}</span>
           </div>
-          <p className="mt-2 text-sm text-coffee/55">دع النظام يرتب الصفحات والفئات بأفضل شكل</p>
+          <p className="mt-2 text-sm text-coffee/55">{t("admin.pdfMenu.layout.autoHint")}</p>
         </button>
         <button
           type="button"
@@ -66,16 +63,16 @@ export function StepLayout({
         >
           <div className="flex items-center gap-2">
             <Hand className="h-5 w-5 text-coffee/60" />
-            <span className="font-bold text-dark-brown">ترتيب يدوي</span>
+            <span className="font-bold text-dark-brown">{t("admin.pdfMenu.layout.manual")}</span>
           </div>
-          <p className="mt-2 text-sm text-coffee/55">حدد ترتيب الصفحات والفئات بنفسك</p>
+          <p className="mt-2 text-sm text-coffee/55">{t("admin.pdfMenu.layout.manualHint")}</p>
         </button>
       </div>
 
       {pageOrder.length > 0 && (
         <div className="mt-6 rounded-2xl border border-beige-dark/15 bg-warm-white p-4 shadow-sm">
           <p className="text-sm font-semibold text-dark-brown">
-            تم ترتيب {categoryCount} فئات في {pageOrder.length} صفحات
+            {fillText(t("admin.pdfMenu.layout.summary"), { categories: categoryCount, pages: pageOrder.length })}
           </p>
           <div className="mt-3 space-y-3">
             {pageOrder.map((page, index) => (
@@ -93,12 +90,12 @@ export function StepLayout({
                 }}
               >
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#9B4B5A]">صفحة {index + 1}</span>
+                  <span className="text-xs font-bold text-[#9B4B5A]">{fillText(t("admin.pdfMenu.page"), { n: index + 1 })}</span>
                   <div className="flex gap-1">
-                    <button type="button" className="rounded-lg bg-warm-white p-1" aria-label="تحريك للأعلى" onClick={() => onMovePage(index, -1)}>
+                    <button type="button" className="rounded-lg bg-warm-white p-1" aria-label={t("admin.pdfMenu.moveUp")} onClick={() => onMovePage(index, -1)}>
                       <ChevronUp className="h-4 w-4" />
                     </button>
-                    <button type="button" className="rounded-lg bg-warm-white p-1" aria-label="تحريك للأسفل" onClick={() => onMovePage(index, 1)}>
+                    <button type="button" className="rounded-lg bg-warm-white p-1" aria-label={t("admin.pdfMenu.moveDown")} onClick={() => onMovePage(index, 1)}>
                       <ChevronDown className="h-4 w-4" />
                     </button>
                   </div>
@@ -115,13 +112,13 @@ export function StepLayout({
                       {pageOrder.length > 1 && (
                         <select
                           className="bg-transparent text-[10px] text-coffee/50"
-                          aria-label="نقل إلى صفحة"
+                          aria-label={t("admin.pdfMenu.moveToPage")}
                           value={index}
                           onChange={(e) => onMoveCategory(index, id, Number(e.target.value))}
                         >
                           {pageOrder.map((_, i) => (
                             <option key={i} value={i}>
-                              نقل إلى صفحة {i + 1}
+                              {fillText(t("admin.pdfMenu.moveToPageN"), { n: i + 1 })}
                             </option>
                           ))}
                         </select>
@@ -136,8 +133,8 @@ export function StepLayout({
       )}
 
       <details className="mt-5 rounded-2xl border border-beige-dark/15 bg-warm-white p-4">
-        <summary className="cursor-pointer text-sm font-semibold text-coffee/70">إعدادات متقدمة</summary>
-        <p className="mt-2 text-xs text-coffee/45">حجم كل فئة داخل الصفحة. اتركه تلقائيًا إن لم تكن بحاجة لتعديل.</p>
+        <summary className="cursor-pointer text-sm font-semibold text-coffee/70">{t("admin.pdfMenu.advanced")}</summary>
+        <p className="mt-2 text-xs text-coffee/45">{t("admin.pdfMenu.layout.sizesHint")}</p>
         <div className="mt-3 space-y-2">
           {pageOrder.flatMap((p) => p.categoryIds).map((id) => (
             <label key={id} className="flex items-center justify-between gap-3 text-sm">
@@ -148,8 +145,8 @@ export function StepLayout({
                 onChange={(e) => onCategorySize(id, e.target.value as PdfPageSize)}
               >
                 {SIZES.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.label}
+                  <option key={s} value={s}>
+                    {t(`admin.pdfMenu.size.${s}`)}
                   </option>
                 ))}
               </select>

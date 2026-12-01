@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import { useLocale } from "@/components/providers/locale-provider";
+import { resolveMenuLanguage } from "@/lib/pdf-menu/menu-language";
 import { useAllCategories, useAllProducts } from "@/hooks/useProducts";
 import { useSettings } from "@/hooks/useSettings";
 import { getLocalizedName } from "@/lib/i18n/localized-content";
@@ -24,7 +25,7 @@ import {
 import { makeQrDataUrl } from "@/lib/pdf-menu/qr";
 import { getPublicOrderUrl } from "@/lib/site-url";
 import type { AppSettings } from "@/services/settingsService";
-import { exportMenuPdf, PDF_EXPORT_USER_ERROR } from "../pdf-exporter";
+import { exportMenuPdf } from "../pdf-exporter";
 import { A4Stage } from "../a4-stage";
 import { MenuPageRenderer } from "../menu-page-renderer";
 import { StepCategories } from "./step-categories";
@@ -32,14 +33,9 @@ import { StepProducts } from "./step-products";
 import { StepLayout } from "./step-layout";
 import { StepDesign } from "./step-design";
 import { StepPreview } from "./step-preview";
+import { fillText, wizardCategoryNames } from "./wizard-text";
 
-const STEPS: { id: WizardStep; label: string }[] = [
-  { id: 1, label: "الفئات" },
-  { id: 2, label: "المنتجات" },
-  { id: 3, label: "الترتيب" },
-  { id: 4, label: "التصميم" },
-  { id: 5, label: "المعاينة" },
-];
+const STEPS: WizardStep[] = [1, 2, 3, 4, 5];
 
 const FALLBACK_SETTINGS: AppSettings = {
   storeName: BRAND.name,
@@ -65,7 +61,7 @@ const FALLBACK_SETTINGS: AppSettings = {
 };
 
 export function PdfMenuWizard() {
-  const { locale } = useLocale();
+  const { locale, t, dir } = useLocale();
   const { categories } = useAllCategories();
   const { products } = useAllProducts();
   const { settings } = useSettings();
@@ -133,22 +129,27 @@ export function PdfMenuWizard() {
     return counts;
   }, [products]);
 
+  // The printed menu's language: picked in the design step, else the interface language.
+  const menuLanguage = resolveMenuLanguage(draft, locale);
+  const menuDraft = useMemo(() => ({ ...draft, menuLanguage }), [draft, menuLanguage]);
+
   const packedCats = useMemo(
-    () => selectedCategoriesWithProducts(draft, liveCategories, products, locale),
-    [draft, liveCategories, products, locale]
+    () => selectedCategoriesWithProducts(draft, liveCategories, products, menuLanguage),
+    [draft, liveCategories, products, menuLanguage]
   );
 
   const built = useMemo(
-    () => buildWizardPages(draft, packedCats, appSettings, qrDataUrl, orderUrl),
-    [draft, packedCats, appSettings, qrDataUrl, orderUrl]
+    () => buildWizardPages(menuDraft, packedCats, appSettings, qrDataUrl, orderUrl),
+    [menuDraft, packedCats, appSettings, qrDataUrl, orderUrl]
   );
 
   const categoryNames = useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const c of liveCategories) map[c.id] = getLocalizedName(c, locale);
-    for (const c of packedCats) map[c.setting.categoryId] = c.category.name;
-    return map;
-  }, [liveCategories, locale, packedCats]);
+    // In the interface language, like steps 1–2 (the printed menu has its own language).
+    const interfaceNames: Record<string, string> = {};
+    for (const c of liveCategories) interfaceNames[c.id] = getLocalizedName(c, locale);
+    const ids = [...packedCats.map((c) => c.setting.categoryId), ...draft.pageOrder.flatMap((slot) => slot.categoryIds)];
+    return wizardCategoryNames(interfaceNames, ids, locale);
+  }, [liveCategories, locale, packedCats, draft.pageOrder]);
 
   const selectedProductCount = useMemo(() => {
     const excluded = new Set(draft.excludedProductIds);
@@ -231,7 +232,7 @@ export function PdfMenuWizard() {
       if (draft.showQr) {
         const qr = qrDataUrl || (await makeQrDataUrl(orderUrl));
         if (!qrDataUrl && qr) {
-          const rebuilt = buildWizardPages(draft, packedCats, appSettings, qr, orderUrl);
+          const rebuilt = buildWizardPages(menuDraft, packedCats, appSettings, qr, orderUrl);
           pages = rebuilt.pages;
           template = rebuilt.menuTemplate;
         }
@@ -239,57 +240,57 @@ export function PdfMenuWizard() {
       const result = await exportMenuPdf(pages, template);
       setExportSuccess(true);
       if (result.overflowPages > 0) {
-        setExportWarning("بعض الصفحات ما زالت تفيض. تم نقل المنتجات إلى صفحات جديدة حيث أمكن.");
+        setExportWarning(t("admin.pdfMenu.export.overflow"));
       } else if (result.reflowedPages > 0) {
-        setExportWarning("تم نقل منتجات إلى الصفحة التالية حتى يظهر الوصف كاملاً");
+        setExportWarning(t("admin.pdfMenu.export.reflowed"));
       } else if (result.failedImages > 0) {
-        setExportWarning(`تعذر تحميل ${result.failedImages} صور وتم استخدام التصميم البديل`);
+        setExportWarning(fillText(t("admin.pdfMenu.export.failedImages"), { count: result.failedImages }));
       }
       window.setTimeout(() => setExportSuccess(false), 3500);
     } catch (error) {
-      setExportError(PDF_EXPORT_USER_ERROR);
+      setExportError(t("admin.pdfMenu.export.error"));
     } finally {
       setExporting(false);
     }
   };
 
   if (!ready) {
-    return <div className="p-8 text-sm text-coffee/50">جاري التحميل...</div>;
+    return <div className="p-8 text-sm text-coffee/50">{t("admin.pdfMenu.loading")}</div>;
   }
 
   const showSidePreview = draft.currentStep >= 3 && built.pages.length > 0;
   const previewPage = built.pages[draft.showCover ? 1 : 0] ?? built.pages[0];
 
   return (
-    <div className="-mx-4 -my-6 theme-light-island flex min-h-[calc(100vh-8rem)] flex-col bg-[#FFF8F3] md:-mx-6 md:-my-8" dir="rtl">
+    <div className="-mx-4 -my-6 theme-light-island flex min-h-[calc(100vh-8rem)] flex-col bg-[#FFF8F3] md:-mx-6 md:-my-8" dir={dir}>
       <header className="border-b border-beige-dark/15 bg-white/80 px-4 py-4 backdrop-blur-sm sm:px-6">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold text-[#A8472A]">قائمة PDF</p>
-            <h1 className="text-xl font-bold text-dark-brown">أنشئ قائمتك في خطوات بسيطة</h1>
+            <p className="text-xs font-semibold text-[#A8472A]">{t("admin.pdfMenu.kicker")}</p>
+            <h1 className="text-xl font-bold text-dark-brown">{t("admin.pdfMenu.title")}</h1>
           </div>
           <span className={cn("text-xs font-medium text-coffee/45 transition-opacity", savedFlash ? "opacity-100" : "opacity-0")}>
-            تم الحفظ تلقائيًا
+            {t("admin.pdfMenu.autosaved")}
           </span>
         </div>
         <ol className="mt-4 flex items-center gap-1 overflow-x-auto">
           {STEPS.map((step, i) => {
-            const active = draft.currentStep === step.id;
-            const done = draft.currentStep > step.id;
+            const active = draft.currentStep === step;
+            const done = draft.currentStep > step;
             return (
-              <li key={step.id} className="flex min-w-0 flex-1 items-center gap-1">
+              <li key={step} className="flex min-w-0 flex-1 items-center gap-1">
                 <button
                   type="button"
-                  onClick={() => (done || active ? goTo(step.id) : undefined)}
+                  onClick={() => (done || active ? goTo(step) : undefined)}
                   className={cn(
                     "flex w-full items-center gap-2 rounded-full px-2 py-1.5 text-xs font-semibold sm:px-3",
                     active ? "bg-[#E8A87C] text-espresso" : done ? "bg-[#FFF0E8] text-[#9B4B5A]" : "bg-beige/40 text-coffee/40"
                   )}
                 >
                   <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px]", active ? "bg-espresso/10" : "bg-white/70")}>
-                    {done ? <Check className="h-3.5 w-3.5" /> : step.id}
+                    {done ? <Check className="h-3.5 w-3.5" /> : step}
                   </span>
-                  <span className="truncate">{step.label}</span>
+                  <span className="truncate">{t(`admin.pdfMenu.step.${step}`)}</span>
                 </button>
                 {i < STEPS.length - 1 && <span className="hidden h-px w-3 shrink-0 bg-beige-dark/30 sm:block" />}
               </li>
@@ -312,7 +313,7 @@ export function PdfMenuWizard() {
                   ...next,
                   pageOrder:
                     next.layoutMode === "auto"
-                      ? syncPageOrder(next, selectedCategoriesWithProducts(next, liveCategories, products, locale))
+                      ? syncPageOrder(next, selectedCategoriesWithProducts(next, liveCategories, products, menuLanguage))
                       : next.pageOrder
                           .map((slot) => ({ ...slot, categoryIds: slot.categoryIds.filter((id) => ids.includes(id)) }))
                           .filter((slot) => slot.categoryIds.length > 0),
@@ -333,7 +334,7 @@ export function PdfMenuWizard() {
                   ...next,
                   pageOrder:
                     next.layoutMode === "auto"
-                      ? syncPageOrder(next, selectedCategoriesWithProducts(next, liveCategories, products, locale))
+                      ? syncPageOrder(next, selectedCategoriesWithProducts(next, liveCategories, products, menuLanguage))
                       : next.pageOrder,
                 });
               }}
@@ -349,7 +350,7 @@ export function PdfMenuWizard() {
               categorySizes={draft.categorySizes}
               onCategorySize={(id, size) => {
                 const next = { ...draft, categorySizes: { ...draft.categorySizes, [id]: size } };
-                setDraft({ ...next, pageOrder: syncPageOrder(next, selectedCategoriesWithProducts(next, liveCategories, products, locale)) });
+                setDraft({ ...next, pageOrder: syncPageOrder(next, selectedCategoriesWithProducts(next, liveCategories, products, menuLanguage)) });
               }}
               onMovePage={movePage}
               onMoveCategory={moveCategory}
@@ -358,10 +359,16 @@ export function PdfMenuWizard() {
           {draft.currentStep === 4 && (
             <StepDesign
               draft={draft}
+              menuLanguage={menuLanguage}
               logoUrl={draft.logoOverrideUrl || appSettings.logoUrl}
               hasOrderUrl={Boolean(orderUrl)}
               categoryNames={categoryNames}
               onChange={patch}
+              onMenuLanguage={(language) => {
+                // Descriptions differ in length per language, so the pages are laid out again.
+                const next = { ...draft, menuLanguage: language };
+                setDraft({ ...next, pageOrder: syncPageOrder(next, selectedCategoriesWithProducts(next, liveCategories, products, language)) });
+              }}
             />
           )}
           {draft.currentStep === 5 && (
@@ -374,14 +381,14 @@ export function PdfMenuWizard() {
             />
           )}
           {exportError && <p className="mt-3 text-sm text-red-600">{exportError}</p>}
-          {exportSuccess && <p className="mt-3 text-sm text-emerald-700">تم إنشاء ملف PDF بنجاح</p>}
+          {exportSuccess && <p className="mt-3 text-sm text-emerald-700">{t("admin.pdfMenu.export.success")}</p>}
           {exportWarning && <p className="mt-3 text-sm text-amber-700">{exportWarning}</p>}
         </div>
 
         {showSidePreview && previewPage && draft.currentStep !== 5 && (
           <aside className="hidden lg:block">
             <div className="sticky top-4 overflow-hidden rounded-2xl border border-beige-dark/15 bg-warm-white p-3 shadow-sm">
-              <p className="mb-2 text-center text-xs font-semibold text-coffee/50">معاينة مباشرة</p>
+              <p className="mb-2 text-center text-xs font-semibold text-coffee/50">{t("admin.pdfMenu.livePreview")}</p>
               <A4Stage>
                 <MenuPageRenderer page={previewPage} menuTemplate={built.menuTemplate} mode="preview" />
               </A4Stage>
@@ -398,7 +405,7 @@ export function PdfMenuWizard() {
             disabled={draft.currentStep === 1}
             className="h-11 rounded-2xl px-4 text-sm font-semibold text-coffee disabled:opacity-30"
           >
-            السابق
+            {t("admin.pdfMenu.back")}
           </button>
           {draft.currentStep < 5 ? (
             <button
@@ -407,7 +414,7 @@ export function PdfMenuWizard() {
               disabled={!canContinue}
               className="h-11 min-w-[140px] rounded-2xl bg-[#E8A87C] px-6 text-sm font-bold text-espresso shadow-sm hover:bg-[#de9a6c] disabled:opacity-40"
             >
-              متابعة
+              {t("admin.pdfMenu.continue")}
             </button>
           ) : (
             <button
@@ -416,7 +423,7 @@ export function PdfMenuWizard() {
               disabled={exporting || built.pages.length === 0}
               className="h-11 min-w-[140px] rounded-2xl bg-[#E8A87C] px-6 text-sm font-bold text-espresso shadow-sm hover:bg-[#de9a6c] disabled:opacity-40"
             >
-              {exporting ? "جارٍ إنشاء ملف PDF..." : "تصدير PDF"}
+              {exporting ? t("admin.pdfMenu.exporting") : t("admin.pdfMenu.export")}
             </button>
           )}
         </div>

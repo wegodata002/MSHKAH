@@ -237,6 +237,8 @@ export interface PdfMenuDraft {
   categorySizes: Record<string, PdfPageSize>;
   logoOverrideUrl: string;
   pageTemplateOverrides: Record<string, PageTemplateId>;
+  /** Language of the printed menu, picked in the wizard; null = the admin's interface language. */
+  menuLanguage: PdfLanguage | null;
 }
 
 export const DEFAULT_CUSTOM_COLORS: PdfMenuCustomColors = {
@@ -262,6 +264,7 @@ export const DEFAULT_PDF_DRAFT: PdfMenuDraft = {
   categorySizes: {},
   logoOverrideUrl: "",
   pageTemplateOverrides: {},
+  menuLanguage: null,
 };
 
 export const DEFAULT_CATEGORY_SETTING: Omit<PdfMenuCategorySetting, "id" | "templateId" | "categoryId" | "sortOrder"> = {

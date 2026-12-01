@@ -2,12 +2,14 @@
 
 import { useMemo, useState } from "react";
 import { Check } from "lucide-react";
+import { useLocale } from "@/components/providers/locale-provider";
 import { cn } from "@/lib/utils";
 import type { Category, Product } from "@/types";
 import { getLocalizedName } from "@/lib/i18n/localized-content";
 import type { Locale } from "@/lib/i18n/types";
 import { formatMenuPrice } from "@/lib/pdf-menu/a4";
 import { SafeMenuImage } from "../safe-menu-image";
+import { fillText } from "./wizard-text";
 
 interface StepProductsProps {
   categories: Category[];
@@ -26,6 +28,7 @@ export function StepProducts({
   locale,
   onChangeExcluded,
 }: StepProductsProps) {
+  const { t } = useLocale();
   const [query, setQuery] = useState("");
   const excluded = new Set(excludedProductIds);
 
@@ -56,12 +59,12 @@ export function StepProducts({
 
   return (
     <div>
-      <h2 className="text-2xl font-bold text-dark-brown">اختر المنتجات التي ستظهر في القائمة</h2>
-      <p className="mt-1 text-sm text-coffee/55">إلغاء التحديد يخفي المنتج من الـ PDF فقط — لا يُحذف من المتجر.</p>
+      <h2 className="text-2xl font-bold text-dark-brown">{t("admin.pdfMenu.products.title")}</h2>
+      <p className="mt-1 text-sm text-coffee/55">{t("admin.pdfMenu.products.hint")}</p>
       <input
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="ابحث عن منتج..."
+        placeholder={t("admin.pdfMenu.products.search")}
         className="mt-4 w-full rounded-2xl border border-beige-dark/15 bg-warm-white px-4 py-3 text-sm outline-none focus:border-[#E8A87C]"
       />
 
@@ -74,11 +77,11 @@ export function StepProducts({
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="font-bold text-dark-brown">{getLocalizedName(cat, locale)}</h3>
-                  <p className="text-xs text-coffee/50">{selectedCount} / {items.length} منتجات مختارة</p>
+                  <p className="text-xs text-coffee/50">{fillText(t("admin.pdfMenu.products.selected"), { selected: selectedCount, total: items.length })}</p>
                 </div>
                 <div className="flex gap-2">
-                  <button type="button" className="text-xs font-semibold text-[#9B4B5A]" onClick={() => setCategoryAll(items.map((p) => p.id), true)}>تحديد الكل</button>
-                  <button type="button" className="text-xs font-semibold text-coffee/50" onClick={() => setCategoryAll(items.map((p) => p.id), false)}>إلغاء تحديد الكل</button>
+                  <button type="button" className="text-xs font-semibold text-[#9B4B5A]" onClick={() => setCategoryAll(items.map((p) => p.id), true)}>{t("admin.pdfMenu.selectAll")}</button>
+                  <button type="button" className="text-xs font-semibold text-coffee/50" onClick={() => setCategoryAll(items.map((p) => p.id), false)}>{t("admin.pdfMenu.clearAll")}</button>
                 </div>
               </div>
               <div className="space-y-2">

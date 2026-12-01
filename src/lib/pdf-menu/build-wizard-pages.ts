@@ -15,6 +15,7 @@ import type { Locale } from "@/lib/i18n/types";
 import { packCategories, createPageId, makeCoverPage } from "@/lib/pdf-menu/pagination-engine";
 import { getPageTemplate } from "@/lib/pdf-menu/page-templates";
 import { getColorTheme } from "@/lib/pdf-menu/color-themes";
+import { menuDirection, menuTexts, resolveMenuLanguage } from "@/lib/pdf-menu/menu-language";
 import {
   expandCategoriesForDescriptionFit,
   getCategoryPresentation,
@@ -136,20 +137,24 @@ export function buildWizardMenuTemplate(
   qrDataUrl: string,
   orderUrl: string
 ): PdfMenuTemplate {
+  // The wizard passes the menu language it resolved; a draft without one stays Arabic, as before.
+  const language = resolveMenuLanguage(draft, "ar");
+  const texts = menuTexts(language);
+  const businessName = localizedField(settings.storeName, settings.storeNameI18n, language);
   return {
     id: "wizard",
-    name: "قائمة PDF",
+    name: texts.templateName,
     active: true,
-    language: "ar",
-    direction: "rtl",
+    language,
+    direction: menuDirection(language),
     arrangeMode: draft.layoutMode,
     coverSettings: {
       ...DEFAULT_COVER_SETTINGS,
       enabled: draft.showCover,
       logoUrl: draft.showLogo ? draft.logoOverrideUrl || settings.logoUrl : "",
       backgroundUrl: settings.storeImageUrl,
-      businessName: localizedField(settings.storeName, settings.storeNameI18n, "ar"),
-      subtitle: "القائمة",
+      businessName,
+      subtitle: texts.coverSubtitle,
       phone: settings.phone,
       instagram: settings.social.instagram,
       whatsapp: settings.social.whatsapp,
@@ -159,7 +164,7 @@ export function buildWizardMenuTemplate(
     footerSettings: {
       ...DEFAULT_FOOTER_SETTINGS,
       enabled: true,
-      businessName: localizedField(settings.storeName, settings.storeNameI18n, "ar"),
+      businessName,
       phone: settings.phone,
       instagram: settings.social.instagram,
       website: orderUrl,

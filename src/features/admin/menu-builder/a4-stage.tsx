@@ -37,6 +37,7 @@ export function A4Stage({ children, maxWidth, className }: A4StageProps) {
           height: A4_HEIGHT_PX * scale,
           marginInline: "auto",
           overflow: "hidden",
+          position: "relative",
           boxShadow: "0 18px 48px rgba(61, 43, 36, 0.16)",
           background: "#fffaf6",
         }}
@@ -44,6 +45,11 @@ export function A4Stage({ children, maxWidth, className }: A4StageProps) {
         <div
           className="preview-scale"
           style={{
+            // Pinned to the box's left edge: in a right-to-left column a page wider than the box
+            // would otherwise stick out to the left and shrink toward a point outside it (empty preview).
+            position: "absolute",
+            top: 0,
+            left: 0,
             width: A4_WIDTH_PX,
             height: A4_HEIGHT_PX,
             transform: `scale(${scale})`,

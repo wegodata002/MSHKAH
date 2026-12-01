@@ -2,7 +2,8 @@
 
 import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
 import type { MenuPage, PageTemplateId, PdfLanguage, PdfMenuCategoryWithProducts, PdfMenuProductView, PdfMenuTemplate } from "@/types/pdf-menu";
-import { A4_HEIGHT_PX, A4_SAFE_PX, A4_WIDTH_PX, MENU_ARABIC_FONT, formatMenuPrice } from "@/lib/pdf-menu/a4";
+import { A4_HEIGHT_PX, A4_SAFE_PX, A4_WIDTH_PX, formatMenuPrice } from "@/lib/pdf-menu/a4";
+import { MENU_PREVIEW_FONTS, menuDirection, menuTexts } from "@/lib/pdf-menu/menu-language";
 import { productDensity, visibleProducts } from "@/lib/pdf-menu/page-content";
 import { hexToRgba, isDarkColor, mixHexWithWhite } from "@/lib/pdf-menu/pdf-safe-color";
 import { hasMenuImageFailed, resolveMenuImageSrc, sanitizeMenuImageUrl } from "@/lib/pdf-menu/menu-image";
@@ -115,6 +116,8 @@ export function MenuPageRenderer({ page, menuTemplate, mode = "preview", debug =
   const products = visibleProducts(page);
   const density = productDensity(products.length);
   const coverBg = isCover ? resolveMenuImageSrc(page.customSettings.backgroundImageUrl, mode) : null;
+  const language: PdfLanguage = menuTemplate?.language ?? "ar";
+  const dir = menuDirection(language);
 
   const pageStyle: CSSProperties = {
     width: A4_WIDTH_PX,
@@ -125,9 +128,9 @@ export function MenuPageRenderer({ page, menuTemplate, mode = "preview", debug =
     color: palette.text,
     fontFamily: isExport
       ? 'Tahoma, "Segoe UI", "Noto Naskh Arabic", Arial, sans-serif'
-      : MENU_ARABIC_FONT,
-    direction: "rtl",
-    textAlign: "right",
+      : MENU_PREVIEW_FONTS[language],
+    direction: dir,
+    textAlign: "start",
     unicodeBidi: "plaintext",
     WebkitPrintColorAdjust: "exact",
     printColorAdjust: "exact" as const,
@@ -141,8 +144,8 @@ export function MenuPageRenderer({ page, menuTemplate, mode = "preview", debug =
       data-page-id={page.id}
       data-template={page.pageTemplateId}
       data-pdf-unconstrain=""
-      lang="ar"
-      dir="rtl"
+      lang={language}
+      dir={dir}
       style={pageStyle}
     >
       <PageAtmosphere
@@ -393,6 +396,7 @@ function CoverBody({
   mode: MenuPageMode;
 }) {
   const cover = menuTemplate?.coverSettings;
+  const texts = menuTexts(useContext(MenuLanguageContext));
   void page;
   return (
     <div
@@ -461,7 +465,7 @@ function CoverBody({
           letterSpacing: 4,
         }}
       >
-        {cover?.subtitle || "القائمة"}
+        {cover?.subtitle || texts.coverSubtitle}
       </p>
       <div style={{ flex: "1.2 1 0" }} />
       {cover?.showQr && cover.qrUrl && (
@@ -480,7 +484,7 @@ function CoverBody({
             timeoutMs={8000}
             style={{ width: 96, height: 96, minWidth: 96, minHeight: 96, margin: "0 auto", display: "block" }}
           />
-          <div style={{ marginTop: 8, fontSize: 12, color: "#3D2B24", fontWeight: 600 }}>امسح للطلب</div>
+          <div style={{ marginTop: 8, fontSize: 12, color: "#3D2B24", fontWeight: 600 }}>{texts.scanToOrder}</div>
         </div>
       )}
       <div style={{ flex: "0.55 1 0" }} />
@@ -691,10 +695,11 @@ function CategoryStack(props: {
   mode: MenuPageMode;
 }) {
   const { page } = props;
+  const texts = menuTexts(useContext(MenuLanguageContext));
   if (page.categories.length === 0) {
     return (
       <div style={{ height: "100%", display: "grid", placeItems: "center", opacity: 0.35, fontSize: 18 }}>
-        صفحة فارغة
+        {texts.emptyPage}
       </div>
     );
   }
@@ -1106,13 +1111,11 @@ function ListProduct({
             <div
               className="product-description"
               data-product-description=""
-              dir="rtl"
               style={{
                 ...PRODUCT_DESCRIPTION_TEXT,
                 fontSize: Math.max(12, presentation.descSize),
                 color: palette.muted,
-                direction: "rtl",
-                textAlign: "right",
+                textAlign: "start",
               }}
             >
               {description}
@@ -1247,14 +1250,12 @@ function CardProduct({
         <div
           className="product-description"
           data-product-description=""
-          dir="rtl"
           style={{
             ...PRODUCT_DESCRIPTION_TEXT,
             fontSize: Math.max(12, presentation.descSize),
             color: palette.muted,
             marginTop: 8,
-            direction: "rtl",
-            textAlign: "right",
+            textAlign: "start",
           }}
         >
           {description}
