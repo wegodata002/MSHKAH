@@ -9,7 +9,7 @@ import { useLocale, useT } from "@/components/providers/locale-provider";
 import { cn } from "@/lib/utils";
 import { staffAudience, type StaffRole } from "@/lib/staff/types";
 import { CourierDeliveries } from "@/features/staff/courier-deliveries";
-import { WaiterTables } from "@/features/staff/waiter-tables";
+import { StaffApp } from "@/features/staff/staff-app";
 
 type Member = { name: string; role: StaffRole; worksToday: boolean };
 type State = { kind: "checking" } | { kind: "pin" } | { kind: "in"; member: Member } | { kind: "device"; name: string };
@@ -182,7 +182,7 @@ export function StaffScreen() {
     };
   }, [audience]);
 
-  const title = t(audience === "waiter" ? "staff.title.waiter" : "staff.title.courier");
+  const title = t(state.kind === "device" ? "staffApp.title" : audience === "waiter" ? "staff.title.waiter" : "staff.title.courier");
   const fullScreen = state.kind === "device" || state.kind === "in";
 
   return (
@@ -206,7 +206,8 @@ export function StaffScreen() {
         ) : state.kind === "in" && state.member.role === "courier" ? (
           <CourierDeliveries name={state.member.name} onSignedOut={() => setState({ kind: "pin" })} />
         ) : state.kind === "device" ? (
-          <WaiterTables onSignedOut={() => setState({ kind: "pin" })} />
+          // Tables, today's orders, new order (StaffApp); the tables tab is <WaiterTables />.
+          <StaffApp deviceName={state.name} onSignedOut={() => setState({ kind: "pin" })} />
         ) : audience === "waiter" ? (
           <ScanWaiterQr />
         ) : (

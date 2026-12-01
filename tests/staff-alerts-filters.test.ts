@@ -98,12 +98,16 @@ describe("admin staff filters", () => {
 
 describe("wiring", () => {
   it("both screens keep checking in the background and alert through the shared hook", () => {
-    for (const file of ["src/features/staff/courier-deliveries.tsx", "src/features/staff/waiter-tables.tsx"]) {
+    // Courier: its own screen. Staff device: one hook in the staff screen, shared by its tabs.
+    for (const file of ["src/features/staff/courier-deliveries.tsx", "src/features/staff/staff-app.tsx"]) {
       const src = read(file);
       expect(src, file).toContain("useWorkAlerts()");
-      expect(src, file).toMatch(/setInterval\(\(\) => void load\(\), (COURIER|WAITER)_POLL_MS\)/);
       expect(src, file).toContain("<SoundButton");
     }
+    for (const file of ["src/features/staff/courier-deliveries.tsx", "src/features/staff/waiter-tables.tsx", "src/features/staff/today-orders.tsx"]) {
+      expect(read(file), file).toMatch(/setInterval\(\(\) => void load\(\), (COURIER|WAITER|TODAY)_POLL_MS\)/);
+    }
+    expect(read("src/features/staff/waiter-tables.tsx")).not.toContain("useWorkAlerts()");
     expect(read("src/features/staff/courier-deliveries.tsx")).toContain("newCourierWork(known.current, list)");
     expect(read("src/features/staff/waiter-tables.tsx")).toContain("newWaiterWork(lastStages.current, json.orders, sentHere.current)");
   });

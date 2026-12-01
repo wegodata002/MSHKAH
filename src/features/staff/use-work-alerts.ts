@@ -108,6 +108,9 @@ export function useWorkAlerts() {
   return { notify, soundReady, enableSound, visible, unseen };
 }
 
+/** One per staff screen, shared by its tabs (one sound, one "turn on sound" button, one title count). */
+export type WorkAlerts = ReturnType<typeof useWorkAlerts>;
+
 /**
  * Keys highlighted on screen for new work: kept while the tab is hidden, and cleared `ms` after the
  * screen is seen (so a courier coming back from another app still sees what is new).

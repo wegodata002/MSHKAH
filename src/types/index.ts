@@ -165,7 +165,7 @@ export interface Order {
   pointsDiscount?: number;
   /** When the points were given back (order cancelled / card payment failed). */
   pointsReleasedAt?: string;
-  paidVia?: "cash_counter" | "courier_cash" | "courier_card" | "waiter_cash" | "waiter_card";
+  paidVia?: "cash_counter" | "counter_card" | "courier_cash" | "courier_card" | "waiter_cash" | "waiter_card";
   /** Who confirmed the payment (staff email, courier or waiter name). */
   paidBy?: string;
   /** Dine-in: who marked it served. */

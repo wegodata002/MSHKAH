@@ -1,0 +1,205 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Armchair, Loader2, PlusCircle, ReceiptText, Tablet } from "lucide-react";
+import { useLocale, useT } from "@/components/providers/locale-provider";
+import { cn } from "@/lib/utils";
+import { tableAreaName, tablesByArea, type DineInTable } from "@/lib/fulfillment/settings";
+import { WaiterTables } from "@/features/staff/waiter-tables";
+import { WaiterNewOrder } from "@/features/staff/waiter-new-order";
+import { TodayOrders } from "@/features/staff/today-orders";
+import { SoundButton } from "@/features/staff/sound-button";
+// The screen stays on through the tables tab (always mounted): useScreenWakeLock there.
+import { useWorkAlerts } from "@/features/staff/use-work-alerts";
+
+export type StaffTab = "tables" | "orders" | "new";
+const TABS: { id: StaffTab; icon: typeof Armchair }[] = [
+  { id: "tables", icon: Armchair },
+  { id: "orders", icon: ReceiptText },
+  { id: "new", icon: PlusCircle },
+];
+/** The tab this device opens on (kept on the device). */
+export const STAFF_TAB_KEY = "mishkat-staff-tab";
+
+/** "New order" tab: pick a table, then the same order form as from a table. */
+function NewOrderTab({ onSignedOut, onSent }: { onSignedOut: () => void; onSent: (orderNumber: string) => void }) {
+  const t = useT();
+  const { locale } = useLocale();
+  const [data, setData] = useState<{ tables: DineInTable[]; dineInEnabled: boolean } | null>(null);
+  const [table, setTable] = useState<DineInTable | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/staff/tables", { cache: "no-store" })
+      .then(async (res) => {
+        if (res.status === 401) return onSignedOut();
+        const json = (await res.json()) as { ok?: boolean; tables?: DineInTable[]; dineInEnabled?: boolean };
+        if (!cancelled && json.ok) setData({ tables: json.tables ?? [], dineInEnabled: json.dineInEnabled !== false });
+      })
+      .catch(() => !cancelled && setData({ tables: [], dineInEnabled: false }));
+    return () => {
+      cancelled = true;
+    };
+  }, [onSignedOut]);
+
+  if (!data) {
+    return (
+      <div className="flex w-full justify-center py-16">
+        <Loader2 className="h-7 w-7 animate-spin text-turquoise" aria-label={t("staff.checking")} />
+      </div>
+    );
+  }
+  if (table) {
+    return (
+      <WaiterNewOrder
+        table={table}
+        onBack={() => setTable(null)}
+        onSignedOut={onSignedOut}
+        onSent={(orderNumber) => {
+          onSent(orderNumber);
+          setTable(null);
+          setNotice(t("waiter.newOrder.sent").replace("{number}", orderNumber));
+        }}
+      />
+    );
+  }
+  return (
+    <section className="w-full" data-new-order-tab aria-labelledby="new-order-title">
+      <h1 id="new-order-title" className="mb-1 font-display text-2xl font-bold text-dark-brown">
+        {t("staffApp.tab.new")}
+      </h1>
+      <p className="mb-4 text-sm text-coffee/65">{t("staffApp.pickTable")}</p>
+      {notice && (
+        <p className="mb-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800" role="status" data-order-sent>
+          {notice}
+        </p>
+      )}
+      {!data.dineInEnabled && <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">{t("waiter.dineInOff")}</p>}
+      {tablesByArea(data.tables).map((group) => (
+        <div key={group.area} className="mb-4">
+          <h2 className="mb-2 text-sm font-bold text-coffee/70">{tableAreaName(group.area, locale)}</h2>
+          <ul className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
+            {group.tables.map((tb) => (
+              <li key={tb.id}>
+                <button
+                  type="button"
+                  disabled={!data.dineInEnabled}
+                  onClick={() => {
+                    setNotice(null);
+                    setTable(tb);
+                  }}
+                  data-pick-table={tb.id}
+                  className="flex h-16 w-full items-center justify-center rounded-2xl border-2 border-beige-dark/40 bg-warm-white text-xl font-bold text-dark-brown shadow-soft disabled:opacity-50"
+                >
+                  {tb.number}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function TabButton({ tab, active, badge, onSelect, children }: { tab: StaffTab; active: boolean; badge: number; onSelect: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={active}
+      aria-controls={`staff-panel-${tab}`}
+      id={`staff-tab-${tab}`}
+      onClick={onSelect}
+      data-staff-tab={tab}
+      className={cn(
+        "relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 text-[11px] font-semibold transition-colors md:flex-none md:py-3 md:text-xs",
+        active ? "text-turquoise dark:text-teal-200 md:bg-turquoise md:text-warm-white dark:md:text-warm-white" : "text-coffee/70 hover:text-dark-brown"
+      )}
+    >
+      {children}
+      {badge > 0 && (
+        <span className="absolute start-1/2 top-0.5 ms-2 min-w-5 rounded-full bg-orange-700 px-1 text-center text-[11px] font-bold leading-5 text-white md:top-1.5" data-tab-badge>
+          {badge}
+        </span>
+      )}
+    </button>
+  );
+}
+
+/**
+ * The staff screen for a device that joined with the staff QR (store iPad, a waiter's phone): one
+ * screen, three tabs — tables, today's orders, new order. One sound for all tabs; every tab keeps
+ * checking in the background so new work still beeps. iPad / desktop: tabs in a side rail; phone: a
+ * bottom bar.
+ */
+export function StaffApp({ deviceName, onSignedOut }: { deviceName: string; onSignedOut: () => void }) {
+  const t = useT();
+  const alerts = useWorkAlerts();
+  const sentHere = useRef<Set<string>>(new Set());
+  const [tab, setTab] = useState<StaffTab>("tables");
+  const [newCount, setNewCount] = useState(0);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(STAFF_TAB_KEY);
+      if (saved === "tables" || saved === "orders" || saved === "new") setTab(saved);
+    } catch {
+      // not kept on this device
+    }
+  }, []);
+  const select = useCallback((next: StaffTab) => {
+    setTab(next);
+    try {
+      window.localStorage.setItem(STAFF_TAB_KEY, next);
+    } catch {
+      // kept for this visit only
+    }
+  }, []);
+
+  const onSent = useCallback((orderNumber: string) => {
+    sentHere.current.add(orderNumber);
+  }, []);
+
+  return (
+    // The rail comes first: on the reading-start side (right in Hebrew / Arabic, left in English).
+    <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col md:flex-row md:gap-5" data-staff-app>
+      <nav
+        aria-label={t("staffApp.tabs")}
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-beige-dark/30 bg-warm-white px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 md:sticky md:top-4 md:inset-auto md:z-auto md:h-fit md:w-28 md:shrink-0 md:rounded-3xl md:border md:p-2 md:shadow-soft"
+      >
+        <div role="tablist" aria-orientation="horizontal" className="flex gap-1 md:flex-col md:gap-2">
+          {TABS.map(({ id, icon: Icon }) => (
+            <TabButton key={id} tab={id} active={tab === id} badge={id === "orders" ? newCount : 0} onSelect={() => select(id)}>
+              <Icon className="h-6 w-6" strokeWidth={tab === id ? 2.2 : 1.8} aria-hidden />
+              {t(`staffApp.tab.${id}`)}
+            </TabButton>
+          ))}
+        </div>
+        <p className="mt-2 hidden items-center justify-center gap-1 text-center text-[11px] text-coffee/60 md:flex" data-device-name>
+          <Tablet className="h-3.5 w-3.5" />
+          {deviceName}
+        </p>
+      </nav>
+
+      <div className="min-w-0 flex-1 pb-28 md:pb-6">
+        <p className="mb-2 flex items-center gap-1 text-xs text-coffee/60 md:hidden" data-device-name>
+          <Tablet className="h-3.5 w-3.5" />
+          {deviceName}
+        </p>
+        {!alerts.soundReady && <SoundButton onEnable={alerts.enableSound} />}
+        {/* Every tab stays mounted (hidden when not shown): each keeps checking and alerting. */}
+        <div role="tabpanel" id="staff-panel-tables" aria-labelledby="staff-tab-tables" hidden={tab !== "tables"}>
+          <WaiterTables onSignedOut={onSignedOut} alerts={alerts} sentHere={sentHere} />
+        </div>
+        <div role="tabpanel" id="staff-panel-orders" aria-labelledby="staff-tab-orders" hidden={tab !== "orders"}>
+          <TodayOrders onSignedOut={onSignedOut} alerts={alerts} sentHere={sentHere} onNewCount={setNewCount} />
+        </div>
+        <div role="tabpanel" id="staff-panel-new" aria-labelledby="staff-tab-new" hidden={tab !== "new"}>
+          {tab === "new" ? <NewOrderTab onSignedOut={onSignedOut} onSent={onSent} /> : null}
+        </div>
+      </div>
+    </div>
+  );
+}
