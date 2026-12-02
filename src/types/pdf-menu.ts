@@ -90,6 +90,10 @@ export interface PdfMenuTemplate {
   language: PdfLanguage;
   direction: PdfDirection;
   arrangeMode: ArrangeMode;
+  /** Wizard text size (1 = as before); menus saved without it draw as before. */
+  fontScale?: number;
+  /** Wizard picture fit; menus saved without it crop as before. */
+  imageFit?: MenuImageFit;
   coverSettings: PdfCoverSettings;
   footerSettings: PdfFooterSettings;
   qrSettings: PdfQrSettings;
@@ -152,6 +156,12 @@ export interface PdfMenuCategoryWithProducts {
   products: PdfMenuProductView[];
   computedSize: number;
   continuation?: boolean;
+  /**
+   * Wizard: the share of a page (%) this part really needs when it shares the page, its box
+   * included. Packing uses it instead of the ¼ ½ ¾ rounding, so two categories go on one page only
+   * when both fit. Menus saved without it pack by `computedSize`, as before.
+   */
+  fitPct?: number;
 }
 
 export interface PdfMenuProductView {
@@ -239,7 +249,20 @@ export interface PdfMenuDraft {
   pageTemplateOverrides: Record<string, PageTemplateId>;
   /** Language of the printed menu, picked in the wizard; null = the admin's interface language. */
   menuLanguage: PdfLanguage | null;
+  /** Text size of the printed menu (names, prices, titles; descriptions never below 12px). */
+  fontScale: MenuFontScale;
+  /** Product and category pictures: cropped to fill the frame, or shown whole. */
+  imageFit: MenuImageFit;
+  /** Categories or "continued" parts taken off the pages in step 3 (ids as in pageOrder). */
+  hiddenPartIds: string[];
+  /** "Continued" parts joined back into the part before them (ids like "<category>__p2"). */
+  mergedPartIds: string[];
 }
+
+export type MenuFontScale = "sm" | "md" | "lg";
+export type MenuImageFit = "cover" | "contain";
+
+export const MENU_FONT_SCALE: Record<MenuFontScale, number> = { sm: 0.9, md: 1, lg: 1.15 };
 
 export const DEFAULT_CUSTOM_COLORS: PdfMenuCustomColors = {
   primary: "#9B4B5A",
@@ -265,6 +288,10 @@ export const DEFAULT_PDF_DRAFT: PdfMenuDraft = {
   logoOverrideUrl: "",
   pageTemplateOverrides: {},
   menuLanguage: null,
+  fontScale: "md",
+  imageFit: "cover",
+  hiddenPartIds: [],
+  mergedPartIds: [],
 };
 
 export const DEFAULT_CATEGORY_SETTING: Omit<PdfMenuCategorySetting, "id" | "templateId" | "categoryId" | "sortOrder"> = {

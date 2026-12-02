@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
 import {
   getMenuImageHealthVersion,
   markMenuImageFailed,
-  resolveMenuImageSrc,
+  menuImageCandidates,
   sanitizeMenuImageUrl,
   subscribeMenuImageHealth,
 } from "@/lib/pdf-menu/menu-image";
@@ -19,9 +19,13 @@ interface SafeMenuImageProps {
   productName?: string;
   style?: CSSProperties;
   className?: string;
-  timeoutMs?: number;
 }
 
+/**
+ * A menu image that never breaks the page: it tries a resized copy first, then the full image, and
+ * hides itself only when both answer with an error. A slow image just keeps loading (was: hidden
+ * and marked failed for the session after 4 s, which emptied "Image focus" of its posters).
+ */
 export function SafeMenuImage({
   src,
   alt = "",
@@ -30,53 +34,41 @@ export function SafeMenuImage({
   productName,
   style,
   className,
-  timeoutMs = 4000,
 }: SafeMenuImageProps) {
-  const resolved = resolveMenuImageSrc(src, mode);
-  const [failed, setFailed] = useState(false);
-  const [current, setCurrent] = useState(resolved);
-
-  const timerRef = useRef(0);
+  const key = `${src ?? ""}|${mode}`;
+  const [state, setState] = useState({ key, attempt: 0 });
+  const attempt = state.key === key ? state.attempt : 0;
 
   useEffect(() => {
-    setFailed(false);
-    setCurrent(resolveMenuImageSrc(src, mode));
-  }, [src, mode]);
+    setState({ key, attempt: 0 });
+  }, [key]);
 
-  useEffect(() => {
-    if (!current) return;
-    timerRef.current = window.setTimeout(() => {
+  const candidates = menuImageCandidates(src, mode);
+  const current = candidates[attempt];
+  if (!current) return null;
+
+  const fail = (reason: "empty" | "load-error") => {
+    const next = attempt + 1;
+    setState({ key, attempt: next });
+    if (next >= candidates.length) {
       const original = sanitizeMenuImageUrl(src);
-      if (original?.startsWith("/") || original?.startsWith("data:")) return;
-      setFailed(true);
-      if (original) markMenuImageFailed(original, { productId, productName, reason: "timeout" });
-    }, timeoutMs);
-    return () => window.clearTimeout(timerRef.current);
-  }, [current, src, productId, productName, timeoutMs]);
-
-  if (!current || failed) return null;
+      if (original) markMenuImageFailed(original, { productId, productName, reason });
+    }
+  };
 
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
+      key={current}
       src={current}
       alt={alt}
       className={className}
       decoding="async"
+      data-menu-image-attempt={attempt}
       onLoad={(event) => {
-        window.clearTimeout(timerRef.current);
-        if (event.currentTarget.naturalWidth === 0) {
-          setFailed(true);
-          const original = sanitizeMenuImageUrl(src);
-          if (original) markMenuImageFailed(original, { productId, productName, reason: "empty" });
-        }
+        if (event.currentTarget.naturalWidth === 0) fail("empty");
       }}
-      onError={() => {
-        window.clearTimeout(timerRef.current);
-        setFailed(true);
-        const original = sanitizeMenuImageUrl(src);
-        if (original) markMenuImageFailed(original, { productId, productName, reason: "load-error" });
-      }}
+      onError={() => fail("load-error")}
       style={{ display: "block", objectFit: "cover", ...style }}
     />
   );

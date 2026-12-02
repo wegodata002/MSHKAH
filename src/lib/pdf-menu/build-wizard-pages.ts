@@ -9,10 +9,10 @@ import type {
   PdfMenuProductView,
   PdfMenuTemplate,
 } from "@/types/pdf-menu";
-import { DEFAULT_CATEGORY_SETTING, DEFAULT_COVER_SETTINGS, DEFAULT_FOOTER_SETTINGS, DEFAULT_QR_SETTINGS } from "@/types/pdf-menu";
+import { DEFAULT_CATEGORY_SETTING, DEFAULT_COVER_SETTINGS, DEFAULT_FOOTER_SETTINGS, DEFAULT_QR_SETTINGS, MENU_FONT_SCALE } from "@/types/pdf-menu";
 import { getLocalizedName } from "@/lib/i18n/localized-content";
 import type { Locale } from "@/lib/i18n/types";
-import { packCategories, createPageId, makeCoverPage } from "@/lib/pdf-menu/pagination-engine";
+import { packCategories, makeCoverPage } from "@/lib/pdf-menu/pagination-engine";
 import { getPageTemplate } from "@/lib/pdf-menu/page-templates";
 import { getColorTheme } from "@/lib/pdf-menu/color-themes";
 import { menuDirection, menuTexts, resolveMenuLanguage } from "@/lib/pdf-menu/menu-language";
@@ -20,6 +20,7 @@ import {
   expandCategoriesForDescriptionFit,
   getCategoryPresentation,
   IMAGE_COVERAGE_THRESHOLD,
+  isContinuationCategoryId,
   sourceCategoryId,
   twoCategoryOrientation,
 } from "@/lib/pdf-menu/presentation";
@@ -38,6 +39,11 @@ function pickPageTemplate(
     return "elegant";
   }
   return globalTemplate;
+}
+
+/** The draft's text size as a factor (1 for a draft saved before text sizes existed). */
+export function draftFontScale(draft: Pick<PdfMenuDraft, "fontScale">): number {
+  return MENU_FONT_SCALE[draft.fontScale] ?? 1;
 }
 
 export function isProductExcluded(draft: PdfMenuDraft, productId: string): boolean {
@@ -84,6 +90,7 @@ export function selectedCategoriesWithProducts(
       templateId: draft.templateId,
       hasCategoryImage: Boolean(cat.image),
       products: catProducts,
+      fontScale: draftFontScale(draft),
     });
     const computedSize =
       sizeOverride && sizeOverride !== "AUTO"
@@ -111,7 +118,34 @@ export function selectedCategoriesWithProducts(
     });
   });
 
-  return expandCategoriesForDescriptionFit(result, draft.templateId);
+  return expandCategoriesForDescriptionFit(result, draft.templateId, {
+    fontScale: draftFontScale(draft),
+    mergedPartIds: draft.mergedPartIds ?? [],
+    partSizes: draft.categorySizes,
+  });
+}
+
+/** Parts the manager took off the pages in step 3. */
+export function hiddenPartSet(draft: Pick<PdfMenuDraft, "hiddenPartIds">): Set<string> {
+  return new Set(draft.hiddenPartIds ?? []);
+}
+
+/** The parts that go on pages (everything selected, minus what was taken off in step 3). */
+export function visibleParts(draft: PdfMenuDraft, cats: PdfMenuCategoryWithProducts[]): PdfMenuCategoryWithProducts[] {
+  const hidden = hiddenPartSet(draft);
+  return cats.filter((c) => !hidden.has(c.setting.categoryId));
+}
+
+/**
+ * A page id that stays the same while the pages do (so a page template picked in step 4 is kept),
+ * and never repeats one already in use.
+ */
+function stablePageId(index: number, categoryIds: string[], taken: Set<string>): string {
+  const base = `wpage_${index + 1}_${categoryIds[0] ?? "empty"}`;
+  let id = base;
+  for (let n = 2; taken.has(id); n++) id = `${base}_${n}`;
+  taken.add(id);
+  return id;
 }
 
 export function autoPackCategoryIds(cats: PdfMenuCategoryWithProducts[]): string[][] {
@@ -148,6 +182,8 @@ export function buildWizardMenuTemplate(
     language,
     direction: menuDirection(language),
     arrangeMode: draft.layoutMode,
+    fontScale: draftFontScale(draft),
+    imageFit: draft.imageFit === "contain" ? "contain" : "cover",
     coverSettings: {
       ...DEFAULT_COVER_SETTINGS,
       enabled: draft.showCover,
@@ -188,28 +224,36 @@ export function buildWizardPages(
   qrDataUrl: string,
   orderUrl: string
 ): { pages: MenuPage[]; menuTemplate: PdfMenuTemplate } {
-  const byId = new Map(cats.map((c) => [c.setting.categoryId, c]));
+  // A part whose earlier parts were all taken off is the first one printed: no "— continued".
+  const seenSources = new Set<string>();
+  const shown = visibleParts(draft, cats).map((c) => {
+    const source = sourceCategoryId(c.setting.categoryId);
+    const first = !seenSources.has(source);
+    seenSources.add(source);
+    return first && c.continuation ? { ...c, continuation: false } : c;
+  });
+  const byId = new Map(shown.map((c) => [c.setting.categoryId, c]));
   const menuTemplate = buildWizardMenuTemplate(draft, settings, qrDataUrl, orderUrl);
   const globalTemplate = draft.templateId;
 
-  let slots = draft.layoutMode === "manual" && draft.pageOrder.length > 0
-    ? draft.pageOrder
-        .map((slot) => ({
-          id: slot.id,
-          cats: slot.categoryIds.map((id) => byId.get(id)).filter((c): c is PdfMenuCategoryWithProducts => Boolean(c)),
-        }))
-        .filter((s) => s.cats.length > 0)
-    : autoPackCategoryIds(cats).map((ids) => ({
-        id: createPageId(),
-        cats: ids.map((id) => byId.get(id)).filter((c): c is PdfMenuCategoryWithProducts => Boolean(c)),
-      }));
+  // The same pages step 3 shows, with the same ids, so a page template picked in step 4 applies in
+  // auto mode too (was: fresh random ids on every build, so those picks were never used).
+  const slots = syncPageOrder(draft, cats)
+    .map((slot) => ({
+      id: slot.id,
+      cats: slot.categoryIds.map((id) => byId.get(id)).filter((c): c is PdfMenuCategoryWithProducts => Boolean(c)),
+    }))
+    .filter((s) => s.cats.length > 0);
 
   const contentPages: MenuPage[] = slots.map((slot, index) => {
     const override = draft.pageTemplateOverrides[slot.id];
     const pageTemplateId = pickPageTemplate(slot.cats, globalTemplate, override);
+    // Side by side only without descriptions: in half-width columns a description runs to many more
+    // lines than the page layout counted (stacked, each keeps the full width it was measured at).
     const sideBySide =
       slot.cats.length === 2 &&
-      twoCategoryOrientation(slot.cats.map((c) => c.products.length)) === "side";
+      twoCategoryOrientation(slot.cats.map((c) => c.products.length)) === "side" &&
+      !slot.cats.some((c) => c.products.some((p) => (p.description ?? "").trim()));
     return {
       id: slot.id,
       pageNumber: 0,
@@ -229,7 +273,7 @@ export function buildWizardPages(
 
   const pages: MenuPage[] = [];
   if (draft.showCover) {
-    const cover = makeCoverPage(menuTemplate.coverSettings);
+    const cover = { ...makeCoverPage(menuTemplate.coverSettings), id: "wpage_cover" };
     cover.customSettings = {
       ...themeSettings(draft, true),
       backgroundImageUrl: menuTemplate.coverSettings.backgroundUrl || "",
@@ -248,7 +292,8 @@ export function buildWizardPages(
 }
 
 export function draftFromPackedPages(cats: PdfMenuCategoryWithProducts[]): PdfMenuDraft["pageOrder"] {
-  return autoPackCategoryIds(cats).map((ids) => ({ id: createPageId(), categoryIds: ids }));
+  const taken = new Set<string>();
+  return autoPackCategoryIds(cats).map((ids, index) => ({ id: stablePageId(index, ids, taken), categoryIds: ids }));
 }
 
 export function prunePageOrder(pageOrder: PdfMenuDraft["pageOrder"], selectedIds: string[]): PdfMenuDraft["pageOrder"] {
@@ -261,25 +306,61 @@ export function prunePageOrder(pageOrder: PdfMenuDraft["pageOrder"], selectedIds
     .filter((slot) => slot.categoryIds.length > 0);
 }
 
+/**
+ * The pages for the current draft. Returns `draft.pageOrder` itself when nothing changed (so the
+ * wizard can compare by reference).
+ *  - auto: packed again from the parts on pages; page ids are kept by position.
+ *  - manual: the manager's pages as they are. Parts that no longer exist leave; a part that is new
+ *    (a category added, a part split off again) gets its own page: a "continued" part right after
+ *    the page of the part before it, anything else at the end. A part taken off the pages keeps its
+ *    place in the order, so "return" puts it back where it was.
+ */
 export function syncPageOrder(draft: PdfMenuDraft, cats: PdfMenuCategoryWithProducts[]): PdfMenuDraft["pageOrder"] {
-  const ids = cats.map((c) => c.setting.categoryId);
+  const hidden = hiddenPartSet(draft);
   if (draft.layoutMode === "auto" || draft.pageOrder.length === 0) {
-    const packed = autoPackCategoryIds(cats);
+    const packed = autoPackCategoryIds(visibleParts(draft, cats));
     if (
       packed.length === draft.pageOrder.length &&
       packed.every((group, i) => draft.pageOrder[i]?.categoryIds.join(",") === group.join(","))
     ) {
       return draft.pageOrder;
     }
-    return packed.map((categoryIds, index) => ({
-      id: draft.pageOrder[index]?.id ?? createPageId(),
-      categoryIds,
-    }));
+    const taken = new Set<string>();
+    return packed.map((categoryIds, index) => {
+      const kept = draft.pageOrder[index]?.id;
+      if (kept && !taken.has(kept)) {
+        taken.add(kept);
+        return { id: kept, categoryIds };
+      }
+      return { id: stablePageId(index, categoryIds, taken), categoryIds };
+    });
   }
-  const pruned = prunePageOrder(draft.pageOrder, ids);
+  const ids = cats.map((c) => c.setting.categoryId);
+  const allowed = new Set(ids);
+  const pruned = draft.pageOrder
+    .map((slot) => ({ ...slot, categoryIds: slot.categoryIds.filter((id) => allowed.has(id)) }))
+    .filter((slot) => slot.categoryIds.length > 0);
   const known = new Set(pruned.flatMap((p) => p.categoryIds));
-  const extra = ids
-    .filter((id) => !known.has(id))
-    .map((id) => ({ id: createPageId(), categoryIds: [id] }));
-  return [...pruned, ...extra];
+  const missing = ids.filter((id) => !known.has(id) && !hidden.has(id));
+  const unchanged =
+    missing.length === 0 &&
+    pruned.length === draft.pageOrder.length &&
+    pruned.every((slot, i) => slot.categoryIds.length === draft.pageOrder[i]?.categoryIds.length);
+  if (unchanged) return draft.pageOrder;
+
+  const taken = new Set(pruned.map((p) => p.id));
+  const out = [...pruned];
+  for (const id of missing) {
+    const slot = { id: stablePageId(out.length, [id], taken), categoryIds: [id] };
+    if (isContinuationCategoryId(id)) {
+      const before = ids[ids.indexOf(id) - 1];
+      const at = before ? out.findIndex((p) => p.categoryIds.includes(before)) : -1;
+      if (at >= 0) {
+        out.splice(at + 1, 0, slot);
+        continue;
+      }
+    }
+    out.push(slot);
+  }
+  return out;
 }
