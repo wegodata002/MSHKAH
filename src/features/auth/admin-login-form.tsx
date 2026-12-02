@@ -136,7 +136,10 @@ export function AdminLoginForm() {
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete="current-password"
                   // Room for the show/hide icon on the end side (right in English, left in he/ar).
-                  className="pe-11"
+                  // Edge adds its own eye inside password fields while typing: hidden here (we have
+                  // ours), it sat next to the text and to our eye — two eyes, colliding with the text.
+                  className="pe-11 [&::-ms-reveal]:hidden [&::-ms-clear]:hidden"
+                  data-own-reveal=""
                   required
                 />
                 <button
@@ -144,7 +147,9 @@ export function AdminLoginForm() {
                   onClick={() => setShowPassword(!showPassword)}
                   aria-label={showPassword ? t("admin.hidePassword", "Hide password") : t("admin.showPassword", "Show password")}
                   aria-pressed={showPassword}
-                  className="absolute end-3 top-1/2 -translate-y-1/2 rounded p-0.5 text-coffee/40 hover:text-coffee/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-turquoise/40"
+                  // 36px tap area (was ~20px), inside the field's 44px end padding.
+                  className="absolute end-1 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg text-coffee/40 hover:text-coffee/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-turquoise/40 dark:text-ivory/50 dark:hover:text-ivory/80"
+                  data-password-toggle=""
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
