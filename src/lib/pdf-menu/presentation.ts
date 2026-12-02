@@ -1,4 +1,4 @@
-import type { PageTemplateId, PdfLanguage, PdfMenuCategoryWithProducts, PdfMenuProductView } from "@/types/pdf-menu";
+import type { PageTemplateId, PdfLanguage, PdfMenuCategoryWithProducts, PdfMenuProductView, PdfPageSize } from "@/types/pdf-menu";
 
 export const IMAGE_COVERAGE_THRESHOLD = 0.7;
 export const PAGE_BODY_HEIGHT_PX = 980;
@@ -38,6 +38,12 @@ export interface CategoryPresentation {
   preferList: boolean;
   avgDescLen: number;
   maxDescLen: number;
+  /** Card size for card layouts (picture height, description lines, columns). */
+  card: CardMetrics;
+  /** List layouts in a size picked in "Advanced": descriptions cut to this many lines (null = full). */
+  listDescLines: number | null;
+  /** Characters per description line the list estimate used. */
+  listCharsPerLine: number;
 }
 
 export interface CategoryPresentationInput {
@@ -52,6 +58,127 @@ export interface CategoryPresentationInput {
   forceList?: boolean;
   products?: PdfMenuProductView[];
   narrow?: boolean;
+  /** Wizard text size: 0.9 / 1 / 1.15 (default 1). Scales the type and the height estimate together. */
+  fontScale?: number;
+  /** Space a size picked in "Advanced" gives the category (px); cards get denser to fit it. */
+  budgetPx?: number;
+}
+
+/**
+ * Product cards (Image focus, Colorful): fixed picture height and a description cut to a few lines,
+ * so the page holds the grid the template shows. Measured on the 690px page body: two cards across
+ * ≈ 300px of text each, three ≈ 190px; characters per line are on the safe (narrow) side, so a cut
+ * text never runs past its lines. `narrow` = a card in half a page (two categories side by side).
+ */
+export interface CardMetrics {
+  columns: 1 | 2 | 3;
+  imageHeight: number;
+  charsPerLine: number;
+  descLines: number;
+}
+
+const ONE = (imageHeight: number, descLines: number): CardMetrics => ({ columns: 1, imageHeight, charsPerLine: 80, descLines });
+const TWO = (imageHeight: number, descLines: number): CardMetrics => ({ columns: 2, imageHeight, charsPerLine: 38, descLines });
+const THREE = (imageHeight: number, descLines: number): CardMetrics => ({ columns: 3, imageHeight, charsPerLine: 22, descLines });
+
+/**
+ * Card sizes from largest to smallest. A size picked in "Advanced" takes the first one that fits its
+ * space, so a smaller space never gets bigger cards: full page = 2×2 with large pictures, three
+ * quarters = still 2×2 with smaller pictures, half = three across, quarter = three across, small.
+ * (Was: straight to three narrow columns whenever 2×2 did not fit, so "large" looked like "half".)
+ */
+export function cardLevels(count: number): CardMetrics[] {
+  // The last level has no description (picture, name, price): it fits a quarter page.
+  if (count <= 1) return [ONE(300, 6), ONE(240, 5), ONE(180, 4), ONE(130, 3), ONE(90, 2), ONE(70, 0)];
+  const two = [TWO(190, 4), TWO(160, 3), TWO(140, 3), TWO(120, 3)];
+  if (count === 2) return [...two, TWO(100, 2), TWO(80, 1), TWO(60, 0)];
+  return [...two, THREE(130, 3), THREE(100, 2), THREE(80, 1), THREE(60, 0)];
+}
+
+/** The largest card size (default when no size is picked). `narrow`: two categories side by side. */
+export function cardMetrics(columns: 1 | 2 | 3, narrow?: boolean): CardMetrics {
+  if (narrow) return { ...TWO(190, 4), columns: 1 };
+  if (columns === 2) return TWO(190, 4);
+  if (columns >= 3) return THREE(130, 3);
+  return ONE(300, 6);
+}
+
+/** Description lines are drawn at least 12px with line-height 1.7. */
+export function cardDescLineHeight(descSize: number): number {
+  return Math.max(DESC_MIN_PX, descSize) * PRODUCT_DESCRIPTION_TEXT.lineHeight;
+}
+
+/**
+ * The description as the card prints it: at most `descLines` lines (by the estimate above), cut at
+ * a word with "…". Done in the text itself (not CSS line-clamp) so the PDF capture shows it too.
+ */
+export function clampCardDescription(text: string, metrics: CardMetrics): string {
+  const source = text.replace(/\r\n/g, "\n").trim();
+  if (!source) return "";
+  const per = Math.max(8, metrics.charsPerLine);
+  const lines = source.split("\n").map((line) => line.trim());
+  const out: string[] = [];
+  let left = metrics.descLines;
+  // Cut `text` to `room` characters at a word when one is near, and end it with "…".
+  const ellipsis = (text: string, room: number) => {
+    const cut = text.length > room ? text.slice(0, room) : text;
+    const space = cut.lastIndexOf(" ");
+    const atWord = text.length > room && space > room * 0.6 ? cut.slice(0, space) : cut;
+    return `${atWord.replace(/[\s,.;:–—-]+$/, "")}…`;
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    const needed = Math.max(1, Math.ceil(line.length / per));
+    if (needed <= left) {
+      left -= needed;
+      if (left === 0 && i < lines.length - 1) {
+        // Out of lines with more text to come: end this line with "…", still within its lines.
+        out.push(ellipsis(line, needed * per - 1));
+        return out.join("\n");
+      }
+      out.push(line);
+      continue;
+    }
+    if (left > 0) out.push(ellipsis(line, left * per - 1));
+    else if (out.length > 0) out.push(ellipsis(out.pop()!, per - 1));
+    return out.join("\n");
+  }
+  return out.join("\n");
+}
+
+/** One card's height (picture, name, price, cut description, padding), as CardProduct draws it. */
+export function estimateCardHeight(
+  product: Pick<PdfMenuProductView, "name" | "description">,
+  metrics: CardMetrics,
+  sizes: { nameSize: number; descSize: number }
+): number {
+  const nameLines = Math.max(1, estimateLines(product.name || "", Math.max(10, Math.round(metrics.charsPerLine * 0.7))));
+  const desc = clampCardDescription(product.description ?? "", metrics);
+  const descLines = desc ? estimateLines(desc, metrics.charsPerLine) : 0;
+  const padding = desc ? 32 : 20;
+  const descBlock = desc ? 8 + descLines * cardDescLineHeight(sizes.descSize) : 0;
+  return Math.ceil(padding + 2 + metrics.imageHeight + 10 + nameLines * sizes.nameSize * 1.35 + descBlock);
+}
+
+/** Rows of `perRow` cards; each row is as tall as its tallest card. */
+export function cardGridHeight(
+  products: Pick<PdfMenuProductView, "name" | "description">[],
+  metrics: CardMetrics,
+  sizes: { nameSize: number; descSize: number; rowGap: number },
+  perRow: number
+): number {
+  let total = 0;
+  for (let i = 0; i < products.length; i += perRow) {
+    const row = products.slice(i, i + perRow).map((p) => estimateCardHeight(p, metrics, sizes));
+    total += Math.max(...row) + (i > 0 ? sizes.rowGap : 0);
+  }
+  return total;
+}
+
+/** A sane text-size factor (anything odd counts as 1). */
+export function clampFontScale(value: unknown): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0.8 && n <= 1.3 ? n : 1;
 }
 
 export interface ProductHeightSettings {
@@ -153,11 +280,18 @@ export function estimateLines(text: string, charsPerLine: number): number {
   }, 0);
 }
 
+/**
+ * Characters per description line in a list, a safe ~25% under what the page really holds
+ * (measured on the live menu in he / ar / en: one column ≥ 63, two columns ≥ 28; the PDF font is a
+ * little wider). Was 34 / 18, about half the real width, so short categories split onto a second
+ * page ("מבצעים — המשך" for 3 products). The PDF export still checks every page and moves a product
+ * on if a page ever overflows.
+ */
 export function charsPerLineForColumns(columns: 1 | 2 | 3, narrow?: boolean): number {
-  if (narrow) return 22;
-  if (columns <= 1) return 34;
-  if (columns >= 3) return 14;
-  return 18;
+  if (narrow) return 24;
+  if (columns <= 1) return 52;
+  if (columns >= 3) return 16;
+  return 26;
 }
 
 export function estimateProductHeight(
@@ -166,7 +300,10 @@ export function estimateProductHeight(
 ): number {
   const copy = getProductPresentation(product);
   const chars = charsPerLineForColumns(settings.columns, settings.narrow);
-  const nameLines = Math.max(1, estimateLines(product.name || "", Math.max(12, chars - 8)));
+  // Names are bigger and bold, and share the line with the price: fewer characters per line than a
+  // description (measured: "Special Offer: 02 Mishkat Morning" takes 4 lines in two columns).
+  const nameChars = Math.max(8, Math.floor(chars * (DESC_MIN_PX / Math.max(DESC_MIN_PX, settings.nameSize)) * 0.85) - 5);
+  const nameLines = Math.max(1, estimateLines(product.name || "", nameChars));
   const descLines = copy.hasDescription ? estimateLines(product.description || "", chars) : 0;
   const titleHeight = nameLines * (settings.nameSize * 1.3);
   const descriptionHeight = descLines * (Math.max(DESC_MIN_PX, settings.descSize) * 1.7);
@@ -247,12 +384,11 @@ export function getCategoryPresentation(input: CategoryPresentationInput): Categ
     } else {
       columns = 2;
     }
-  } else if (layout === "hero-cards") {
-    columns = count === 1 || maxDesc > 80 ? 1 : 2;
-  } else if (template === "promo" && count >= 9 && avgDesc < 20) {
-    columns = 2;
   } else {
-    columns = count === 1 || maxDesc > 120 || avgDesc > 60 ? 1 : 2;
+    // Cards: two across (the 2×2 the template shows); a long description is cut to a few lines
+    // instead of turning the page into one wide card (was: one column once a text passed 80
+    // characters, so "Image focus" printed one card per page).
+    columns = count <= 1 ? 1 : 2;
   }
 
   const categoryLayout: CategoryPresentationStyle =
@@ -262,10 +398,12 @@ export function getCategoryPresentation(input: CategoryPresentationInput): Categ
         ? "compact-list"
         : "descriptive-list";
 
-  const titleSize = density === "large" && !shared ? 32 : density === "compact" ? 26 : 30;
-  const nameSize = density === "large" ? 18 : density === "compact" ? 15 : 16;
-  const descSize = density === "large" ? 13 : DESC_MIN_PX;
-  const priceSize = density === "large" ? 17 : density === "compact" ? 14 : 16;
+  const scale = clampFontScale(input.fontScale ?? 1);
+  const titleSize = Math.round((density === "large" && !shared ? 32 : density === "compact" ? 26 : 30) * scale);
+  const nameSize = Math.round((density === "large" ? 18 : density === "compact" ? 15 : 16) * scale);
+  // Descriptions stay readable: never below 12px, also on "small".
+  const descSize = Math.max(DESC_MIN_PX, Math.round((density === "large" ? 13 : DESC_MIN_PX) * scale));
+  const priceSize = Math.round((density === "large" ? 17 : density === "compact" ? 14 : 16) * scale);
   const rowGap =
     categoryLayout === "descriptive-list"
       ? 16
@@ -285,18 +423,60 @@ export function getCategoryPresentation(input: CategoryPresentationInput): Categ
     narrow: input.narrow,
   };
 
-  const headerH = 56 + (useCategoryHero ? 130 : 0);
+  const headerH = Math.round(56 * scale) + (useCategoryHero ? 130 : 0);
   let contentHeight: number;
-  if (input.products && input.products.length > 0) {
+  const cards = layout === "grid" || layout === "hero-cards";
+  let card: CardMetrics = cardMetrics(columns, input.narrow);
+  /** List descriptions cut to this many lines (null = full text). */
+  let listDescLines: number | null = null;
+  if (cards && input.products && input.products.length > 0) {
     const products = input.products;
-    if (columns <= 1) {
-      const body = products.reduce((sum, product) => sum + estimateProductHeight(product, heightSettings) + rowGap, 0);
-      contentHeight = headerH + body;
-    } else {
-      const [left, right] = splitBalanced(products, (product) => estimateProductHeight(product, heightSettings));
+    const gridHeight = (metrics: CardMetrics) =>
+      headerH + cardGridHeight(products, metrics, { nameSize, descSize, rowGap }, input.narrow ? 1 : metrics.columns);
+    contentHeight = gridHeight(card);
+    // A size picked in "Advanced": the largest cards that fit that space (the smallest if none does;
+    // the category is then split, see expandCategoriesForDescriptionFit).
+    if (input.budgetPx && !input.narrow && contentHeight > input.budgetPx) {
+      const levels = cardLevels(products.length);
+      card = levels.find((level) => gridHeight(level) <= input.budgetPx!) ?? levels[levels.length - 1]!;
+      columns = card.columns;
+      contentHeight = gridHeight(card);
+    }
+  } else if (input.products && input.products.length > 0) {
+    const listHeight = (products: PdfMenuProductView[], cols: 1 | 2 | 3) => {
+      const settings = { ...heightSettings, columns: cols };
+      if (cols <= 1) {
+        return headerH + products.reduce((sum, product) => sum + estimateProductHeight(product, settings) + rowGap, 0);
+      }
+      const [left, right] = splitBalanced(products, (product) => estimateProductHeight(product, settings));
       const colH = (list: PdfMenuProductView[]) =>
-        list.reduce((sum, product) => sum + estimateProductHeight(product, heightSettings) + rowGap, 0);
-      contentHeight = headerH + Math.max(colH(left), colH(right));
+        list.reduce((sum, product) => sum + estimateProductHeight(product, settings) + rowGap, 0);
+      return headerH + Math.max(colH(left), colH(right));
+    };
+    contentHeight = listHeight(input.products, columns);
+    // A size picked in "Advanced" on a list: descriptions get shorter (4 → 3 → 2 → 1 line, then
+    // names and prices only), each tried in the current columns and then in two, until the category
+    // fits that space. Was: the size changed nothing in a list, so "quarter page" still printed the
+    // full texts over two pages.
+    if (input.budgetPx && contentHeight > input.budgetPx) {
+      const clamped = (lines: number, cols: 1 | 2 | 3) =>
+        input.products!.map((p) => ({
+          ...p,
+          description: clampCardDescription(p.description ?? "", { columns: cols, imageHeight: 0, charsPerLine: charsPerLineForColumns(cols, input.narrow), descLines: lines }),
+        }));
+      const colOptions: (1 | 2 | 3)[] = columns === 1 && !input.narrow && input.products.length >= 2 ? [1, 2] : [columns];
+      let chosen: { lines: number; cols: 1 | 2 | 3 } = { lines: 0, cols: colOptions[colOptions.length - 1]! };
+      search: for (const lines of [4, 3, 2, 1, 0]) {
+        for (const cols of colOptions) {
+          if (listHeight(clamped(lines, cols), cols) <= input.budgetPx) {
+            chosen = { lines, cols };
+            break search;
+          }
+        }
+      }
+      listDescLines = chosen.lines;
+      columns = chosen.cols;
+      contentHeight = listHeight(clamped(chosen.lines, chosen.cols), chosen.cols);
     }
   } else {
     const descExtra = estimateLines("x".repeat(Math.round(avgDesc)), charsPerLineForColumns(columns, input.narrow)) *
@@ -353,6 +533,9 @@ export function getCategoryPresentation(input: CategoryPresentationInput): Categ
     preferList,
     avgDescLen: avgDesc,
     maxDescLen: maxDesc,
+    card,
+    listDescLines,
+    listCharsPerLine: charsPerLineForColumns(columns, input.narrow),
   };
 }
 
@@ -393,7 +576,8 @@ export function splitBalanced<T>(items: T[], weight: (item: T) => number): [T[],
 
 export function splitProductsToPageChunks(
   products: PdfMenuProductView[],
-  baseInput: Omit<CategoryPresentationInput, "productCount" | "products">
+  baseInput: Omit<CategoryPresentationInput, "productCount" | "products">,
+  budgetPx: number = PAGE_CONTENT_BUDGET_PX
 ): PdfMenuProductView[][] {
   if (products.length === 0) return [[]];
   const chunks: PdfMenuProductView[][] = [];
@@ -412,7 +596,7 @@ export function splitProductsToPageChunks(
       current = [product];
       continue;
     }
-    if (heightOf([...current, product]) > PAGE_CONTENT_BUDGET_PX) {
+    if (heightOf([...current, product]) > budgetPx) {
       chunks.push(current);
       current = [product];
     } else {
@@ -423,10 +607,54 @@ export function splitProductsToPageChunks(
   return chunks;
 }
 
+const SIZE_CAPACITY: Record<Exclude<PdfPageSize, "AUTO">, 25 | 50 | 75 | 100> = {
+  QUARTER: 25,
+  HALF: 50,
+  THREE_QUARTERS: 75,
+  FULL: 100,
+};
+
+/**
+ * Sharing a page: the usable height of a page body (measured: 1123 − 2 × 52 margins − footer), and
+ * what a category adds on a shared page besides its content (its box: 22 + 20 padding, border, and
+ * half the 18px gap to the other box). Was not counted, so two categories could overflow a page.
+ */
+export const PAGE_FIT_PX = 960;
+export const SHARED_BOX_PX = 56;
+
+/** The content height (px) a size smaller than a page leaves a category; undefined for Auto / Full. */
+export function sizeBudgetPx(size: PdfPageSize | undefined): number | undefined {
+  if (!size || size === "AUTO" || size === "FULL") return undefined;
+  return (PAGE_FIT_PX * SIZE_CAPACITY[size]) / 100 - SHARED_BOX_PX;
+}
+
+/** The share of a page (%) a part with this content height needs when it shares the page. */
+export function fitPercent(contentHeight: number): number {
+  return Math.min(100, Math.ceil(((contentHeight + SHARED_BOX_PX) / PAGE_FIT_PX) * 100));
+}
+
+export interface ExpandOptions {
+  /** Wizard text size (see CategoryPresentationInput.fontScale). */
+  fontScale?: number;
+  /** "Continued" parts joined back into the part before them. */
+  mergedPartIds?: readonly string[];
+  /** Size chosen per part id ("<category>__p2"); a part without one uses its category's size. */
+  partSizes?: Readonly<Record<string, PdfPageSize>>;
+}
+
+/**
+ * Splits a category that does not fit its space into parts ("<id>", "<id>__p2", …).
+ * A size picked in "Advanced" (¼ ½ ¾) is kept: a category that fits takes that space; a longer one
+ * fills full pages and its last part takes that space, so another category can share that page
+ * (never the part before it). Was: a split category always became full pages, whatever was picked.
+ * Parts in `mergedPartIds` are drawn together with the part before them.
+ */
 export function expandCategoriesForDescriptionFit(
   cats: PdfMenuCategoryWithProducts[],
-  templateId?: PageTemplateId
+  templateId?: PageTemplateId,
+  options: ExpandOptions = {}
 ): PdfMenuCategoryWithProducts[] {
+  const merged = new Set(options.mergedPartIds ?? []);
   const out: PdfMenuCategoryWithProducts[] = [];
   for (const cat of cats) {
     const visible = cat.products.filter((p) => p.visible);
@@ -440,25 +668,77 @@ export function expandCategoriesForDescriptionFit(
       imageCount: visible.filter((p) => Boolean(p.image)).length,
       avgNameLen: visible.reduce((s, p) => s + p.name.length, 0) / Math.max(1, visible.length),
       avgDescLen: visible.reduce((s, p) => s + (p.description?.length ?? 0), 0) / Math.max(1, visible.length),
+      fontScale: options.fontScale,
     };
+    const categorySize = cat.setting.pageSize;
     const chunks = splitProductsToPageChunks(visible, base);
+    // A size smaller than a page, on a category longer than that: full pages first, and the last
+    // part takes the chosen size, so the next category can fill the rest of that page.
+    // A category that fits one page is never split for a size: it shrinks to fit that space, or
+    // takes the next size up if even names and prices do not fit (step 3 says so).
+    const sizeBudget = sizeBudgetPx(categorySize);
+    if (sizeBudget && chunks.length > 1) {
+      const budget = sizeBudget;
+      const heightOf = (list: PdfMenuProductView[]) =>
+        getCategoryPresentation({ ...base, productCount: list.length, imageCount: list.filter((p) => Boolean(p.image)).length, products: list, budgetPx: budget }).contentHeight;
+      const last = chunks.pop()!;
+      let cut = last.length - 1;
+      while (cut > 0 && heightOf(last.slice(cut - 1)) <= budget) cut--;
+      if (cut > 0) chunks.push(last.slice(0, cut));
+      chunks.push(last.slice(cut));
+    }
+    const split = chunks.length > 1;
+
+    // Join merged parts into the part before them; ids keep the original part number.
+    const parts: { index: number; products: PdfMenuProductView[]; joined: boolean }[] = [];
     chunks.forEach((products, index) => {
+      const id = continuationCategoryId(cat.setting.categoryId, index);
+      const previous = parts[parts.length - 1];
+      if (index > 0 && previous && merged.has(id)) {
+        previous.products = [...previous.products, ...products];
+        previous.joined = true;
+      } else {
+        parts.push({ index, products, joined: false });
+      }
+    });
+
+    parts.forEach(({ index, products }, position) => {
+      const partId = continuationCategoryId(cat.setting.categoryId, index);
+      const lastPart = position === parts.length - 1;
+      // The chosen size goes to the whole category when it fits, else to its last part; the parts
+      // before it are full pages. A size saved for one part (older drafts) still wins.
+      // (The first part's id is the category's own id, whose size is `categorySize` itself.)
+      const ownSize = index > 0 ? options.partSizes?.[partId] : undefined;
+      const size: PdfPageSize = ownSize ?? (split && !lastPart ? "AUTO" : categorySize);
+      const budgetPx = sizeBudgetPx(size);
       const presentation = getCategoryPresentation({
         ...base,
         productCount: products.length,
         imageCount: products.filter((p) => Boolean(p.image)).length,
         products,
+        budgetPx,
       });
-      const split = chunks.length > 1;
+      // ¼ ½ ¾: that share when the part fits it (shrunk as needed), else the next size up that does.
+      const sizedShare = (): number => {
+        const chosen = SIZE_CAPACITY[size as Exclude<PdfPageSize, "AUTO">];
+        if (!budgetPx || presentation.contentHeight <= budgetPx) return chosen;
+        return Math.max(chosen, snapCapacity(fitPercent(presentation.contentHeight) / 100));
+      };
+      const computedSize = size !== "AUTO" ? sizedShare() : split ? 100 : presentation.capacity;
+      const fitPct = computedSize >= 100 ? 100 : size !== "AUTO" ? computedSize : fitPercent(presentation.contentHeight);
+      // A smaller part may share a page; a full-size one starts its own, as before.
+      const ownPage = index > 0 && computedSize >= 100;
       out.push({
         ...cat,
         products,
-        computedSize: split ? 100 : cat.setting.pageSize !== "AUTO" ? cat.computedSize : presentation.capacity,
+        computedSize,
+        fitPct,
         continuation: Boolean(cat.continuation) || index > 0,
         setting: {
           ...cat.setting,
-          categoryId: continuationCategoryId(cat.setting.categoryId, index),
-          startOnNewPage: index > 0 || cat.setting.startOnNewPage,
+          pageSize: size,
+          categoryId: partId,
+          startOnNewPage: ownPage || cat.setting.startOnNewPage,
         },
         category: {
           ...cat.category,

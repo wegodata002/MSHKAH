@@ -1,13 +1,18 @@
 "use client";
 
 import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
-import type { MenuPage, PageTemplateId, PdfLanguage, PdfMenuCategoryWithProducts, PdfMenuProductView, PdfMenuTemplate } from "@/types/pdf-menu";
+import type { MenuImageFit, MenuPage, PageTemplateId, PdfLanguage, PdfMenuCategoryWithProducts, PdfMenuProductView, PdfMenuTemplate } from "@/types/pdf-menu";
 import { A4_HEIGHT_PX, A4_SAFE_PX, A4_WIDTH_PX, formatMenuPrice } from "@/lib/pdf-menu/a4";
 import { MENU_PREVIEW_FONTS, menuDirection, menuTexts } from "@/lib/pdf-menu/menu-language";
 import { productDensity, visibleProducts } from "@/lib/pdf-menu/page-content";
 import { hexToRgba, isDarkColor, mixHexWithWhite } from "@/lib/pdf-menu/pdf-safe-color";
 import { hasMenuImageFailed, resolveMenuImageSrc, sanitizeMenuImageUrl } from "@/lib/pdf-menu/menu-image";
 import {
+  cardDescLineHeight,
+  cardMetrics,
+  clampCardDescription,
+  clampFontScale,
+  sizeBudgetPx,
   estimateProductHeight,
   displayCategoryName,
   getCategoryPresentation,
@@ -108,6 +113,16 @@ function makePalette(page: MenuPage, isCover: boolean): Palette {
 /** The menu's language, for words the renderer adds itself ("— continued" on a split category). */
 const MenuLanguageContext = createContext<PdfLanguage>("ar");
 
+/** The wizard's text size and picture fit (menus saved without them draw as before). */
+const MenuLookContext = createContext<{ fontScale: number; imageFit: MenuImageFit }>({ fontScale: 1, imageFit: "cover" });
+
+/** Style for a product / category picture: cropped to fill, or whole on a soft panel. */
+function pictureStyle(fit: MenuImageFit, panel: string): CSSProperties {
+  return fit === "contain"
+    ? { width: "100%", height: "100%", objectFit: "contain", background: panel }
+    : { width: "100%", height: "100%", objectFit: "cover" };
+}
+
 export function MenuPageRenderer({ page, menuTemplate, mode = "preview", debug = false }: MenuPageRendererProps) {
   const showDebug = debug && process.env.NODE_ENV !== "production";
   const isExport = mode === "pdf" || mode === "export";
@@ -139,6 +154,9 @@ export function MenuPageRenderer({ page, menuTemplate, mode = "preview", debug =
 
   return (
     <MenuLanguageContext.Provider value={menuTemplate?.language ?? "ar"}>
+    <MenuLookContext.Provider
+      value={{ fontScale: clampFontScale(menuTemplate?.fontScale ?? 1), imageFit: menuTemplate?.imageFit === "contain" ? "contain" : "cover" }}
+    >
     <div
       className={isExport ? "menu-pdf-page pdf-export-mode" : "menu-pdf-page"}
       data-page-id={page.id}
@@ -191,6 +209,7 @@ export function MenuPageRenderer({ page, menuTemplate, mode = "preview", debug =
         )}
       </div>
     </div>
+    </MenuLookContext.Provider>
     </MenuLanguageContext.Provider>
   );
 }
@@ -430,7 +449,6 @@ function CoverBody({
             src={cover.logoUrl}
             alt=""
             mode={mode}
-            timeoutMs={20000}
             style={{ width: 174, height: 174, objectFit: "contain" }}
           />
         </div>
@@ -481,7 +499,6 @@ function CoverBody({
             src={cover.qrUrl}
             alt=""
             mode={mode}
-            timeoutMs={8000}
             style={{ width: 96, height: 96, minWidth: 96, minHeight: 96, margin: "0 auto", display: "block" }}
           />
           <div style={{ marginTop: 8, fontSize: 12, color: "#3D2B24", fontWeight: 600 }}>{texts.scanToOrder}</div>
@@ -518,6 +535,7 @@ function SplitBody({
   mode: MenuPageMode;
 }) {
   const language = useContext(MenuLanguageContext);
+  const { imageFit } = useContext(MenuLookContext);
   const cat = page.categories[0];
   const image =
     workingImage(cat?.category.image) ||
@@ -536,7 +554,7 @@ function SplitBody({
         }}
       >
         {image ? (
-          <SafeMenuImage src={image} alt={cat ? displayCategoryName(cat.category.name, cat.continuation, language) : ""} mode={mode} style={{ width: "100%", height: "100%" }} />
+          <SafeMenuImage src={image} alt={cat ? displayCategoryName(cat.category.name, cat.continuation, language) : ""} mode={mode} style={pictureStyle(imageFit, palette.panel)} />
         ) : (
           <DecorativePanel palette={palette} title={cat ? displayCategoryName(cat.category.name, cat.continuation, language) : ""} />
         )}
@@ -823,6 +841,7 @@ function CategorySection({
   narrow?: boolean;
 }) {
   const language = useContext(MenuLanguageContext);
+  const { fontScale, imageFit } = useContext(MenuLookContext);
   useMenuImageHealthVersion();
   const products = category.products.filter((p) => p.visible);
   const templateId = page.pageTemplateId;
@@ -838,6 +857,8 @@ function CategorySection({
     forceList,
     products,
     narrow,
+    fontScale,
+    budgetPx: sizeBudgetPx(category.setting.pageSize),
   });
   const isList = presentation.layout === "list" || presentation.layout === "hero-list" || Boolean(forceList);
   const cols = narrow ? 1 : presentation.columns;
@@ -894,7 +915,7 @@ function CategorySection({
             flexShrink: 0,
           }}
         >
-          <SafeMenuImage src={heroUrl} alt="" mode={mode} style={{ width: "100%", height: "100%" }} />
+          <SafeMenuImage src={heroUrl} alt="" mode={mode} style={pictureStyle(imageFit, palette.panel)} />
         </div>
       )}
       {isList ? (
@@ -929,6 +950,7 @@ function CategorySection({
               palette={palette}
               presentation={presentation}
               columns={cols}
+              narrow={narrow}
               debug={debug}
               mode={mode}
               showDescription={showDescriptions}
@@ -1031,7 +1053,17 @@ function ListProduct({
   showDescription?: boolean;
 }) {
   const imageUrl = presentation.showProductImages ? workingImage(product.image) : null;
-  const description = product.description ?? "";
+  const { imageFit } = useContext(MenuLookContext);
+  // In a size picked in "Advanced", the layout may have cut descriptions to fit that space.
+  const description =
+    presentation.listDescLines == null
+      ? product.description ?? ""
+      : clampCardDescription(product.description ?? "", {
+          columns: 1,
+          imageHeight: 0,
+          charsPerLine: presentation.listCharsPerLine,
+          descLines: presentation.listDescLines,
+        });
   const hasDesc = showDescription && description.trim().length > 0;
   void page;
   void density;
@@ -1055,7 +1087,7 @@ function ListProduct({
           mode={mode}
           productId={product.id}
           productName={product.name}
-          style={{ width: 40, height: 40, borderRadius: 8, flexShrink: 0 }}
+          style={{ width: 40, height: 40, borderRadius: 8, flexShrink: 0, objectFit: imageFit, background: imageFit === "contain" ? palette.panel : undefined }}
         />
       )}
       <div style={{ minWidth: 0, flex: 1, overflow: "visible" }}>
@@ -1127,16 +1159,16 @@ function ListProduct({
   );
 }
 
-function SoftPhotoFallback({ palette }: { palette: Palette }) {
+function SoftPhotoFallback({ palette, height }: { palette: Palette; height?: number }) {
   return (
     <div
       style={{
-        aspectRatio: "4 / 3",
+        ...(height ? { height } : { aspectRatio: "4 / 3" }),
         borderRadius: 10,
         background: hexToRgba(palette.accent, 0.12),
         display: "grid",
         placeItems: "center",
-        marginBottom: 8,
+        marginBottom: height ? 10 : 8,
         flex: "0 0 auto",
       }}
     >
@@ -1158,6 +1190,7 @@ function CardProduct({
   palette,
   presentation,
   columns,
+  narrow,
   debug,
   mode = "preview",
   showDescription = true,
@@ -1167,17 +1200,21 @@ function CardProduct({
   palette: Palette;
   presentation: CategoryPresentation;
   columns: number;
+  narrow?: boolean;
   debug?: boolean;
   mode?: MenuPageMode;
   showDescription?: boolean;
 }) {
   const imageUrl = workingImage(product.image);
+  const { imageFit } = useContext(MenuLookContext);
   const promo = page.pageTemplateId === "promo";
   const radius = page.customSettings.borderRadius || 14;
-  const description = product.description ?? "";
-  const hasDesc = showDescription && description.trim().length > 0;
-  const size = getProductPresentation(product).size;
-  const spanFull = size === "expanded" && columns > 1;
+  // Fixed picture height and a description cut to a few lines ("…"), as the page layout counted
+  // them; was: a 4:3 picture capped at 168px (a wide strip on a full-width card) and the full text.
+  // The card size the layout chose (smaller for a smaller space picked in "Advanced").
+  const metrics = presentation.card ?? cardMetrics(Math.min(3, Math.max(1, columns)) as 1 | 2 | 3, narrow);
+  const description = clampCardDescription(product.description ?? "", metrics);
+  const hasDesc = showDescription && description.length > 0;
   return (
     <div
       data-product-card=""
@@ -1192,16 +1229,15 @@ function CardProduct({
         border: `1px solid ${hexToRgba(palette.accent, promo ? 0.28 : 0.16)}`,
         display: "flex",
         flexDirection: "column",
-        gridColumn: spanFull ? "1 / -1" : undefined,
         outline: debug ? "1px solid #C4A484" : undefined,
       }}
     >
       {imageUrl ? (
         <div
+          data-card-picture=""
           style={{
-            aspectRatio: "4 / 3",
+            height: metrics.imageHeight,
             flex: "0 0 auto",
-            maxHeight: 168,
             marginBottom: 10,
             borderRadius: 10,
             overflow: "hidden",
@@ -1213,11 +1249,11 @@ function CardProduct({
             mode={mode}
             productId={product.id}
             productName={product.name}
-            style={{ width: "100%", height: "100%" }}
+            style={pictureStyle(imageFit, palette.panel)}
           />
         </div>
       ) : presentation.showProductImages ? (
-        <SoftPhotoFallback palette={palette} />
+        <SoftPhotoFallback palette={palette} height={metrics.imageHeight} />
       ) : null}
       <div
         className="product-heading"
@@ -1256,6 +1292,9 @@ function CardProduct({
             color: palette.muted,
             marginTop: 8,
             textAlign: "start",
+            // Safety net: never more than its lines, even if a font is wider than counted.
+            maxHeight: Math.ceil(metrics.descLines * cardDescLineHeight(presentation.descSize)),
+            overflow: "hidden",
           }}
         >
           {description}

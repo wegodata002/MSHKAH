@@ -101,6 +101,15 @@ export function makeCoverPage(cover?: PdfCoverSettings, existing?: MenuPage): Me
   };
 }
 
+/**
+ * The share of a page a category takes when packing: its real need (`fitPct`, wizard) when known,
+ * else its ¼ ½ ¾ size. A full-page part always fills its page.
+ */
+function packShare(cat: PdfMenuCategoryWithProducts): number {
+  if (cat.computedSize >= 100) return 100;
+  return cat.fitPct ?? cat.computedSize;
+}
+
 export function packCategories(categories: PdfMenuCategoryWithProducts[]): PdfMenuCategoryWithProducts[][] {
   const visible = categories
     .filter((c) => c.setting.visible)
@@ -113,7 +122,7 @@ export function packCategories(categories: PdfMenuCategoryWithProducts[]): PdfMe
   let used = 0;
 
   for (const cat of visible) {
-    const size = cat.computedSize;
+    const size = packShare(cat);
 
     if (cat.setting.startOnNewPage && current.length > 0) {
       packed.push(current);
@@ -121,7 +130,11 @@ export function packCategories(categories: PdfMenuCategoryWithProducts[]): PdfMe
       used = 0;
     }
 
-    const wouldOverflow = used + size > 100 && current.length > 0;
+    // A "continued" part never shares a page with the part of its category before it.
+    const sameCategoryOnPage =
+      Boolean(cat.continuation) &&
+      current.some((c) => sourceCategoryId(c.setting.categoryId) === sourceCategoryId(cat.setting.categoryId));
+    const wouldOverflow = (used + size > 100 || sameCategoryOnPage) && current.length > 0;
     const tooManyOnPage = current.length >= MAX_CATEGORIES_PER_PAGE;
     if (wouldOverflow || tooManyOnPage) {
       packed.push(current);
@@ -154,7 +167,7 @@ function fillSparsePages(packed: PdfMenuCategoryWithProducts[][]): PdfMenuCatego
     while (true) {
       const current = pages[i];
       if (!current || current.length === 0 || current.length >= MAX_CATEGORIES_PER_PAGE) break;
-      const used = pageUtilization(current.map((c) => c.computedSize));
+      const used = pageUtilization(current.map(packShare));
       if (used >= TARGET_UTILIZATION_MIN) break;
 
       let sourcePage = -1;
@@ -163,8 +176,8 @@ function fillSparsePages(packed: PdfMenuCategoryWithProducts[][]): PdfMenuCatego
         if (!group || group.length !== 1) continue;
         const candidate = group[0];
         if (!candidate || candidate.setting.startOnNewPage || candidate.continuation) continue;
-        if (candidate.computedSize > 50) continue;
-        if (used + candidate.computedSize > 100) continue;
+        if (packShare(candidate) > 50) continue;
+        if (used + packShare(candidate) > 100) continue;
         sourcePage = j;
         break;
       }

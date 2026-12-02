@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createElement } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { Category, Product } from "@/types";
 import { DEFAULT_CATEGORY_SETTING, DEFAULT_PAGE_CUSTOM_SETTINGS, DEFAULT_PDF_DRAFT, type MenuPage, type PdfLanguage, type PdfMenuDraft } from "@/types/pdf-menu";
 import { buildWizardPages, selectedCategoriesWithProducts } from "@/lib/pdf-menu/build-wizard-pages";
@@ -251,7 +251,8 @@ describe("the wizard's own texts", () => {
       expect(screen.getByText(T["admin.pdfMenu.design.language"]!)).toBeTruthy();
       expect(screen.getByText(T["admin.pdfMenu.theme.rose-cream"]!)).toBeTruthy();
       expect(screen.getByText(T["admin.pdfMenu.template.elegant.desc"]!)).toBeTruthy();
-      const radios = screen.getAllByRole("radio");
+      // The language picker (the text-size buttons are radios too, in their own group).
+      const radios = within(screen.getByTestId("pdf-menu-language")).getAllByRole("radio");
       expect(radios.map((r) => r.textContent)).toEqual(["עברית", "العربية", "English"]);
       expect(radios.find((r) => r.getAttribute("aria-checked") === "true")?.getAttribute("lang")).toBe(locale);
       expect(screen.getByRole("radio", { name: "English" }).getAttribute("dir")).toBe("ltr");
@@ -307,10 +308,18 @@ describe("the wizard's own texts", () => {
         pageOrder: [{ id: "p1", categoryIds: ["sale", "sale__p2"] }],
         categoryNames,
         categoryCount: 2,
+        partIds: ["sale", "sale__p2"],
+        hiddenPartIds: [],
+        joinedInto: {},
         categorySizes: {},
         onCategorySize: vi.fn(),
         onMovePage: vi.fn(),
         onMoveCategory: vi.fn(),
+        onHidePart: vi.fn(),
+        onRestorePart: vi.fn(),
+        onMergePart: vi.fn(),
+        onSplitPart: vi.fn(),
+        onReset: vi.fn(),
       })
     );
     expect(screen.getAllByText("מבצעים").length).toBeGreaterThan(0);

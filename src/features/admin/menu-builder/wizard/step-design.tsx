@@ -1,8 +1,9 @@
 "use client";
 
+import { ImageIcon } from "lucide-react";
 import { useLocale } from "@/components/providers/locale-provider";
 import { cn } from "@/lib/utils";
-import type { PageTemplateId, PdfLanguage, PdfMenuCustomColors, PdfMenuDraft } from "@/types/pdf-menu";
+import type { MenuFontScale, PageTemplateId, PdfLanguage, PdfMenuCustomColors, PdfMenuDraft } from "@/types/pdf-menu";
 import type { PageTemplateDefinition } from "@/lib/pdf-menu/page-templates";
 import { WIZARD_TEMPLATES } from "@/lib/pdf-menu/page-templates";
 import { PDF_COLOR_THEMES } from "@/lib/pdf-menu/color-themes";
@@ -22,6 +23,8 @@ interface StepDesignProps {
   onChange: (patch: Partial<PdfMenuDraft>) => void;
   onMenuLanguage: (language: PdfLanguage) => void;
 }
+
+const FONT_SCALES: MenuFontScale[] = ["sm", "md", "lg"];
 
 function templateName(tmpl: PageTemplateDefinition, locale: string): string {
   return locale === "he" ? tmpl.nameHe : locale === "en" ? tmpl.nameEn : tmpl.nameAr;
@@ -84,6 +87,27 @@ export function StepDesign({ draft, menuLanguage, logoUrl, hasOrderUrl, category
         ))}
       </div>
 
+      {/* Right under the templates, where pictures are decided (was: low on the page, easy to miss). */}
+      <div
+        className={cn(
+          "mt-4 flex items-start gap-3 rounded-2xl border p-4",
+          draft.imageFit === "contain" ? "border-[#E8A87C] bg-[#FFF0E8]" : "border-beige-dark/15 bg-warm-white"
+        )}
+        data-design-image-fit
+      >
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#E8A87C]/20 text-[#9B4B5A]">
+          <ImageIcon className="h-5 w-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <Toggle
+            label={t("admin.pdfMenu.design.imageWhole")}
+            checked={draft.imageFit === "contain"}
+            onChange={(v) => onChange({ imageFit: v ? "contain" : "cover" })}
+          />
+          <p className="mt-1 text-xs text-coffee/55">{t("admin.pdfMenu.design.imageWholeHint")}</p>
+        </div>
+      </div>
+
       <h3 className="mt-8 text-lg font-bold text-dark-brown">{t("admin.pdfMenu.design.colors")}</h3>
       <div className="mt-3 flex flex-wrap gap-2">
         {PDF_COLOR_THEMES.map((theme) => (
@@ -139,6 +163,35 @@ export function StepDesign({ draft, menuLanguage, logoUrl, hasOrderUrl, category
           ))}
         </div>
       )}
+
+      <div className="mt-6 space-y-4 rounded-2xl border border-beige-dark/15 bg-warm-white p-4" data-design-look>
+        <div>
+          <p id="pdf-menu-font-label" className="text-sm font-bold text-dark-brown">{t("admin.pdfMenu.design.fontSize")}</p>
+          <p className="mt-0.5 text-xs text-coffee/50">{t("admin.pdfMenu.design.fontSizeHint")}</p>
+          <div role="radiogroup" aria-labelledby="pdf-menu-font-label" className="mt-2 flex flex-wrap gap-2">
+            {FONT_SCALES.map((scale) => {
+              const on = draft.fontScale === scale;
+              return (
+                <button
+                  key={scale}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => onChange({ fontScale: scale })}
+                  data-font-scale={scale}
+                  className={cn(
+                    "min-h-11 rounded-full border px-4 py-2 font-semibold",
+                    scale === "sm" ? "text-xs" : scale === "lg" ? "text-base" : "text-sm",
+                    on ? "border-[#E8A87C] bg-[#E8A87C] text-espresso" : "border-beige-dark/20 bg-[#FFF8F3] text-coffee"
+                  )}
+                >
+                  {t(`admin.pdfMenu.design.font.${scale}`)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
 
       <div className="mt-6 space-y-4 rounded-2xl border border-beige-dark/15 bg-warm-white p-4">
         <div>

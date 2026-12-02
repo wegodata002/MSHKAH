@@ -8,7 +8,7 @@ import { filterExportPages } from "@/lib/pdf-menu/page-content";
 import { A4_HEIGHT_MM, A4_HEIGHT_PX, A4_WIDTH_MM, A4_WIDTH_PX } from "@/lib/pdf-menu/a4";
 import { waitForFonts, waitForImages, waitTwoFrames } from "@/lib/pdf-menu/wait-for-export";
 import { PDF_SAFE, preparePdfExportNode } from "@/lib/pdf-menu/pdf-safe-color";
-import { collectPageImageUrls, hasMenuImageFailed, preloadExportImages } from "@/lib/pdf-menu/menu-image";
+import { collectPageImageUrls, EXPORT_IMAGE_TIMEOUT_MS, hasMenuImageFailed, preloadExportImages } from "@/lib/pdf-menu/menu-image";
 import { logPdfExportFailure, logPdfStage } from "@/lib/pdf-menu/export-log";
 import { MenuPageRenderer } from "./menu-page-renderer";
 
@@ -256,7 +256,9 @@ async function renderPageToCanvas(
   page: MenuPage,
   template: PdfMenuTemplate,
   pageNumber: number,
-  total: number
+  total: number,
+  /** Images that did not arrive earlier in this export: not waited for again on a re-render. */
+  missing: Set<string> = new Set()
 ): Promise<{ canvas: HTMLCanvasElement; overflowPx: number }> {
   logPdfStage(`rendering page ${pageNumber}`, { pageNumber, total, id: page.id });
   const host = createExportHost();
@@ -274,10 +276,11 @@ async function renderPageToCanvas(
     await waitForFonts(document);
 
     logPdfStage("waiting images", { pageNumber });
-    const originals = collectPageImageUrls(page, template);
-    await preloadExportImages(originals, 4000);
+    const originals = collectPageImageUrls(page, template).filter((url) => !missing.has(url));
+    (await preloadExportImages(originals, EXPORT_IMAGE_TIMEOUT_MS)).forEach((url) => missing.add(url));
     absolutizeImages(el);
-    await waitForImages(el, 4000);
+    // Everything still usable was just loaded, so this is quick; a missing image is not waited for twice.
+    await waitForImages(el, missing.size > 0 ? 1500 : EXPORT_IMAGE_TIMEOUT_MS);
     el.querySelectorAll("img").forEach((img) => {
       if (!img.complete || img.naturalWidth === 0) img.remove();
     });
@@ -323,6 +326,7 @@ export async function buildMenuPdfBlob(
   const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
   const filename = menuPdfFilename();
   const attempted = new Set<string>();
+  const missing = new Set<string>();
   let reflowedPages = 0;
   let overflowPages = 0;
   const canvases: HTMLCanvasElement[] = [];
@@ -341,7 +345,7 @@ export async function buildMenuPdfBlob(
     let captured: { canvas: HTMLCanvasElement; overflowPx: number } | null = null;
 
     while (attempts < 20) {
-      const result = await renderPageToCanvas(current, template, pageNumber, working.length);
+      const result = await renderPageToCanvas(current, template, pageNumber, working.length, missing);
       if (result.overflowPx > 0 && current.pageKind !== "cover") {
         const peeled = peelLastProductFromPage(current);
         if (peeled) {
@@ -387,7 +391,7 @@ export async function buildMenuPdfBlob(
   if (blob.type && blob.type !== "application/pdf") {
     throw new Error(`PDF_BAD_MIME:${blob.type}`);
   }
-  const failedImages = [...attempted].filter((url) => hasMenuImageFailed(url)).length;
+  const failedImages = [...attempted].filter((url) => missing.has(url) || hasMenuImageFailed(url)).length;
   return {
     blob,
     filename,

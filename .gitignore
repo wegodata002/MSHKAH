@@ -46,3 +46,6 @@ next-env.d.ts
 
 # local inventory reset backups — do not commit business data
 /backups/
+
+# local screenshots / previews made while checking a branch
+/tmp/

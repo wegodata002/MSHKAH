@@ -55,6 +55,47 @@ export function resolveMenuImageSrc(
   return url;
 }
 
+/**
+ * Width of the resized copy per use: the side preview and wizard thumbnails draw a page ~280px
+ * wide, so a 640px copy is plenty; the PDF is drawn at 794px a page, so 1080px keeps it sharp.
+ * Next's image optimizer makes the copy (the store already uses it for product photos), so a
+ * multi-MB poster arrives small instead of timing out. Widths are in Next's default size list.
+ */
+export const MENU_IMAGE_WIDTH: Record<"preview" | "pdf" | "thumb" | "export", number> = {
+  thumb: 256,
+  preview: 640,
+  pdf: 1080,
+  export: 1080,
+};
+
+/** Firebase Storage images can be resized; local files and data: URLs are used as they are. */
+export function canResizeMenuImage(url: string): boolean {
+  return isRemoteHttpUrl(url) && isFirebaseStorageUrl(url);
+}
+
+export function menuImageResizedUrl(url: string, width: number): string {
+  return `/_next/image?url=${encodeURIComponent(url)}&w=${width}&q=75`;
+}
+
+/**
+ * The sources to try, in order: a resized copy first, then the full image (straight from storage
+ * on screen, through the same-origin proxy for the PDF). Empty when the URL is not usable.
+ */
+export function menuImageCandidates(
+  src: unknown,
+  mode: "preview" | "pdf" | "thumb" | "export" = "preview"
+): string[] {
+  const url = sanitizeMenuImageUrl(src);
+  if (!url) return [];
+  const full = resolveMenuImageSrc(url, mode);
+  if (!full) return [];
+  if (!canResizeMenuImage(url)) return [full];
+  return [menuImageResizedUrl(url, MENU_IMAGE_WIDTH[mode]), full];
+}
+
+/** How long the PDF export waits for one image before drawing the page without it. */
+export const EXPORT_IMAGE_TIMEOUT_MS = 12000;
+
 const failedUrls = new Set<string>();
 const listeners = new Set<() => void>();
 let healthVersion = 0;
@@ -119,21 +160,28 @@ export async function checkImageUrl(url: string, timeoutMs = 4000): Promise<Menu
   }
 }
 
-function loadHtmlImage(src: string, timeoutMs: number): Promise<boolean> {
+export type ImageLoadResult = "ok" | "error" | "timeout";
+
+/**
+ * "timeout" is not a failure: a big image on a slow line is still coming. Only a real error (or an
+ * empty image) marks an image failed for the session. Was: 4 s without an answer = failed, so
+ * every poster in "Image focus" vanished until the page was reloaded.
+ */
+function loadHtmlImage(src: string, timeoutMs: number): Promise<ImageLoadResult> {
   return new Promise((resolve) => {
     if (typeof Image === "undefined") {
-      resolve(true);
+      resolve("ok");
       return;
     }
     const img = new Image();
-    const timer = window.setTimeout(() => resolve(false), timeoutMs);
+    const timer = window.setTimeout(() => resolve("timeout"), timeoutMs);
     img.onload = () => {
       window.clearTimeout(timer);
-      resolve(img.naturalWidth > 0);
+      resolve(img.naturalWidth > 0 ? "ok" : "error");
     };
     img.onerror = () => {
       window.clearTimeout(timer);
-      resolve(false);
+      resolve("error");
     };
     img.src = src;
   });
@@ -149,11 +197,11 @@ export async function preloadMenuImages(
 
   await Promise.all(
     unique.map(async (url) => {
-      const ok = await loadHtmlImage(url, timeoutMs);
-      if (ok) loaded.push(url);
+      const result = await loadHtmlImage(url, timeoutMs);
+      if (result === "ok") loaded.push(url);
       else {
         failed.push(url);
-        markMenuImageFailed(url, { reason: "load-error" });
+        if (result === "error") markMenuImageFailed(url, { reason: "load-error" });
       }
     })
   );
@@ -161,23 +209,29 @@ export async function preloadMenuImages(
   return { loaded, failed };
 }
 
-export async function preloadExportImages(originals: string[], timeoutMs = 4000): Promise<string[]> {
+/**
+ * Warms the PDF's images (the resized copy, else the full one through the proxy). Returns the ones
+ * that did not arrive; only those that answered with an error are marked failed.
+ */
+export async function preloadExportImages(originals: string[], timeoutMs = EXPORT_IMAGE_TIMEOUT_MS): Promise<string[]> {
   const unique = [...new Set(originals.map(sanitizeMenuImageUrl).filter((url): url is string => Boolean(url)))];
   const failed: string[] = [];
 
   await Promise.all(
     unique.map(async (original) => {
-      const display = resolveMenuImageSrc(original, "export");
-      if (!display) {
+      const candidates = menuImageCandidates(original, "export");
+      if (candidates.length === 0) {
         failed.push(original);
         markMenuImageFailed(original, { reason: "invalid" });
         return;
       }
-      const ok = await loadHtmlImage(display, timeoutMs);
-      if (!ok) {
-        failed.push(original);
-        markMenuImageFailed(original, { reason: "load-error" });
+      let last: ImageLoadResult = "error";
+      for (const candidate of candidates) {
+        last = await loadHtmlImage(candidate, timeoutMs);
+        if (last === "ok") return;
       }
+      failed.push(original);
+      if (last === "error") markMenuImageFailed(original, { reason: "load-error" });
     })
   );
 

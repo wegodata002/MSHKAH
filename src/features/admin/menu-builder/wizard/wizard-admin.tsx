@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { useLocale } from "@/components/providers/locale-provider";
 import { resolveMenuLanguage } from "@/lib/pdf-menu/menu-language";
 import { useAllCategories, useAllProducts } from "@/hooks/useProducts";
@@ -14,14 +14,19 @@ import {
   DEFAULT_PDF_DRAFT,
   type ArrangeMode,
   type PdfMenuDraft,
+  type PdfPageSize,
   type WizardStep,
 } from "@/types/pdf-menu";
 import { loadPdfDraft, savePdfDraft } from "@/lib/pdf-menu/draft-storage";
 import {
   buildWizardPages,
+  hiddenPartSet,
   selectedCategoriesWithProducts,
   syncPageOrder,
 } from "@/lib/pdf-menu/build-wizard-pages";
+import { createPageId } from "@/lib/pdf-menu/pagination-engine";
+import { joinedPartsByTarget } from "@/lib/pdf-menu/layout-edits";
+import { sourceCategoryId } from "@/lib/pdf-menu/presentation";
 import { makeQrDataUrl } from "@/lib/pdf-menu/qr";
 import { getPublicOrderUrl } from "@/lib/site-url";
 import type { AppSettings } from "@/services/settingsService";
@@ -62,8 +67,9 @@ const FALLBACK_SETTINGS: AppSettings = {
 
 export function PdfMenuWizard() {
   const { locale, t, dir } = useLocale();
-  const { categories } = useAllCategories();
-  const { products } = useAllProducts();
+  const { categories, loading: categoriesLoading } = useAllCategories();
+  const { products, loading: productsLoading } = useAllProducts();
+  const dataReady = !categoriesLoading && !productsLoading;
   const { settings } = useSettings();
   const appSettings = settings ?? FALLBACK_SETTINGS;
 
@@ -75,6 +81,10 @@ export function PdfMenuWizard() {
   const [exportError, setExportError] = useState("");
   const [exportSuccess, setExportSuccess] = useState(false);
   const [exportWarning, setExportWarning] = useState("");
+  /** Page shown in the side live preview (index into all pages, cover included). */
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
+  /** A category whose page the live preview should turn to once the pages are laid out again. */
+  const [previewFocus, setPreviewFocus] = useState<string | null>(null);
 
   useEffect(() => {
     setDraft(loadPdfDraft());
@@ -105,14 +115,10 @@ export function PdfMenuWizard() {
     };
   }, [draft.showQr, orderUrl]);
 
+  // Was: a new template in auto mode emptied the page order, which dropped the per-page templates
+  // picked in step 4. The order is now kept in step with the parts by the effect below.
   const patch = useCallback((partial: Partial<PdfMenuDraft>) => {
-    setDraft((prev) => {
-      const next = { ...prev, ...partial };
-      if (partial.templateId && next.layoutMode === "auto") {
-        next.pageOrder = [];
-      }
-      return next;
-    });
+    setDraft((prev) => ({ ...prev, ...partial }));
   }, []);
 
   const liveCategories = useMemo(
@@ -143,13 +149,39 @@ export function PdfMenuWizard() {
     [menuDraft, packedCats, appSettings, qrDataUrl, orderUrl]
   );
 
+  // Keep the saved page order in step with the parts (a new size, text size, template, language,
+  // a part removed or joined…), so going back and forth never loses the arrangement. Waits for the
+  // menu to load: with no products yet, every page would look gone.
+  useEffect(() => {
+    if (!ready || !dataReady || packedCats.length === 0) return;
+    const synced = syncPageOrder(draft, packedCats);
+    if (synced !== draft.pageOrder) setDraft((prev) => (prev === draft ? { ...prev, pageOrder: synced } : prev));
+  }, [ready, dataReady, draft, packedCats]);
+
+  // Turn the live preview to the page of the category just changed in step 3.
+  useEffect(() => {
+    if (!previewFocus) return;
+    const index = built.pages.findIndex((page) => page.categories.some((c) => sourceCategoryId(c.setting.categoryId) === previewFocus));
+    if (index >= 0) setPreviewIndex(index);
+    setPreviewFocus(null);
+  }, [previewFocus, built.pages]);
+
+  const partIds = useMemo(() => packedCats.map((c) => c.setting.categoryId), [packedCats]);
+  /** The share of a page each category with a ¼ ½ ¾ size really takes (more when it cannot fit). */
+  const sizeTaken = useMemo(() => {
+    const taken: Record<string, number> = {};
+    for (const part of packedCats) taken[sourceCategoryId(part.setting.categoryId)] = part.computedSize;
+    return taken;
+  }, [packedCats]);
+  const joinedInto = useMemo(() => joinedPartsByTarget(partIds, draft.mergedPartIds), [partIds, draft.mergedPartIds]);
+
   const categoryNames = useMemo(() => {
     // In the interface language, like steps 1–2 (the printed menu has its own language).
     const interfaceNames: Record<string, string> = {};
     for (const c of liveCategories) interfaceNames[c.id] = getLocalizedName(c, locale);
-    const ids = [...packedCats.map((c) => c.setting.categoryId), ...draft.pageOrder.flatMap((slot) => slot.categoryIds)];
+    const ids = [...packedCats.map((c) => c.setting.categoryId), ...draft.pageOrder.flatMap((slot) => slot.categoryIds), ...draft.hiddenPartIds];
     return wizardCategoryNames(interfaceNames, ids, locale);
-  }, [liveCategories, locale, packedCats, draft.pageOrder]);
+  }, [liveCategories, locale, packedCats, draft.pageOrder, draft.hiddenPartIds]);
 
   const selectedProductCount = useMemo(() => {
     const excluded = new Set(draft.excludedProductIds);
@@ -197,7 +229,10 @@ export function PdfMenuWizard() {
   };
 
   const movePage = (index: number, dir: -1 | 1) => {
-    const to = index + dir;
+    // Step over pages that only hold parts taken off the menu (they are not shown).
+    const hidden = hiddenPartSet(draft);
+    let to = index + dir;
+    while (to >= 0 && to < draft.pageOrder.length && draft.pageOrder[to]!.categoryIds.every((id) => hidden.has(id))) to += dir;
     if (to < 0 || to >= draft.pageOrder.length) return;
     const next = [...draft.pageOrder];
     const [item] = next.splice(index, 1);
@@ -209,6 +244,8 @@ export function PdfMenuWizard() {
   const moveCategory = (fromPage: number, categoryId: string, toPage: number) => {
     if (fromPage === toPage) return;
     const next = draft.pageOrder.map((slot) => ({ ...slot, categoryIds: [...slot.categoryIds] }));
+    // toPage = one past the last page: a new page at the end.
+    if (toPage === next.length) next.push({ id: createPageId(), categoryIds: [] });
     const source = next[fromPage];
     const dest = next[toPage];
     if (!source || !dest) return;
@@ -218,6 +255,52 @@ export function PdfMenuWizard() {
       layoutMode: "manual",
       pageOrder: next.filter((slot) => slot.categoryIds.length > 0),
     });
+  };
+
+  /**
+   * Apply a step-3 change and lay the pages out for it right away. `focus`: the category it was
+   * about — the live preview turns to its page, so the change is seen (was: the preview stayed on
+   * whatever page it showed, often another category, and looked unchanged).
+   */
+  const commitLayout = (next: PdfMenuDraft, focus?: string) => {
+    setDraft({ ...next, pageOrder: syncPageOrder(next, selectedCategoriesWithProducts(next, liveCategories, products, menuLanguage)) });
+    if (focus) setPreviewFocus(sourceCategoryId(focus));
+  };
+
+  const hidePart = (partId: string) => {
+    commitLayout({ ...draft, hiddenPartIds: [...new Set([...draft.hiddenPartIds, partId])] });
+  };
+
+  const restorePart = (partId: string) => {
+    commitLayout({ ...draft, hiddenPartIds: draft.hiddenPartIds.filter((id) => id !== partId) }, partId);
+  };
+
+  const mergePart = (partId: string) => {
+    commitLayout({
+      ...draft,
+      mergedPartIds: [...new Set([...draft.mergedPartIds, partId])],
+      hiddenPartIds: draft.hiddenPartIds.filter((id) => id !== partId),
+    }, partId);
+  };
+
+  const splitParts = (partIds: string[]) => {
+    const drop = new Set(partIds);
+    commitLayout({ ...draft, mergedPartIds: draft.mergedPartIds.filter((id) => !drop.has(id)) }, partIds[0]);
+  };
+
+  /** Everything step 3 decides goes back to automatic; products, design and language stay. */
+  const resetLayout = () => {
+    commitLayout({ ...draft, layoutMode: "auto", pageOrder: [], hiddenPartIds: [], mergedPartIds: [], categorySizes: {} });
+  };
+
+  const setCategorySize = (categoryId: string, size: PdfPageSize) => {
+    // One size per category, kept by all its parts (older drafts may hold a size per part: dropped).
+    const sizes: Record<string, PdfPageSize> = {};
+    for (const [id, value] of Object.entries(draft.categorySizes)) {
+      if (sourceCategoryId(id) !== categoryId) sizes[id] = value;
+    }
+    if (size !== "AUTO") sizes[categoryId] = size;
+    commitLayout({ ...draft, categorySizes: sizes }, categoryId);
   };
 
   const handleExport = async () => {
@@ -259,7 +342,11 @@ export function PdfMenuWizard() {
   }
 
   const showSidePreview = draft.currentStep >= 3 && built.pages.length > 0;
-  const previewPage = built.pages[draft.showCover ? 1 : 0] ?? built.pages[0];
+  const pageCount = built.pages.length;
+  // Starts on the first page with products (after the cover); stays in range when pages change.
+  const firstContent = draft.showCover && pageCount > 1 ? 1 : 0;
+  const shownIndex = Math.min(Math.max(previewIndex ?? firstContent, 0), Math.max(pageCount - 1, 0));
+  const previewPage = built.pages[shownIndex];
 
   return (
     <div className="-mx-4 -my-6 theme-light-island flex min-h-[calc(100vh-8rem)] flex-col bg-[#FFF8F3] md:-mx-6 md:-my-8" dir={dir}>
@@ -299,8 +386,8 @@ export function PdfMenuWizard() {
         </ol>
       </header>
 
-      <div className={cn("mx-auto flex w-full flex-1 gap-6 px-4 py-6 sm:px-6", showSidePreview && draft.currentStep !== 5 ? "max-w-6xl lg:grid lg:grid-cols-[minmax(0,1fr)_280px]" : "max-w-5xl")}>
-        <div className="min-w-0 pb-24 lg:pb-8">
+      <div className={cn("mx-auto flex w-full flex-1 flex-col gap-6 px-4 py-6 sm:px-6", showSidePreview && draft.currentStep !== 5 ? "max-w-6xl lg:grid lg:grid-cols-[minmax(0,1fr)_280px]" : "max-w-5xl")}>
+        <div className={cn("min-w-0 lg:pb-8", showSidePreview && draft.currentStep !== 5 ? "" : "pb-24")}>
           {draft.currentStep === 1 && (
             <StepCategories
               categories={liveCategories}
@@ -346,14 +433,20 @@ export function PdfMenuWizard() {
               onLayoutMode={setLayoutMode}
               pageOrder={draft.pageOrder}
               categoryNames={categoryNames}
-              categoryCount={packedCats.length}
+              categoryCount={new Set(partIds.map(sourceCategoryId)).size}
+              partIds={partIds}
+              hiddenPartIds={draft.hiddenPartIds}
+              joinedInto={joinedInto}
               categorySizes={draft.categorySizes}
-              onCategorySize={(id, size) => {
-                const next = { ...draft, categorySizes: { ...draft.categorySizes, [id]: size } };
-                setDraft({ ...next, pageOrder: syncPageOrder(next, selectedCategoriesWithProducts(next, liveCategories, products, menuLanguage)) });
-              }}
+              sizeTaken={sizeTaken}
+              onCategorySize={setCategorySize}
               onMovePage={movePage}
               onMoveCategory={moveCategory}
+              onHidePart={hidePart}
+              onRestorePart={restorePart}
+              onMergePart={mergePart}
+              onSplitPart={splitParts}
+              onReset={resetLayout}
             />
           )}
           {draft.currentStep === 4 && (
@@ -386,12 +479,38 @@ export function PdfMenuWizard() {
         </div>
 
         {showSidePreview && previewPage && draft.currentStep !== 5 && (
-          <aside className="hidden lg:block">
+          // Beside the steps on a wide screen; below them on a tablet or phone (was: hidden there).
+          <aside className="mx-auto w-full max-w-[320px] pb-24 lg:mx-0 lg:max-w-none lg:pb-0" data-live-preview>
             <div className="sticky top-4 overflow-hidden rounded-2xl border border-beige-dark/15 bg-warm-white p-3 shadow-sm">
               <p className="mb-2 text-center text-xs font-semibold text-coffee/50">{t("admin.pdfMenu.livePreview")}</p>
               <A4Stage>
                 <MenuPageRenderer page={previewPage} menuTemplate={built.menuTemplate} mode="preview" />
               </A4Stage>
+              <div className="mt-3 flex items-center justify-between gap-2" data-live-preview-pager>
+                <button
+                  type="button"
+                  onClick={() => setPreviewIndex(Math.max(0, shownIndex - 1))}
+                  disabled={shownIndex <= 0}
+                  aria-label={t("admin.pdfMenu.preview.prev")}
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-beige-dark/20 bg-[#FFF8F3] text-coffee disabled:opacity-30"
+                  data-live-preview-prev
+                >
+                  <ChevronLeft className="h-5 w-5 rtl:-scale-x-100" />
+                </button>
+                <span className="min-w-0 flex-1 text-center text-xs font-semibold text-coffee/70" aria-live="polite" data-live-preview-count>
+                  {fillText(t("admin.pdfMenu.pageOf"), { n: shownIndex + 1, total: pageCount })}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPreviewIndex(Math.min(pageCount - 1, shownIndex + 1))}
+                  disabled={shownIndex >= pageCount - 1}
+                  aria-label={t("admin.pdfMenu.preview.next")}
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-beige-dark/20 bg-[#FFF8F3] text-coffee disabled:opacity-30"
+                  data-live-preview-next
+                >
+                  <ChevronRight className="h-5 w-5 rtl:-scale-x-100" />
+                </button>
+              </div>
             </div>
           </aside>
         )}
