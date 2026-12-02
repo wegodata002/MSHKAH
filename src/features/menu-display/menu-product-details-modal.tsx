@@ -34,18 +34,18 @@ function ModifierGroupSection({ group }: { group: ModifierPreviewGroup }) {
   return (
     <section className="space-y-2.5">
       <div className="min-w-0">
-        <h3 className="text-[15px] font-semibold text-dark-brown dark:text-warm-white">
+        <h3 className="text-[15px] font-semibold text-dark-brown">
           {group.groupName}
         </h3>
         {hint ? (
-          <p className="mt-0.5 text-xs text-coffee/50 dark:text-warm-white/45">{hint}</p>
+          <p className="mt-0.5 text-xs text-coffee/50">{hint}</p>
         ) : null}
       </div>
       <ul className="space-y-2" aria-label={group.groupName}>
         {group.options.map((option) => (
           <li
             key={option.id}
-            className="flex items-center justify-between gap-3 rounded-xl bg-beige/45 px-3.5 py-3 text-[14px] leading-snug text-dark-brown ring-1 ring-beige-dark/10 dark:bg-white/[0.04] dark:text-warm-white dark:ring-white/8"
+            className="flex items-center justify-between gap-3 rounded-xl bg-beige/45 px-3.5 py-3 text-[14px] leading-snug text-dark-brown ring-1 ring-beige-dark/10 dark:bg-white/[0.04] dark:ring-white/8"
           >
             <span className="min-w-0 flex-1 font-medium">{option.name}</span>
             {option.priceDelta > 0 ? (
@@ -80,11 +80,11 @@ function MenuProductDetailsBody({ product }: { product: Product }) {
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
         <div className="space-y-2" dir={localized.dir}>
-          <h2 className="font-display text-2xl font-bold leading-snug text-dark-brown dark:text-warm-white">
+          <h2 className="font-display text-2xl font-bold leading-snug text-dark-brown">
             {localized.name}
           </h2>
           {localized.description?.trim() ? (
-            <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-coffee/75 dark:text-warm-white/70">
+            <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-coffee/75">
               {localized.description}
             </p>
           ) : null}
@@ -132,7 +132,7 @@ export function MenuProductDetailsModal({
       type="button"
       onClick={() => onOpenChange(false)}
       aria-label={t("common.close", "סגור")}
-      className="absolute end-3 top-3 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-warm-white/95 text-dark-brown shadow-soft ring-1 ring-beige-dark/15 dark:bg-[#1a1412]/95 dark:text-warm-white dark:ring-white/10"
+      className="absolute end-3 top-3 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-warm-white/95 text-dark-brown shadow-soft ring-1 ring-beige-dark/15 dark:bg-[#1a1412]/95 dark:ring-white/10"
     >
       <X className="h-4 w-4" strokeWidth={1.75} />
     </button>
@@ -157,11 +157,10 @@ export function MenuProductDetailsModal({
           layout="custom"
           dir={dir}
           className={cn(
-            "inset-x-0 bottom-0 top-auto flex max-h-[90dvh] w-full max-w-none flex-col overflow-hidden rounded-t-3xl border-0 p-0 shadow-elevated",
+            "inset-x-0 bottom-0 top-auto flex max-h-[90dvh] w-full max-w-none flex-col overflow-hidden rounded-t-3xl border-0 bg-warm-white p-0 shadow-elevated",
             "pb-[env(safe-area-inset-bottom,0px)]",
           )}
           hideCloseButton
-          style={{ backgroundColor: "#FFFFFF" }}
         >
           <div className="mx-auto mt-2.5 h-1.5 w-12 shrink-0 rounded-full bg-beige-dark/45" aria-hidden />
           {closeButton}

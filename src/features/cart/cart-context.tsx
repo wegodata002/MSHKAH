@@ -30,6 +30,8 @@ import { useProductFreeDelivery } from "@/features/delivery/use-product-free-del
 import { subscribeToProducts } from "@/services/productService";
 import { useActiveBundles } from "@/features/bundles/use-bundles";
 import { cartFreeDeliveryFrom, priceCartBundle } from "@/lib/bundles/cart-bundle";
+import { unitsToTake } from "@/lib/bundles/cart-hint";
+import type { Bundle } from "@/lib/bundles/bundle";
 
 interface CartState {
   items: CartItem[];
@@ -60,6 +62,8 @@ type CartAction =
     }
   | { type: "REMOVE_ITEM"; lineId: string }
   | { type: "ADD_BUNDLE"; line: Omit<CartBundleLine, "lineId"> }
+  /** Products already in the cart go into a bundle (`sources`: see unitsToTake), then the bundle is added. */
+  | { type: "SWAP_TO_BUNDLE"; line: Omit<CartBundleLine, "lineId">; sources: readonly string[] }
   | { type: "UPDATE_BUNDLE_QUANTITY"; lineId: string; quantity: number }
   | { type: "REMOVE_BUNDLE"; lineId: string }
   | { type: "UPDATE_QUANTITY"; lineId: string; quantity: number }
@@ -115,6 +119,14 @@ interface CartContextValue {
   /** Bundles in the cart, priced now (bundle price + add-ons; `available: false` when it is over). */
   bundleLines: CartBundleLine[];
   addBundle: (line: Omit<CartBundleLine, "lineId">) => void;
+  /**
+   * The cart's bundle hint: the bundle replaces the products taken from the cart (`sources`: one cart
+   * line id per pick taken from the cart, see unitsToTake), in one step.
+   */
+  swapToBundle: (line: Omit<CartBundleLine, "lineId">, sources: readonly string[]) => void;
+  /** The bundles on now and the live menu (while the cart has something), for the bundle hint. */
+  activeBundles: readonly Bundle[];
+  liveProducts: ReadonlyMap<string, Product>;
   updateBundleQuantity: (lineId: string, quantity: number) => void;
   removeBundle: (lineId: string) => void;
   /** The part of the subtotal a coupon may take off (bundles without "coupons allowed" left out). */
@@ -286,6 +298,13 @@ export function cartReducer(state: CartState, action: CartAction): CartState {
       }
       const lineId = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : "bundle-" + Date.now();
       return { ...state, bundles: [...bundlesOf(state), { ...action.line, lineId }] };
+    }
+    case "SWAP_TO_BUNDLE": {
+      const take = unitsToTake(action.sources, action.line.quantity, state.items);
+      const items = state.items
+        .map((i) => (take.has(i.lineId) ? { ...i, quantity: i.quantity - (take.get(i.lineId) ?? 0) } : i))
+        .filter((i) => i.quantity > 0);
+      return cartReducer({ ...state, items }, { type: "ADD_BUNDLE", line: action.line });
     }
     case "UPDATE_BUNDLE_QUANTITY":
       return resetCouponIfEmpty({
@@ -545,6 +564,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
     // Only what was chosen is kept; the price is worked out again each time (and by the server).
     dispatch({ type: "ADD_BUNDLE", line: { bundleId: line.bundleId, quantity: line.quantity, picks: line.picks } });
   }, []);
+  const swapToBundle = useCallback((line: Omit<CartBundleLine, "lineId">, sources: readonly string[]) => {
+    if (typeof window !== "undefined" && isViewOnlyMenuSurface(window.location.hostname, window.location.pathname)) return;
+    dispatch({ type: "SWAP_TO_BUNDLE", line: { bundleId: line.bundleId, quantity: line.quantity, picks: line.picks }, sources: [...sources] });
+  }, []);
   const updateBundleQuantity = useCallback((lineId: string, quantity: number) => dispatch({ type: "UPDATE_BUNDLE_QUANTITY", lineId, quantity }), []);
   const removeBundle = useCallback((lineId: string) => dispatch({ type: "REMOVE_BUNDLE", lineId }), []);
 
@@ -682,6 +705,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
         addItem,
         bundleLines,
         addBundle,
+        swapToBundle,
+        activeBundles,
+        liveProducts,
         updateBundleQuantity,
         removeBundle,
         couponBase,

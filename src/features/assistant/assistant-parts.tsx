@@ -19,13 +19,20 @@ import Link from "next/link";
 import { OFFERS_HREF } from "@/lib/customer-nav";
 import { FreeDeliveryTag } from "@/features/sales/sale-price-view";
 import type { Product } from "@/types";
+import { CartBundleRow } from "@/features/bundles/cart-bundle-row";
+import { CartBundleHint } from "@/features/bundles/cart-bundle-hint";
 
-/** A bundle in the chat ("Offers"): picture, name, price, "save at least", 🚚; opens the Offers page to choose. */
+/** The Offers page with this bundle's chooser open (see OpenBundleFromUrl). */
+export function bundleOfferHref(bundleId: string): string {
+  return `${OFFERS_HREF}?bundle=${encodeURIComponent(bundleId)}`;
+}
+
+/** A bundle in the chat ("Offers"): picture, name, price, "save at least", 🚚; opens its chooser on the Offers page. */
 export function AssistantBundleCard({ bundle, onOpen }: { bundle: AssistantBundle; onOpen?: () => void }) {
   const t = useT();
   return (
     <Link
-      href={OFFERS_HREF}
+      href={bundleOfferHref(bundle.id)}
       onClick={onOpen}
       className="flex gap-3 rounded-2xl border border-beige-dark/20 bg-warm-white/90 p-2.5 shadow-soft transition-colors hover:border-turquoise/40"
       data-assistant-bundle={bundle.id}
@@ -291,7 +298,7 @@ function CartLine({ item }: { item: import("@/types").CartItem }) {
 
 export function AssistantCartPanel({ onCheckout }: { onCheckout: () => void }) {
   const t = useT();
-  const { items, subtotal, itemCount } = useAssistantCart();
+  const { items, subtotal, itemCount, bundleLines, updateBundleQuantity, removeBundle } = useAssistantCart();
 
   if (itemCount === 0) {
     return (
@@ -307,6 +314,18 @@ export function AssistantCartPanel({ onCheckout }: { onCheckout: () => void }) {
       {items.map((item) => (
         <CartLine key={item.lineId} item={item} />
       ))}
+      {/* Bundles in the cart (also after "Complete the bundle" below). */}
+      {bundleLines.map((line) => (
+        <CartBundleRow
+          key={line.lineId}
+          line={line}
+          compact
+          onQuantity={(q) => updateBundleQuantity(line.lineId, q)}
+          onRemove={() => removeBundle(line.lineId)}
+        />
+      ))}
+      {/* Same hint as the cart: products here that fill part of a bundle. */}
+      <CartBundleHint compact />
       <div className="flex items-center justify-between rounded-xl bg-beige/40 px-3 py-2">
         <span className="text-sm font-medium text-coffee">
           {t("cart.total")} ({itemCount})
