@@ -11,7 +11,7 @@ import { ProductBuilder } from "@/features/catalog/product-builder";
 import { useCart } from "@/features/cart/cart-context";
 import { useSaleClock } from "@/features/sales/sale-price-view";
 import { getLocalizedName } from "@/lib/i18n/localized-content";
-import { productHasBuilder } from "@/lib/product-builder/engine";
+import { modifiersToSelectionState, productHasBuilder } from "@/lib/product-builder/engine";
 import { bundleDescription, bundleName, productFitsSlot, slotCount, type Bundle, type BundleSlot } from "@/lib/bundles/bundle";
 import { priceCartBundle } from "@/lib/bundles/cart-bundle";
 import { priceNow, saleUntilText } from "@/lib/sales/sale-price";
@@ -21,20 +21,45 @@ import type { SelectedModifier } from "@/types/modifiers";
 
 const orderable = (p: Product) => p.available !== false && p.active !== false && !p.hidden;
 
-type Pick = { slotId: string; productId: string | null; selections: SelectedModifier[]; notes: string; valid: boolean };
+/** `sourceLineId`: the pick came from this cart line (the cart's bundle hint); cleared when another product is chosen. */
+type Pick = { slotId: string; productId: string | null; selections: SelectedModifier[]; notes: string; valid: boolean; sourceLineId?: string };
 
-function startPicks(bundle: Bundle): Pick[] {
+/** A product from the cart already chosen for a part (the cart's bundle hint). */
+export type BundleInitialPick = { slotId: string; productId: string; selections: SelectedModifier[]; notes?: string; sourceLineId: string };
+
+export function startPicks(bundle: Bundle, initial: readonly BundleInitialPick[] = []): Pick[] {
+  const left = [...initial];
   return bundle.slots.flatMap((slot) =>
-    Array.from({ length: slotCount(slot) }, () => ({ slotId: slot.id, productId: slot.kind === "fixed" ? slot.productId : null, selections: [], notes: "", valid: true }))
+    Array.from({ length: slotCount(slot) }, () => {
+      const k = left.findIndex((p) => p.slotId === slot.id);
+      if (k >= 0) {
+        const p = left.splice(k, 1)[0]!;
+        return { slotId: slot.id, productId: p.productId, selections: p.selections, notes: p.notes ?? "", valid: true, sourceLineId: p.sourceLineId };
+      }
+      return { slotId: slot.id, productId: slot.kind === "fixed" ? slot.productId : null, selections: [], notes: "", valid: true };
+    })
   );
 }
 
 /** The add-ons of one chosen product, inside the bundle window (paid on top of the bundle). */
-function PickAddons({ product, onChange }: { product: Product; onChange: (patch: { selections?: SelectedModifier[]; notes?: string; valid?: boolean }) => void }) {
+function PickAddons({
+  product,
+  initialSelections,
+  initialNotes = "",
+  onChange,
+}: {
+  product: Product;
+  /** From the cart (the bundle hint): the add-ons already chosen; the add-ons open when there are any. */
+  initialSelections?: SelectedModifier[];
+  initialNotes?: string;
+  onChange: (patch: { selections?: SelectedModifier[]; notes?: string; valid?: boolean }) => void;
+}) {
   const t = useT();
   const { config } = useProductBuilderConfig(product.id);
-  const [notes, setNotes] = useState("");
-  const [open, setOpen] = useState(false);
+  const [notes, setNotes] = useState(initialNotes);
+  const [open, setOpen] = useState(() => (initialSelections?.length ?? 0) > 0 || !!initialNotes);
+  // Kept from the first render: a new object each render would reset the builder.
+  const [initialState] = useState(() => (initialSelections?.length ? modifiersToSelectionState(initialSelections) : undefined));
   const onSelections = useCallback((selections: SelectedModifier[]) => onChange({ selections }), [onChange]);
   const onValid = useCallback((valid: boolean) => onChange({ valid }), [onChange]);
   const noop = useCallback(() => {}, []);
@@ -47,6 +72,7 @@ function PickAddons({ product, onChange }: { product: Product; onChange: (patch:
       <div className={cn("mt-3", !open && "hidden")}>
         <ProductBuilder
           inBundle
+          initialState={initialState}
           product={product}
           config={config}
           quantity={1}
@@ -76,25 +102,30 @@ export function BundleSheet({
   open,
   onOpenChange,
   onAdd,
+  initialPicks,
 }: {
   bundle: Bundle | null;
   products: readonly Product[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onAdd?: (line: Omit<CartBundleLine, "lineId">) => void;
+  /** The cart's bundle hint: products from the cart already chosen; on add, the bundle takes their place in the cart. */
+  initialPicks?: readonly BundleInitialPick[];
 }) {
   const t = useT();
   const { locale } = useLocale();
   const isPhone = useIsMobile(768);
-  const { addBundle, openCart } = useCart();
+  const { addBundle, swapToBundle, openCart } = useCart();
   const clock = useSaleClock();
   const [picks, setPicks] = useState<Pick[]>([]);
   const [quantity, setQuantity] = useState(1);
   useEffect(() => {
     if (bundle && open) {
-      setPicks(startPicks(bundle));
+      setPicks(startPicks(bundle, initialPicks));
       setQuantity(1);
     }
+    // initialPicks is read when the window opens only (the cart below may change meanwhile).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bundle, open]);
 
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
@@ -115,7 +146,10 @@ export function BundleSheet({
     if (!complete) return;
     const line = { bundleId: bundle.id, quantity, picks: cartPicks };
     if (onAdd) onAdd(line);
-    else {
+    else if (initialPicks) {
+      // From the cart's hint: the products still taken from the cart leave it, the bundle comes in.
+      swapToBundle(line, chosen.map((p) => p.sourceLineId ?? ""));
+    } else {
       addBundle(line);
       openCart();
     }
@@ -179,7 +213,10 @@ export function BundleSheet({
                                 type="button"
                                 role="radio"
                                 aria-checked={selected}
-                                onClick={() => patchPick(i, { productId: o.id, selections: [], notes: "", valid: true })}
+                                onClick={() => {
+                                  if (selected) return;
+                                  patchPick(i, { productId: o.id, selections: [], notes: "", valid: true, sourceLineId: undefined });
+                                }}
                                 className={cn(
                                   "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm",
                                   selected ? "border-turquoise bg-turquoise/10 font-semibold text-turquoise" : "border-beige-dark/40 hover:bg-beige/30"
@@ -195,7 +232,16 @@ export function BundleSheet({
                         </div>
                       </>
                     )}
-                    {product && <PickAddons key={product.id} product={product} onChange={(patch) => patchPick(i, patch)} />}
+                    {product && (
+                      <PickAddons
+                        key={product.id}
+                        product={product}
+                        initialSelections={p.sourceLineId ? p.selections : undefined}
+                        initialNotes={p.sourceLineId ? p.notes : undefined}
+                        onChange={(patch) => patchPick(i, patch)}
+                      />
+                    )}
+                    {p.sourceLineId && <p className="mt-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400" data-bundle-from-cart>{t("bundles.hint.fromCart")}</p>}
                   </div>
                 );
               })}

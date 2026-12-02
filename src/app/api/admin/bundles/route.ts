@@ -1,7 +1,10 @@
 import { NextRequest } from "next/server";
+import { Timestamp } from "firebase-admin/firestore";
 import { requireAdminOnly } from "@/lib/auth/verify-admin";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { endOrDeleteBundle, listBundles, parseBundleInput, saveBundle } from "@/lib/bundles/admin";
+import { bundleSalesReport, reportRange, type ReportOrder } from "@/lib/bundles/report";
+import { COLLECTIONS } from "@/lib/firebase/collections";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,11 +19,24 @@ const ID = /^[A-Za-z0-9_-]{6,128}$/;
 export async function POST(request: NextRequest) {
   const auth = await requireAdminOnly(request);
   if (auth instanceof Response) return auth;
-  const body = (await request.json().catch(() => null)) as { action?: unknown; id?: unknown; bundle?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { action?: unknown; id?: unknown; bundle?: unknown; from?: unknown; to?: unknown } | null;
   const id = typeof body?.id === "string" && ID.test(body.id) ? body.id : null;
   try {
     const db = getAdminDb();
     if (body?.action === "list") return Response.json({ ok: true, bundles: await listBundles(db) }, { headers: NO_STORE });
+    if (body?.action === "report") {
+      // Sales report: read only. One range filter on createdAt (no new index), only the fields counted.
+      const range = reportRange(String(body.from ?? ""), String(body.to ?? ""));
+      if (!range) return Response.json({ ok: false, code: "VALIDATION", error: { code: "RANGE" } }, { status: 400, headers: NO_STORE });
+      const snap = await db
+        .collection(COLLECTIONS.orders)
+        .where("createdAt", ">=", Timestamp.fromDate(range.start))
+        .where("createdAt", "<", Timestamp.fromDate(range.end))
+        .select("items", "status", "paymentStatus", "isTestOrder")
+        .get();
+      const report = bundleSalesReport(snap.docs.map((d) => d.data() as ReportOrder));
+      return Response.json({ ok: true, report }, { headers: NO_STORE });
+    }
     if (body?.action === "create" || (body?.action === "update" && id)) {
       const parsed = parseBundleInput(body.bundle);
       if (!parsed.ok) return Response.json({ ok: false, code: "VALIDATION", error: parsed.error }, { status: 400, headers: NO_STORE });

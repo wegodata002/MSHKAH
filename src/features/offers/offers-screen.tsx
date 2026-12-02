@@ -72,7 +72,7 @@ export function OffersScreen() {
                 {popular.length > 0 && <p className="mt-1 text-sm text-coffee/60">{t("offers.popularInstead")}</p>}
               </div>
             )}
-            <BundlesSection products={products} gridClassName={CATALOG_GRID_CLASS} />
+            <BundlesSection products={products} gridClassName={CATALOG_GRID_CLASS} openFromUrl />
             {sections.map((section) =>
               section.list.length > 0 ? (
                 <section key={section.key} className="mb-8" data-offers-section={section.kind}>

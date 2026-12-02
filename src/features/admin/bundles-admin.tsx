@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Pencil, Plus, Search, Square, Trash2, X } from "lucide-react";
+import { BarChart3, Loader2, Pencil, Plus, Search, Square, Trash2, X } from "lucide-react";
+import { BundleSalesReport } from "@/features/admin/bundle-sales-report";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useLocale, useT } from "@/components/providers/locale-provider";
 import { Button } from "@/components/ui/button";
@@ -155,6 +156,8 @@ export function BundlesAdmin() {
   const [confirm, setConfirm] = useState<{ item: Item; mode: "end" | "delete" } | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
+  const reportNames = useMemo(() => new Map((items ?? []).map((b) => [b.id, b.name])), [items]);
 
   const load = useCallback(async () => {
     setLoadError(null);
@@ -282,11 +285,25 @@ export function BundlesAdmin() {
     <div className="space-y-5" data-bundles-admin>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-xl text-sm text-coffee/70">{t("admin.bundles.intro")}</p>
-        <Button type="button" onClick={openCreate} data-bundle-add>
-          <Plus className="h-4 w-4" />
-          {t("admin.bundles.add")}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" onClick={() => setReportOpen(true)} data-bundle-report-open>
+            <BarChart3 className="h-4 w-4" />
+            {t("admin.bundles.report.open")}
+          </Button>
+          <Button type="button" onClick={openCreate} data-bundle-add>
+            <Plus className="h-4 w-4" />
+            {t("admin.bundles.add")}
+          </Button>
+        </div>
       </div>
+
+      {/* Sales report (read only): this tab is Admin only already (the bundles route checks it). */}
+      <AdminModal open={reportOpen} onOpenChange={setReportOpen} size="xl">
+        <AdminModalHeader onClose={() => setReportOpen(false)}>
+          <AdminModalTitle>{t("admin.bundles.report.title")}</AdminModalTitle>
+        </AdminModalHeader>
+        <AdminModalBody>{reportOpen && <BundleSalesReport names={reportNames} />}</AdminModalBody>
+      </AdminModal>
 
       {notice && (
         <p className="flex items-center justify-between gap-2 rounded-xl bg-emerald-50 px-4 py-2 text-sm text-emerald-800" role="status" data-bundles-notice>

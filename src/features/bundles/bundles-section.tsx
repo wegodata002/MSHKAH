@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { Package } from "lucide-react";
 import { useLocale, useT } from "@/components/providers/locale-provider";
@@ -20,7 +21,18 @@ import type { CartBundleLine, Product } from "@/types";
  * and the 🚚 free delivery tag. A bundle that can't be put together now (a part has nothing to
  * order) is not shown.
  */
-export function BundleCard({ bundle, products, onChoose }: { bundle: Bundle; products: readonly Product[]; onChoose: () => void }) {
+export function BundleCard({
+  bundle,
+  products,
+  onChoose,
+  actionLabel,
+}: {
+  bundle: Bundle;
+  products: readonly Product[];
+  onChoose: () => void;
+  /** The button's text ("Choose and add" by default; "What's inside" on the in-store display). */
+  actionLabel?: string;
+}) {
   const t = useT();
   const { locale } = useLocale();
   const clock = useSaleClock();
@@ -86,7 +98,7 @@ export function BundleCard({ bundle, products, onChoose }: { bundle: Bundle; pro
           )}
           <p className="mt-0.5 text-[11px] text-coffee/50">{t("sale.until").replace("{date}", saleUntilText(bundle.endsAt))}</p>
           <span className="mt-2 inline-flex h-10 w-full items-center justify-center rounded-xl bg-turquoise text-sm font-semibold text-ivory group-hover:bg-turquoise/90">
-            {t("bundles.choose")}
+            {actionLabel ?? t("bundles.choose")}
           </span>
         </div>
       </div>
@@ -103,18 +115,27 @@ export function BundlesSection({
   className,
   gridClassName,
   onAdd,
+  openFromUrl,
 }: {
   products: readonly Product[];
   className?: string;
   gridClassName?: string;
   onAdd?: (line: Omit<CartBundleLine, "lineId">) => void;
+  /** The Offers page: "?bundle=<id>" (a bundle card in the assistant) opens that bundle's chooser. */
+  openFromUrl?: boolean;
 }) {
   const t = useT();
-  const { bundles } = useActiveBundles();
+  const { bundles, loaded } = useActiveBundles();
   const [chosen, setChosen] = useState<Bundle | null>(null);
-  if (bundles.length === 0) return null;
+  const fromUrl = openFromUrl ? (
+    <Suspense fallback={null}>
+      <OpenBundleFromUrl bundles={bundles} loaded={loaded} products={products} onOpen={setChosen} />
+    </Suspense>
+  ) : null;
+  if (bundles.length === 0) return fromUrl;
   return (
     <section className={cn("mb-8", className)} data-bundles-section>
+      {fromUrl}
       <h2 className="mb-3 flex items-center gap-2 font-display text-lg font-bold text-dark-brown md:text-xl">
         <Package className="h-5 w-5 text-[#9A2B1A]" strokeWidth={1.75} />
         {t("bundles.title")}
@@ -129,4 +150,35 @@ export function BundlesSection({
       <BundleSheet bundle={chosen} products={products} open={!!chosen} onOpenChange={(open) => !open && setChosen(null)} onAdd={onAdd} />
     </section>
   );
+}
+
+/**
+ * "?bundle=<id>": once the bundles and the menu have loaded, opens that bundle's chooser and takes
+ * the parameter off the address (so going back or reloading doesn't open it again). A bundle that
+ * is over or unknown: the page as it is.
+ */
+function OpenBundleFromUrl({
+  bundles,
+  loaded,
+  products,
+  onOpen,
+}: {
+  bundles: readonly Bundle[];
+  loaded: boolean;
+  products: readonly Product[];
+  onOpen: (bundle: Bundle) => void;
+}) {
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const wanted = params.get("bundle");
+  useEffect(() => {
+    if (!wanted || !loaded || products.length === 0) return;
+    const bundle = bundles.find((b) => b.id === wanted);
+    if (bundle) onOpen(bundle);
+    const rest = new URLSearchParams(params.toString());
+    rest.delete("bundle");
+    router.replace(rest.size > 0 ? `${pathname}?${rest.toString()}` : pathname, { scroll: false });
+  }, [wanted, loaded, bundles, products.length, onOpen, params, router, pathname]);
+  return null;
 }

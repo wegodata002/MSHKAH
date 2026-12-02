@@ -165,7 +165,8 @@ describe("assistant: 'Offers' = the Offers page", () => {
   it("the chat shows the parts, bundle cards linking to /offers, and the menu button", () => {
     render(<AssistantBundleCard bundle={{ id: "B1", name: "חבילת בוקר", price: 40, saveAtLeast: 10, freeDeliveryMin: 0 }} />);
     const link = screen.getByRole("link");
-    expect(link.getAttribute("href")).toBe("/offers");
+    // feat/bundle-extras: the card opens that bundle's chooser on the Offers page.
+    expect(link.getAttribute("href")).toBe("/offers?bundle=B1");
     expect(link.textContent).toContain(UI_TRANSLATIONS_SEED.he["assistant.chooseBundle"]);
     expect(link.textContent).toContain("🚚");
     const drawer = read("src/features/assistant/assistant-drawer.tsx");

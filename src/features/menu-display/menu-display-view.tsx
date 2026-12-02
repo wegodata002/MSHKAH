@@ -17,6 +17,10 @@ import { ProductImage } from "@/components/catalog/product-image";
 import { CatalogModifierPreviewProvider, useProductModifierPreview } from "@/features/catalog/catalog-modifier-preview-context";
 import { ProductModifiersTeaser } from "@/features/catalog/product-modifiers-teaser";
 import { MenuProductDetailsModal } from "@/features/menu-display/menu-product-details-modal";
+import { MenuBundleDetailsModal } from "@/features/menu-display/menu-bundle-details-modal";
+import { BundleCard } from "@/features/bundles/bundles-section";
+import { useActiveBundles } from "@/features/bundles/use-bundles";
+import type { Bundle } from "@/lib/bundles/bundle";
 import { HorizontalScroller } from "@/components/ui/horizontal-scroller";
 import {
   filterMenuDisplayProducts,
@@ -42,7 +46,7 @@ function CategoryTabButton({
         "shrink-0 flex-none rounded-full px-4 py-2 text-sm font-semibold transition-colors md:px-5 md:text-base",
         active
           ? "bg-coffee text-warm-white shadow-soft dark:bg-turquoise"
-          : "bg-warm-white text-coffee/75 ring-1 ring-beige-dark/25 hover:bg-beige/50 dark:bg-white/5 dark:text-warm-white/80 dark:ring-white/10"
+          : "bg-warm-white text-coffee/75 ring-1 ring-beige-dark/25 hover:bg-beige/50 dark:bg-white/5 dark:ring-white/10"
       )}
     >
       {children}
@@ -104,11 +108,11 @@ function MenuDisplayCard({
       </div>
       {/* Phones: two compact cards per row (was one full-width card). */}
       <div className="flex flex-1 flex-col gap-1 p-2.5 sm:gap-1.5 sm:p-4 md:p-5">
-        <h3 className="line-clamp-2 font-display text-sm font-bold leading-snug sm:text-lg text-dark-brown md:text-xl dark:text-warm-white">
+        <h3 className="line-clamp-2 font-display text-sm font-bold leading-snug sm:text-lg text-dark-brown md:text-xl">
           {localized.name}
         </h3>
         {localized.description?.trim() ? (
-          <p className="line-clamp-2 text-xs leading-snug text-coffee/70 sm:text-sm sm:leading-relaxed dark:text-warm-white/65">
+          <p className="line-clamp-2 text-xs leading-snug text-coffee/70 sm:text-sm sm:leading-relaxed">
             {localized.description}
           </p>
         ) : null}
@@ -122,17 +126,24 @@ function MenuDisplayCard({
   );
 }
 
+/** The "Bundles" tab (not a category id). */
+const BUNDLES_TAB = "__bundles__";
+
 export function MenuDisplayView() {
   const t = useT();
   const { dir } = useLocale();
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [selectedBundle, setSelectedBundle] = useState<Bundle | null>(null);
+  // The bundles on now (Admin → Sales → Bundles): their own tab, and first in "All". View only.
+  const { bundles } = useActiveBundles();
+  const showBundles = bundles.length > 0 && (selectedCategoryId == null || selectedCategoryId === BUNDLES_TAB);
   const { categories, loading: catsLoading } = useCategories();
   const { products, loading: productsLoading } = useProducts({ active: true });
 
   const rootCategories = useMemo(() => getRootCategories(categories), [categories]);
   const visibleProducts = useMemo(
-    () => filterMenuDisplayProducts(products, selectedCategoryId, categories),
+    () => (selectedCategoryId === BUNDLES_TAB ? [] : filterMenuDisplayProducts(products, selectedCategoryId, categories)),
     [products, selectedCategoryId, categories]
   );
 
@@ -153,7 +164,7 @@ export function MenuDisplayView() {
               <p className="truncate font-display text-lg font-bold tracking-wide md:text-2xl">
                 {BRAND.name}
               </p>
-              <p className="truncate text-xs text-coffee/55 md:text-sm dark:text-warm-white/50">
+              <p className="truncate text-xs text-coffee/55 md:text-sm">
                 {t("menuDisplay.subtitle", "תפריט דיגיטלי")}
               </p>
             </div>
@@ -173,6 +184,11 @@ export function MenuDisplayView() {
             >
               {t("menuDisplay.all", "הכל")}
             </CategoryTabButton>
+            {bundles.length > 0 && (
+              <CategoryTabButton active={selectedCategoryId === BUNDLES_TAB} onClick={() => setSelectedCategoryId(BUNDLES_TAB)}>
+                <span data-menu-display-bundles-tab>🎁 {t("bundles.title")}</span>
+              </CategoryTabButton>
+            )}
             {rootCategories.map((category) => (
               <CategoryTabButton
                 key={category.id}
@@ -196,8 +212,27 @@ export function MenuDisplayView() {
               />
             ))}
           </div>
+        ) : null}
+        {!loading && showBundles && (
+          <section className="mb-6 md:mb-8" data-menu-display-bundles>
+            {selectedCategoryId == null && (
+              <h2 className="mb-3 font-display text-lg font-bold text-dark-brown md:text-2xl">🎁 {t("bundles.title")}</h2>
+            )}
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4 md:gap-5">
+              {bundles.map((b) => (
+                <div key={b.id} className="h-full min-w-0 empty:hidden">
+                  <BundleCard bundle={b} products={products} onChoose={() => setSelectedBundle(b)} actionLabel={t("bundles.details")} />
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+        {loading ? null : selectedCategoryId === BUNDLES_TAB ? (
+          bundles.length === 0 ? (
+            <p className="py-16 text-center text-coffee/55">{t("catalog.noProducts", "אין מוצרים להצגה")}</p>
+          ) : null
         ) : visibleProducts.length === 0 ? (
-          <p className="py-16 text-center text-coffee/55 dark:text-warm-white/50">
+          <p className="py-16 text-center text-coffee/55">
             {t("catalog.noProducts", "אין מוצרים להצגה")}
           </p>
         ) : (
@@ -214,6 +249,15 @@ export function MenuDisplayView() {
         )}
       </main>
 
+      <MenuBundleDetailsModal
+        bundle={selectedBundle}
+        products={products}
+        categories={categories}
+        open={!!selectedBundle}
+        onOpenChange={(open) => {
+          if (!open) setSelectedBundle(null);
+        }}
+      />
       <MenuProductDetailsModal
         product={selectedProduct}
         open={!!selectedProduct}

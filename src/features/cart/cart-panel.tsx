@@ -22,6 +22,7 @@ import { couponMessageKey } from "@/lib/orders/coupons";
 import { SaleBadge, SalePrice } from "@/features/sales/sale-price-view";
 import { SaleNotices, SaleSavingsRow } from "@/features/sales/cart-sale-parts";
 import { CartBundleRow } from "@/features/bundles/cart-bundle-row";
+import { CartBundleHint } from "@/features/bundles/cart-bundle-hint";
 
 function CartLineItem({
   item,
@@ -249,6 +250,8 @@ export function CartPanel({ compact, onCheckout, onClose, className }: CartPanel
 
       {!empty && (
         <div className="shrink-0 border-t border-beige-dark/15 pt-4">
+          {/* Products in the cart that fill part of a bundle: "Add X and get the bundle for ₪…". */}
+          <CartBundleHint className="mb-3" compact={compact} />
           {/* Shown in the mobile/tablet drawer too. text-base below md avoids iOS focus zoom. */}
           <div className="mb-3 flex gap-2">
             <Input
