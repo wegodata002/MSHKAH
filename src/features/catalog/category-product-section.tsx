@@ -22,6 +22,7 @@ import { CATALOG_GRID_CLASS } from "@/features/catalog/catalog-grid";
 import { useT } from "@/components/providers/locale-provider";
 import { useLocalizedCategory } from "@/hooks/useLocalizedContent";
 import { getCategoryHeroImage } from "@/lib/menu/placeholders";
+import { keepOriginalImage } from "@/lib/images/remote";
 import type { CatalogSectionGroup } from "@/lib/menu/category-tree";
 import type { Category, Product } from "@/types";
 
@@ -85,7 +86,7 @@ export function CategoryProductSection({
               aria-hidden
               fill
               loading="lazy"
-              unoptimized={thumb.includes("firebasestorage")}
+              unoptimized={keepOriginalImage(thumb)}
               className="object-cover"
               sizes="40px"
             />

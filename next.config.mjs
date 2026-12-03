@@ -10,6 +10,10 @@ const nextConfig = {
     ignoreDuringBuilds: true,
   },
   images: {
+    // WebP only (not AVIF too): half the transformations, and every phone shows it.
+    formats: ["image/webp"],
+    // 31 days. Safe: a picture replaced in Admin gets a new URL (new path and token).
+    minimumCacheTTL: 2678400,
     remotePatterns: [
       { protocol: "https", hostname: "firebasestorage.googleapis.com" },
       { protocol: "https", hostname: "*.firebasestorage.app" },
