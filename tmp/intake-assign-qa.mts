@@ -13,7 +13,7 @@ import type { CostingIngredient } from "../src/lib/costing/types";
 import type { PurchaseInvoice, SupplierItemMap } from "../src/lib/inventory/types";
 
 const BASE = process.env.QA_BASE_URL ?? "http://localhost:3000";
-const EMAIL = process.env.ADMIN_BOOTSTRAP_EMAIL ?? "admin@mishkat.cafe";
+const EMAIL = process.env.ADMIN_BOOTSTRAP_EMAIL ?? (() => { throw new Error("ADMIN_BOOTSTRAP_EMAIL is not set in .env"); })();
 const PASSWORD = process.env.ADMIN_BOOTSTRAP_PASSWORD;
 const CHROME = process.env.CHROME_PATH ?? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const INVOICE_ID = "qa-assign-1910";

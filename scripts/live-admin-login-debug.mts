@@ -3,7 +3,7 @@ config({ path: ".env" });
 import puppeteer from "puppeteer-core";
 
 const CHROME = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
-const EMAIL = process.env.ADMIN_BOOTSTRAP_EMAIL ?? "admin@mishkat.cafe";
+const EMAIL = process.env.ADMIN_BOOTSTRAP_EMAIL ?? (() => { throw new Error("ADMIN_BOOTSTRAP_EMAIL is not set in .env"); })();
 const PASSWORD = process.env.ADMIN_BOOTSTRAP_PASSWORD;
 
 async function main() {

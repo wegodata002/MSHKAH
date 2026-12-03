@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, writeFileSync } from "fs";
 import { chromium, type Page } from "playwright-core";
 
 const BASE = process.env.QA_BASE_URL ?? "https://portal.mishkatcafe.dev";
-const EMAIL = process.env.ADMIN_BOOTSTRAP_EMAIL ?? "admin@mishkat.cafe";
+const EMAIL = process.env.ADMIN_BOOTSTRAP_EMAIL ?? (() => { throw new Error("ADMIN_BOOTSTRAP_EMAIL is not set in .env"); })();
 const PASSWORD = process.env.ADMIN_BOOTSTRAP_PASSWORD;
 const CHROME =
   process.env.CHROME_PATH ??

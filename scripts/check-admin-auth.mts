@@ -2,7 +2,7 @@ import { config } from "dotenv";
 config({ path: ".env" });
 
 async function main() {
-  const email = process.env.ADMIN_BOOTSTRAP_EMAIL ?? "admin@mishkat.cafe";
+  const email = process.env.ADMIN_BOOTSTRAP_EMAIL ?? (() => { throw new Error("ADMIN_BOOTSTRAP_EMAIL is not set in .env"); })();
   const password = process.env.ADMIN_BOOTSTRAP_PASSWORD;
   const key = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
   if (!password || !key) {

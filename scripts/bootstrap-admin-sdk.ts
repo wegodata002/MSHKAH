@@ -5,8 +5,18 @@ import { getAdminAuth, getAdminDb } from "../src/lib/firebase/admin";
 import { COLLECTIONS } from "../src/lib/firebase/collections";
 import { FieldValue } from "firebase-admin/firestore";
 
-const EMAIL = process.env.ADMIN_BOOTSTRAP_EMAIL ?? "admin@mishkat.cafe";
-const PASSWORD = process.env.ADMIN_BOOTSTRAP_PASSWORD ?? "MishkatAdmin2026!";
+/** Stops the script with a clear message when a required setting is missing (no built-in fallback). */
+function requireEnv(name: string): string {
+  const value = process.env[name]?.trim();
+  if (!value) {
+    console.error(`${name} is not set. Put it in .env (never in the code) and run again.`);
+    process.exit(1);
+  }
+  return value;
+}
+
+const EMAIL = requireEnv("ADMIN_BOOTSTRAP_EMAIL");
+const PASSWORD = requireEnv("ADMIN_BOOTSTRAP_PASSWORD");
 const NAME = process.env.ADMIN_BOOTSTRAP_NAME ?? "MISHKAT Admin";
 
 async function main() {

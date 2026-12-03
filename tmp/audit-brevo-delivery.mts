@@ -75,7 +75,7 @@ async function main() {
   const events = await brevo(`/smtp/statistics/events?limit=50&startDate=${start}&sort=desc`);
   const emails = await brevo(`/smtp/emails?limit=20&sort=desc&startDate=${start}`);
 
-  const customer = env("BREVO_API_KEY") ? "wegodata001@gmail.com" : "";
+  const customer = env("BREVO_API_KEY") ? env("AUDIT_CUSTOMER_EMAIL") : "";
   const customerEvents = customer
     ? await brevo(
         `/smtp/statistics/events?limit=20&email=${encodeURIComponent(customer)}&startDate=${start}&sort=desc`

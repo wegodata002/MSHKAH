@@ -54,7 +54,7 @@ function loadKey() {
 }
 
 async function adminToken(): Promise<string | null> {
-  const email = process.env.ADMIN_BOOTSTRAP_EMAIL ?? "admin@mishkat.cafe";
+  const email = process.env.ADMIN_BOOTSTRAP_EMAIL ?? (() => { throw new Error("ADMIN_BOOTSTRAP_EMAIL is not set in .env"); })();
   const password = process.env.ADMIN_BOOTSTRAP_PASSWORD;
   const key = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
   if (!password || !key) return null;
@@ -917,7 +917,7 @@ async function testUi(base: string) {
     await page.goto(`${base}/admin/login`, { waitUntil: "domcontentloaded", timeout: 90000 });
     await page.locator("#email").waitFor({ timeout: 20000 });
     await page.waitForTimeout(2500);
-    await page.fill("#email", process.env.ADMIN_BOOTSTRAP_EMAIL ?? "admin@mishkat.cafe");
+    await page.fill("#email", process.env.ADMIN_BOOTSTRAP_EMAIL ?? (() => { throw new Error("ADMIN_BOOTSTRAP_EMAIL is not set in .env"); })());
     await page.fill("#password", password);
     await page.locator("form").getByRole("button", { name: /התחברות|Sign In|دخول/ }).click();
     await page.waitForURL((url) => !url.pathname.endsWith("/login"), { timeout: 90000, waitUntil: "domcontentloaded" });
@@ -1178,7 +1178,7 @@ async function testUi(base: string) {
       evidence: page.url(),
     });
     if (afterLogout && (await page.locator("#email").count()) > 0) {
-      await page.fill("#email", process.env.ADMIN_BOOTSTRAP_EMAIL ?? "admin@mishkat.cafe");
+      await page.fill("#email", process.env.ADMIN_BOOTSTRAP_EMAIL ?? (() => { throw new Error("ADMIN_BOOTSTRAP_EMAIL is not set in .env"); })());
       await page.fill("#password", password);
       await page.locator("form").getByRole("button", { name: /התחברות|Sign In|دخول/ }).click();
       await page.waitForURL((url) => !url.pathname.endsWith("/login"), { timeout: 90000, waitUntil: "domcontentloaded" });
