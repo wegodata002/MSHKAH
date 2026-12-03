@@ -34,6 +34,7 @@ export async function GET(_request: NextRequest) {
     pointValueApproved: settings.pointValueApproved,
     coffeeCardEnabled: settings.coffeeCardEnabled,
     coffeeCupsForGift: settings.coffeeCupsForGift,
+    coffeeAutoEnabled: settings.coffeeAutoEnabled,
     termsHe: settings.termsHe,
     termsAr: settings.termsAr,
     termsEn: settings.termsEn,

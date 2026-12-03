@@ -39,6 +39,7 @@ import { couponMessageKey } from "@/lib/orders/coupons";
 import { couponDisplayName } from "@/lib/coupons/store-coupons";
 import { ClubCouponOffer } from "@/features/club/club-coupon-offer";
 import { PointsAtCheckout, pointsRefusalKey, usePointsAtCheckout } from "@/features/club/points-at-checkout";
+import { CoffeeAtCheckout, CoffeeGiftNames, useClubCoffeeCard, useCoffeeAtCheckout } from "@/features/club/coffee-at-checkout";
 import { EditLineButton, useCartLineEditor } from "@/features/cart/cart-line-editor";
 import { requestNewOrderEmailNotification, requestNewOrderPrintJob, requestCriticalCheckoutFailureNotification } from "@/lib/email/client-notify";
 import { displayPrice, cn } from "@/lib/utils";
@@ -125,6 +126,7 @@ export default function CheckoutPage() {
     clearCart, couponCode, applyCoupon, removeCoupon, removeItem,
     couponName, couponBelowMinimum, couponMinOrder, lastCouponMinOrder,
     bundleLines, updateBundleQuantity, removeBundle, freeDeliveryFrom, hasEndedBundle,
+    couponBase, couponDiscountFor,
   } = useCart();
   const [couponInput, setCouponInput] = useState("");
   const [couponError, setCouponError] = useState<string | null>(null);
@@ -184,10 +186,16 @@ export default function CheckoutPage() {
   const deliveryZone = availability.zones.find((z) => z.id === zoneChoice);
   // Free delivery from a sale or a bundle in the cart (from its minimum, on all the products), as the
   // server works it out; the area's minimum order below still applies.
+  // Coffee card (club member, "cups from orders" on): the free cups come off the products first; the
+  // coupon, the area's minimum and free delivery are on what is left (as the server).
+  const coffeeCard = useClubCoffeeCard(true);
+  const coffee = useCoffeeAtCheckout({ items, bundles: bundleLines }, coffeeCard.card, coffeeCard.reload);
+  const productsTotal = Math.round((subtotal - coffee.discount) * 100) / 100;
+  const couponOff = coffee.discount > 0 ? couponDiscountFor(couponBase - coffee.couponPart, productsTotal) : discount;
   const zoneFee = orderType === "delivery" && deliveryZone ? deliveryZone.fee : 0;
-  const deliveryOffer = deliveryFeeAfterOffers(zoneFee, subtotal, freeDeliveryFrom);
+  const deliveryOffer = deliveryFeeAfterOffers(zoneFee, productsTotal, freeDeliveryFrom);
   const deliveryFee = deliveryOffer.fee;
-  const belowMinimum = Boolean(deliveryZone && deliveryZone.minOrder > 0 && subtotal < deliveryZone.minOrder);
+  const belowMinimum = Boolean(deliveryZone && deliveryZone.minOrder > 0 && productsTotal < deliveryZone.minOrder);
   const nothingAvailable = !availability.loading && !pickupOk && !deliveryOk && !dineInOk;
   const canOrder =
     !availability.loading &&
@@ -197,13 +205,13 @@ export default function CheckoutPage() {
         ? pickupOk && Boolean(pickupTime)
         : deliveryOk && Boolean(deliveryZone) && !belowMinimum) &&
     !hasEndedBundle;
-  const displayTotal = total + deliveryFee;
+  const displayTotal = coffee.discount > 0 ? Math.max(0, Math.round((productsTotal - couponOff + deliveryFee) * 100) / 100) : total + deliveryFee;
   const [payment, setPayment] = useState<"cash" | "card">("cash");
   const [hypAvailability, setHypAvailability] = useState<"unknown" | "enabled" | "disabled">("unknown");
   const [pendingOrderId, setPendingOrderId] = useState<string | null>(null);
   // Paying with club points (after the sale and the coupon; never at the table). The server decides.
   const points = usePointsAtCheckout({
-    productsAfterCoupon: Math.round((subtotal - discount) * 100) / 100,
+    productsAfterCoupon: Math.round((productsTotal - couponOff) * 100) / 100,
     totalBeforePoints: displayTotal,
     allowed: !isDineIn && !pendingOrderId,
   });
@@ -249,6 +257,12 @@ export default function CheckoutPage() {
     if (isDineIn && payment === "card") setPayment("cash");
   }, [isDineIn, payment]);
 
+  // Free cups leave nothing to pay: no card payment of ₪0 — "pay on the spot" (nothing to pay there).
+  const nothingToPay = coffee.discount > 0 && payTotal <= 0;
+  useEffect(() => {
+    if (nothingToPay && payment === "card") setPayment("cash");
+  }, [nothingToPay, payment]);
+
   // A card order that was created but not paid (the payment page failed to open) is reused on the
   // next try — but only while nothing changed. Any change to the cart, coupon, order type, area,
   // address, pickup time or payment method needs a new order, so forget the old one.
@@ -260,6 +274,7 @@ export default function CheckoutPage() {
     address: orderType === "delivery" ? `${address.trim()}|${locationLink.trim()}` : "",
     pickupTime: orderType === "pickup" ? pickupTime : "",
     payment,
+    coffeeGift: coffee.requestKeys,
   });
   useEffect(() => {
     setPendingOrderId(null);
@@ -317,7 +332,8 @@ export default function CheckoutPage() {
     if (fill.locationUrl) setLocationLink(fill.locationUrl);
   }, [saved, availability.loading, table, orderTypeChoice, orderType, zoneIds, name, phone, zoneChoice, address, locationLink]);
 
-  const cardDisabled = hypAvailability === "disabled";
+  // No card payment while HYP is off, or when free cups left nothing to pay.
+  const cardDisabled = hypAvailability === "disabled" || nothingToPay;
 
   if (items.length === 0 && bundleLines.length === 0 && !success) {
     return (
@@ -377,6 +393,7 @@ export default function CheckoutPage() {
     if (result.code === "POINTS_UNAVAILABLE") {
       return t(pointsRefusalKey(result.reason)).replace("{max}", String(result.maxPoints ?? 0));
     }
+    if (result.code === "COFFEE_CHANGED") return t("coffeeOrder.changed");
     if (result.code === "BELOW_MINIMUM" && result.minOrder) {
       return t("checkout.minimumError").replace("{min}", displayPrice(result.minOrder));
     }
@@ -429,6 +446,7 @@ export default function CheckoutPage() {
 
       let orderId = pendingOrderId;
       let tracking: { token: string; orderNumber: string } | null = null;
+      let payOnline = payment === "card";
       if (!orderId) {
         const result = await submitOrder({
           items: cartToOrderItems(items),
@@ -442,6 +460,7 @@ export default function CheckoutPage() {
           locale,
           couponCode: couponCode || undefined,
           ...(points.requested > 0 ? { redeemPoints: points.requested } : {}),
+          ...(coffee.requestKeys.length > 0 ? { coffeeGift: coffee.requestKeys } : {}),
           payment: orderType === "dine_in" ? "table" : payment === "card" ? "online" : orderType === "delivery" ? "courier" : "counter",
           fulfillment:
             orderType === "dine_in" && table
@@ -459,10 +478,13 @@ export default function CheckoutPage() {
             });
           }
           if (result.code === "POINTS_UNAVAILABLE") points.onRefused(result.maxPoints);
+          if (result.code === "COFFEE_CHANGED") coffee.reload();
           setError(orderErrorMessage(result));
           return;
         }
         orderId = result.id;
+        // Free cups left nothing to pay: the server made it "pay on the spot" — no card page.
+        if (result.payment && result.payment !== "online") payOnline = false;
         // Not a club member logged in here: keep this order's details on the device for next
         // time (a member's are kept on the server by the order route).
         if (!(saved ? saved.member : hasClubHint())) {
@@ -488,7 +510,7 @@ export default function CheckoutPage() {
         }
       }
 
-      if (payment === "card") {
+      if (payOnline) {
         setPendingOrderId(orderId);
         const payRes = await fetch("/api/payments/hyp/create", {
           method: "POST",
@@ -600,7 +622,7 @@ export default function CheckoutPage() {
                           onAddressChange={setAddress}
                           locationLink={locationLink}
                           onLocationLinkChange={setLocationLink}
-                          subtotal={subtotal}
+                          subtotal={productsTotal}
                           storePhone={availability.storePhone}
                         />
                       )}
@@ -699,7 +721,9 @@ export default function CheckoutPage() {
                       </button>
                     </div>
                     {cardDisabled && (
-                      <p className="mt-3 text-sm text-coffee/60">{t("checkout.hypUnavailable")}</p>
+                      <p className="mt-3 text-sm text-coffee/60" data-nothing-to-pay={nothingToPay ? "" : undefined}>
+                        {t(nothingToPay ? "coffeeOrder.nothingToPay" : "checkout.hypUnavailable")}
+                      </p>
                     )}
                     {!cardDisabled && payment === "card" && (
                       <p className="mt-3 text-sm text-coffee/60">{t("checkout.hypRedirectHint")}</p>
@@ -758,12 +782,21 @@ export default function CheckoutPage() {
                       </p>
                     )}
                     <ClubCouponOffer className="mt-2" />
+                    <CoffeeAtCheckout state={coffee} className="mt-3" />
                     <PointsAtCheckout state={points} className="mt-3" />
                     <SaleNotices />
                     <div className="mt-4 space-y-1.5 border-t border-beige-dark/20 pt-4 text-sm">
                       <div className="flex justify-between"><span>{t("cart.subtotal")}</span><span>{displayPrice(subtotal)}</span></div>
                       <SaleSavingsRow />
-                      {discount > 0 && (
+                      {coffee.discount > 0 && (
+                        <div className="flex justify-between gap-2 text-emerald-700" data-summary="coffee-gift">
+                          <span className="min-w-0">
+                            🎁 {t("coffeeOrder.line")} <CoffeeGiftNames state={coffee} className="text-coffee/60" />
+                          </span>
+                          <span dir="ltr" className="shrink-0">{displayPrice(-coffee.discount)}</span>
+                        </div>
+                      )}
+                      {couponOff > 0 && (
                         <div className="flex justify-between text-emerald-600">
                           <span className="inline-flex items-center gap-1">
                             {t("cart.discount")} ({couponCode}
@@ -781,7 +814,7 @@ export default function CheckoutPage() {
                               <X className="h-3.5 w-3.5" strokeWidth={2} />
                             </button>
                           </span>
-                          <span>{displayPrice(-discount)}</span>
+                          <span>{displayPrice(-couponOff)}</span>
                         </div>
                       )}
                       {points.requested > 0 && (

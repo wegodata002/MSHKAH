@@ -19,6 +19,8 @@ import type { ProductBuilderConfig, SelectedModifier } from "@/types/modifiers";
 import { catalogProductName, isProductOrderable, priceOrderLines, type LinePricingError, type PricedOrderLine } from "@/lib/orders/price-lines";
 import { deliveryFeeAfterOffers, type Bundle } from "@/lib/bundles/bundle";
 import { personalCouponDiscount, type GiftTerms } from "@/lib/loyalty/gift";
+import { planCoffeeOrder, type CoffeePlan, type OrderCoffeeGift } from "@/lib/loyalty/coffee-order";
+import type { PricedCoffee } from "@/lib/orders/price-lines";
 
 export { catalogProductName, isProductOrderable };
 
@@ -94,6 +96,11 @@ const orderRequestFields = z.object({
   couponCode: z.string().max(40).optional(),
   /** Club points the member asks to pay with (checked on the server; see `@/lib/loyalty/redemption`). */
   redeemPoints: z.number().int().min(0).max(1_000_000).optional(),
+  /**
+   * Coffee card: the hot drinks the member chose as the free cups (unit keys, see coffee-order); the
+   * server decides how many are free and takes the cheapest for the rest. Unknown keys are ignored.
+   */
+  coffeeGift: z.array(z.string().max(220)).max(60).optional(),
   /** Where the money is collected. */
   payment: z.enum(["online", "counter", "courier", "table"]),
   fulfillment: z.discriminatedUnion("type", [
@@ -185,6 +192,8 @@ export type OrderBuildError =
   | { code: "BELOW_MINIMUM"; minOrder: number }
   | { code: "DINE_IN_UNAVAILABLE"; reason: "disabled" | "no_tables" | "closed"; nextAt: string | null }
   | { code: "UNKNOWN_TABLE" }
+  /** Coffee card: the cups for the free cup were used meanwhile (another order) — nothing was saved. */
+  | { code: "COFFEE_CHANGED" }
   /** Paying with points refused: why, and how many this order could take (0 = none). */
   | { code: "POINTS_UNAVAILABLE"; reason: import("@/lib/loyalty/redemption").PointsRefusal; maxPoints: number }
   | {
@@ -208,6 +217,10 @@ export type ServerOrderDraft = {
   items: PricedOrderLine[];
   status: "pending";
   subtotal: number;
+  /** Coffee card: the free cups' value (₪), taken off the products before the coupon; `total` is after it. */
+  coffeeDiscount?: number;
+  /** Coffee card: the free cups (for the screens, receipts and emails). */
+  coffeeGift?: OrderCoffeeGift;
   discount: number;
   couponCode?: string;
   /** Club points paid with (after the coupon), and their value in ₪; `total` is already after them. */
@@ -287,8 +300,13 @@ export function buildServerOrder(
      * (for guests already seated). Customers never get this.
      */
     staffGraceMinutes?: number;
+    /**
+     * Coffee card for a club member (feature on): the member's cups now, the cups for a free cup and
+     * the coffee categories. Left out: no coffee card on this order.
+     */
+    coffee?: { cups: number; size: number; categoryIds: readonly string[] };
   }
-): { ok: true; order: ServerOrderDraft } | { ok: false; error: OrderBuildError } {
+): { ok: true; order: ServerOrderDraft; coffee?: { plan: CoffeePlan; priced: PricedCoffee; categoryIds: string[] } } | { ok: false; error: OrderBuildError } {
   const locale = request.locale;
   const fulfillment = request.fulfillment;
 
@@ -297,21 +315,37 @@ export function buildServerOrder(
   }
 
   // Products and bundles, priced by the same function as the card charge (see price-lines).
-  const lines = priceOrderLines(
-    { items: request.items, bundles: request.bundles ?? [] },
-    { products: ctx.products, modifierConfigs: ctx.modifierConfigs, bundles: ctx.bundles, now: ctx.now, locale }
-  );
+  const lineInput = { items: request.items, bundles: request.bundles ?? [] };
+  const lineCtx = { products: ctx.products, modifierConfigs: ctx.modifierConfigs, bundles: ctx.bundles, now: ctx.now, locale };
+  const coffeeCats = ctx.coffee ? [...new Set(ctx.coffee.categoryIds)] : [];
+  let lines = priceOrderLines(lineInput, ctx.coffee ? { ...lineCtx, coffee: { categoryIds: coffeeCats, free: 0 } } : lineCtx);
   if (!lines.ok) return { ok: false, error: lines.error };
+  // Coffee card: how many hot drinks, then how many of them are free for this member's card; priced
+  // again with the free cups (the ones the member chose, the cheapest for the rest).
+  let coffeePlan: CoffeePlan | undefined;
+  if (ctx.coffee && lines.value.coffee && lines.value.coffee.hotUnits > 0) {
+    coffeePlan = planCoffeeOrder({ cups: ctx.coffee.cups, size: ctx.coffee.size, hotUnits: lines.value.coffee.hotUnits });
+    if (coffeePlan.free > 0) {
+      lines = priceOrderLines(lineInput, { ...lineCtx, coffee: { categoryIds: coffeeCats, free: coffeePlan.free, prefer: request.coffeeGift ?? [] } });
+      if (!lines.ok) return { ok: false, error: lines.error };
+    }
+  }
   const { items, subtotal, couponBase, isTest } = lines.value;
+  const pricedCoffee = lines.value.coffee;
+  const coffeeDiscount = coffeePlan && pricedCoffee ? pricedCoffee.discount : 0;
+  // The products the customer pays for: after the free cups. The coupon's minimum, the area's minimum
+  // order and free delivery are on this (the free cups are not bought).
+  const productsTotal = money(subtotal - coffeeDiscount);
 
   const couponCode = normalizeCouponCode(request.couponCode);
   const hasCoupon = ctx.personalCoupon !== undefined || ctx.personalCouponRate !== undefined || (ctx.storeCoupon !== undefined ? ctx.storeCoupon !== null : couponRate(couponCode) > 0);
   // A coupon only on what it may take off: bundles without "coupons allowed" are left out.
-  if (hasCoupon && couponBase <= 0 && subtotal > 0) return { ok: false, error: { code: "COUPON_INVALID", reason: "bundles_only" } };
+  const couponBaseBeforeGift = money(couponBase + (coffeePlan && pricedCoffee ? pricedCoffee.couponPart : 0));
+  if (hasCoupon && couponBaseBeforeGift <= 0 && subtotal > 0) return { ok: false, error: { code: "COUPON_INVALID", reason: "bundles_only" } };
   let discount: number;
   let rate: number;
   if (ctx.personalCoupon !== undefined) {
-    const priced = personalCouponDiscount(ctx.personalCoupon, { subtotal, base: couponBase });
+    const priced = personalCouponDiscount(ctx.personalCoupon, { subtotal: productsTotal, base: couponBase });
     if (!priced.ok) return { ok: false, error: { code: "COUPON_INVALID", reason: priced.reason, ...(priced.minOrder ? { minOrder: priced.minOrder } : {}) } };
     discount = priced.discount;
     rate = 1; // a coupon applies: keep its code on the order
@@ -327,7 +361,7 @@ export function buildServerOrder(
       // of it") on the products it may take off (`couponBase`: bundles without coupons left out).
       const coupon = ctx.storeCoupon;
       const priced =
-        coupon.minOrder > 0 && subtotal < coupon.minOrder
+        coupon.minOrder > 0 && productsTotal < coupon.minOrder
           ? ({ ok: false, reason: "min_order", minOrder: coupon.minOrder } as const)
           : storeCouponDiscount(couponBase, { ...coupon, minOrder: 0 });
       if (!priced.ok) return { ok: false, error: { code: "COUPON_INVALID", reason: priced.reason, ...(priced.minOrder ? { minOrder: priced.minOrder } : {}) } };
@@ -373,7 +407,7 @@ export function buildServerOrder(
       };
     }
     // The minimum applies to the products before the coupon.
-    const quote = quoteDelivery(ctx.fulfillment, fulfillment.zoneId, subtotal);
+    const quote = quoteDelivery(ctx.fulfillment, fulfillment.zoneId, productsTotal);
     if (!quote.ok) {
       return quote.reason === "unknown_zone"
         ? { ok: false, error: { code: "UNKNOWN_ZONE" } }
@@ -381,7 +415,7 @@ export function buildServerOrder(
     }
     // Free delivery from a sale or a bundle in the order (from its minimum, on all the products);
     // the area's minimum order above still applies.
-    const fee = deliveryFeeAfterOffers(quote.fee, subtotal, lines.value.freeDeliveryFrom);
+    const fee = deliveryFeeAfterOffers(quote.fee, productsTotal, lines.value.freeDeliveryFrom);
     delivery = fee.fee;
     if (fee.free && quote.fee > 0) typeFields.freeDelivery = { regularFee: money(quote.fee) };
     typeFields.deliveryAddress = fulfillment.address.trim();
@@ -421,7 +455,12 @@ export function buildServerOrder(
     typeFields.serviceDate = jerusalemDate(ctx.now);
   }
 
-  const total = Math.max(money(subtotal - discount + delivery), 0.01);
+  // Free cups can leave nothing to pay (the order is only free cups): ₪0, paid "on the spot" (no card
+  // charge of ₪0). Otherwise at least 0.01, as before.
+  const owed = money(productsTotal - discount + delivery);
+  const total = coffeeDiscount > 0 && owed <= 0 ? 0 : Math.max(owed, 0.01);
+  const payment: PaymentCollection =
+    total === 0 && request.payment === "online" ? (fulfillment.type === "delivery" ? "courier" : "counter") : request.payment;
   const name = request.customer.name.trim();
   const email = normalizeCustomerEmail(request.customer.email);
   const notes = [isTest ? TEST_ORDER_NOTE : "", request.notes?.trim() ?? ""].filter(Boolean).join("\n");
@@ -438,9 +477,9 @@ export function buildServerOrder(
     discount,
     delivery,
     total,
-    paymentMethod: request.payment === "online" ? "card" : "cash",
+    paymentMethod: payment === "online" ? "card" : "cash",
     paymentStatus: "pending",
-    paymentCollection: request.payment,
+    paymentCollection: payment,
     orderType: fulfillment.type,
     notes,
     pricedBy: "server",
@@ -450,5 +489,11 @@ export function buildServerOrder(
   if (couponCode && rate > 0) order.couponCode = couponCode;
   if (isTest) order.isTestOrder = true;
   if (locale) order.locale = locale;
-  return { ok: true, order };
+  if (coffeePlan && pricedCoffee && coffeePlan.free > 0) {
+    order.coffeeDiscount = coffeeDiscount;
+    order.coffeeGift = { cups: pricedCoffee.giftKeys.length, items: pricedCoffee.gifts };
+  }
+  return coffeePlan && pricedCoffee
+    ? { ok: true, order, coffee: { plan: coffeePlan, priced: pricedCoffee, categoryIds: coffeeCats } }
+    : { ok: true, order };
 }

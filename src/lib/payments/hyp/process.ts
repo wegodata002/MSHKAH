@@ -23,6 +23,7 @@ import { isPersonalCouponCode } from "@/lib/loyalty/coupons";
 import { personalCouponTermsForOrder } from "@/lib/loyalty/admin/coupons";
 import { readOrderCouponRecord, readStoreCoupon } from "@/lib/coupons/admin/store";
 import { heldPointsDiscount, releaseOrderPoints } from "@/lib/loyalty/admin/redemption";
+import { coffeeForCharge, reverseCoffeeForOrder } from "@/lib/loyalty/admin/coffee-orders";
 import { couponStatus, normalizeStoreCode } from "@/lib/coupons/store-coupons";
 import { tryCreateTrackingToken } from "@/lib/orders/tracking-token";
 import { linesFromStoredItems, priceOrderLines, requestProductIds } from "@/lib/orders/price-lines";
@@ -60,7 +61,7 @@ function pageLangFromLocale(locale?: string): "HEB" | "ENG" {
 async function trustedChargeAmount(
   order: FirestoreOrder,
   orderId: string
-): Promise<{ amount: number; discount: number; subtotal: number; delivery: number; pointsDiscount: number }> {
+): Promise<{ amount: number; discount: number; subtotal: number; delivery: number; pointsDiscount: number; coffeeDiscount: number }> {
   const items = order.items ?? [];
   if (items.length === 0) {
     throw new HypPaymentError("Order has no items", "INVALID_AMOUNT", 400);
@@ -76,12 +77,23 @@ async function trustedChargeAmount(
   }
   const productIds = requestProductIds(lines.items, lines.bundles);
   const now = new Date();
-  const [modifierConfigs, products, bundles] = await Promise.all([
+  const [modifierConfigs, products, bundles, coffee] = await Promise.all([
     loadModifierConfigs(db, productIds),
     loadChargeProducts(db, productIds),
     lines.bundles.length > 0 ? loadBundles(db, lines.bundles.map((b) => b.bundleId)) : Promise.resolve(new Map()),
+    // Coffee card: the free cups this order still has (server ledger, never the order document or
+    // the member's card now): the same units, the same coffee categories as when it was placed.
+    coffeeForCharge(db, orderId),
   ]);
-  const priced = priceOrderLines(lines, { products, modifierConfigs, bundles, now, locale: "he", charge: { placedAt: placedRecently(order, now) } });
+  const priced = priceOrderLines(lines, {
+    products,
+    modifierConfigs,
+    bundles,
+    now,
+    locale: "he",
+    charge: { placedAt: placedRecently(order, now) },
+    ...(coffee ? { coffee: { categoryIds: coffee.categoryIds, free: coffee.free, prefer: coffee.prefer } } : {}),
+  });
   if (!priced.ok) {
     const error = priced.error;
     if (error.code === "BUNDLE_UNAVAILABLE") throw new HypPaymentError("A bundle in the order is over", "BUNDLE_UNAVAILABLE", 409);
@@ -90,11 +102,12 @@ async function trustedChargeAmount(
     throw new HypPaymentError("Order items are invalid", "INVALID_AMOUNT", 400);
   }
   const catalogSum = priced.value.subtotal;
+  const coffeeDiscount = priced.value.coffee?.discount ?? 0;
   // Discount is derived from the stored coupon code only — never order.discount.
   // Delivery fee comes from the settings for the order's area — never order.delivery,
   // which the browser could still write directly until the rules are locked; free when a sale or
   // a bundle in the order gives free delivery (from its minimum), exactly as the order route.
-  const deliveryFee = deliveryFeeAfterOffers(await trustedDeliveryFee(order), catalogSum, priced.value.freeDeliveryFrom).fee;
+  const deliveryFee = deliveryFeeAfterOffers(await trustedDeliveryFee(order), Math.round((catalogSum - coffeeDiscount) * 100) / 100, priced.value.freeDeliveryFrom).fee;
   // A personal club code counts only if it is recorded as used by this very order.
   // % → a rate; ₪ → the amount (never more than what a coupon may take off), as the order route priced it.
   const personalTerms = isPersonalCouponCode(order.couponCode) ? await personalCouponTermsForOrder(db, orderId, order.couponCode) : undefined;
@@ -122,7 +135,7 @@ async function trustedChargeAmount(
   // Club points: what the server took off the member for this order (0 once given back).
   const points = await heldPointsDiscount(db, orderId);
   return {
-    ...chargeFromCatalogSum(catalogSum, { ...order, delivery: deliveryFee }, personalRate, store, points, priced.value.couponBase),
+    ...chargeFromCatalogSum(catalogSum, { ...order, delivery: deliveryFee }, personalRate, store, points, priced.value.couponBase, coffeeDiscount),
     delivery: deliveryFee,
   };
 }
@@ -201,7 +214,7 @@ export async function createHypPaymentAttempt(
     order = { ...order, ...customerPatch };
   }
 
-  const { amount, discount, subtotal, delivery, pointsDiscount } = await trustedChargeAmount(order, id);
+  const { amount, discount, subtotal, delivery, pointsDiscount, coffeeDiscount } = await trustedChargeAmount(order, id);
   if (amount <= 0) {
     throw new HypPaymentError("Order amount is invalid", "INVALID_AMOUNT", 400);
   }
@@ -210,10 +223,12 @@ export async function createHypPaymentAttempt(
     amount !== order.total ||
     discount !== order.discount ||
     delivery !== (Number(order.delivery) || 0) ||
-    pointsDiscount !== (Number((order as { pointsDiscount?: unknown }).pointsDiscount) || 0)
+    pointsDiscount !== (Number((order as { pointsDiscount?: unknown }).pointsDiscount) || 0) ||
+    coffeeDiscount !== (Number((order as { coffeeDiscount?: unknown }).coffeeDiscount) || 0)
   ) {
-    await orderRef.update({ total: amount, subtotal, discount, delivery, pointsDiscount });
-    order = { ...order, total: amount, subtotal, discount, delivery, pointsDiscount } as typeof order;
+    // No free cup any more (a failed payment gave the cups back): its line goes off the order too.
+    await orderRef.update({ total: amount, subtotal, discount, delivery, pointsDiscount, coffeeDiscount, ...(coffeeDiscount === 0 ? { coffeeGift: FieldValue.delete() } : {}) });
+    order = { ...order, total: amount, subtotal, discount, delivery, pointsDiscount, coffeeDiscount } as typeof order;
   }
 
   const customerEmail = normalizeCustomerEmail(order.customerEmail);
@@ -483,6 +498,13 @@ export async function handleHypReturn(rawQuery: string): Promise<{
     // manager cancels the order: the admin shows "points held".)
     await releaseOrderPoints(db, payment.orderId, "payment_failed").catch((error) =>
       console.error("[loyalty] points release failed after card failure", {
+        orderId: payment.orderId,
+        message: error instanceof Error ? error.message : "unknown",
+      })
+    );
+    // Coffee card: same — the cups used for a free cup on this order come back, once.
+    await reverseCoffeeForOrder(db, payment.orderId, "payment_failed").catch((error) =>
+      console.error("[loyalty] coffee reverse failed after card failure", {
         orderId: payment.orderId,
         message: error instanceof Error ? error.message : "unknown",
       })

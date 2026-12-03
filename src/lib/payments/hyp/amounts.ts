@@ -36,6 +36,8 @@ export function amountFromOrderItems(order: {
   discount?: unknown;
   /** Club points paid with (only compared here; the charge takes them from the server ledger). */
   pointsDiscount?: unknown;
+  /** Coffee card's free cups (only compared here; the charge takes them from the server ledger). */
+  coffeeDiscount?: unknown;
   delivery?: unknown;
 }): number {
   const items = Array.isArray(order.items) ? order.items : [];
@@ -46,8 +48,9 @@ export function amountFromOrderItems(order: {
   }, 0);
   const discount = Math.max(0, money(order.discount));
   const points = Math.max(0, money(order.pointsDiscount));
+  const coffee = Math.max(0, money(order.coffeeDiscount));
   const delivery = Math.max(0, money(order.delivery));
-  return Math.max(Math.round((itemsSum - discount - points + delivery) * 100) / 100, 0);
+  return Math.max(Math.round((itemsSum - coffee - discount - points + delivery) * 100) / 100, 0);
 }
 
 /**
@@ -74,19 +77,26 @@ export function chargeFromCatalogSum(
    * The part of the products a coupon may take off (bundles without "coupons allowed" left out), as
    * priced by price-lines. Left out: all the products.
    */
-  couponBase?: number
-): { amount: number; discount: number; subtotal: number; pointsDiscount: number } {
+  couponBase?: number,
+  /**
+   * Coffee card: the free cups' value (₪), as priced by price-lines from the server ledger. Taken off
+   * the products first (`couponBase` is already without it).
+   */
+  coffeeDiscount = 0
+): { amount: number; discount: number; subtotal: number; pointsDiscount: number; coffeeDiscount: number } {
   const subtotal = money(catalogSum);
-  const base = couponBase === undefined ? subtotal : Math.min(subtotal, Math.max(0, money(couponBase)));
+  const coffee = Math.min(money(Math.max(0, coffeeDiscount)), subtotal);
+  const products = money(subtotal - coffee);
+  const base = couponBase === undefined ? products : Math.min(products, Math.max(0, money(couponBase)));
   let discount: number;
   if (personalCouponRate !== undefined) discount = money(base * personalCouponRate);
   else if (store && "discount" in store) discount = Math.min(money(Math.max(0, store.discount)), base);
   else if (store) discount = money(base * store.rate);
   else discount = money(base * couponRate(order.couponCode));
   const delivery = Math.max(0, money(order.delivery));
-  const pointsDiscount = Math.min(money(Math.max(0, heldPointsDiscount)), Math.max(0, money(subtotal - discount)));
-  const amount = Math.max(money(subtotal - discount - pointsDiscount + delivery), 0);
-  return { amount, discount, subtotal, pointsDiscount };
+  const pointsDiscount = Math.min(money(Math.max(0, heldPointsDiscount)), Math.max(0, money(products - discount)));
+  const amount = Math.max(money(products - discount - pointsDiscount + delivery), 0);
+  return { amount, discount, subtotal, pointsDiscount, coffeeDiscount: coffee };
 }
 
 /**
@@ -98,6 +108,7 @@ export function authoritativeOrderAmount(order: {
   items?: Array<{ price?: unknown; quantity?: unknown }>;
   discount?: unknown;
   pointsDiscount?: unknown;
+  coffeeDiscount?: unknown;
   delivery?: unknown;
 }): number {
   const fromItems = amountFromOrderItems(order);

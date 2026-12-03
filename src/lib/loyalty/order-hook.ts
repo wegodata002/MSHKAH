@@ -3,6 +3,7 @@ import { getAdminDb } from "@/lib/firebase/admin";
 import { COLLECTIONS } from "@/lib/firebase/collections";
 import { awardOrderPoints, readLoyaltySettings } from "@/lib/loyalty/admin/members";
 import { hashEmail } from "@/lib/loyalty/tokens";
+import { countCoffeeForPaidOrder } from "@/lib/loyalty/admin/coffee-orders";
 import { qualifyingAmountMinor, toMinor } from "@/lib/loyalty/points-math";
 import type { FirestoreOrder } from "@/types/firestore";
 
@@ -36,6 +37,11 @@ export async function awardLoyaltyPointsForOrder(
   orderId: string,
   db: Firestore = getAdminDb()
 ): Promise<{ ok: boolean; status: "awarded" | "skipped" | "no_member" | "disabled" | "error" }> {
+  // Coffee card: the order's cups go on the card now that it is paid (once; only orders that got a
+  // coffee entry when they were placed). Separate from the points: it works with earning off too.
+  await countCoffeeForPaidOrder(db, orderId).catch((error) =>
+    console.error("[loyalty] coffee count failed", { orderId, message: error instanceof Error ? error.message : "unknown" })
+  );
   try {
     const settings = await readLoyaltySettings(db);
     if (!settings.earnEnabled) return { ok: true, status: "disabled" };

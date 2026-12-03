@@ -14,6 +14,7 @@ import {
 import type { ProductBuilderConfig, SelectedModifier } from "@/types/modifiers";
 import type { CatalogProduct } from "@/lib/orders/server-order";
 import { productFreeDeliveryMin } from "@/lib/delivery/product-free-delivery";
+import { bundleUnitKey, giftValue, isCoffeeProduct, itemUnitKey, pickGiftUnits, type CoffeeUnitLine } from "@/lib/loyalty/coffee-order";
 
 /**
  * The products of an order priced on the server: ONE function for the order route (site, waiter,
@@ -82,6 +83,27 @@ export type PricedLines = {
   /** Saved on sales and bundles (vs. the regular prices), for the screens. */
   savings: number;
   isTest: boolean;
+  /**
+   * Coffee card (only when `ctx.coffee` is given): the hot drinks of the order and its free cups.
+   * `couponBase` is already without the free cups' part; `subtotal` is NOT — the caller takes
+   * `coffee.discount` off the products total (before the coupon, the minimums and the points).
+   */
+  coffee?: PricedCoffee;
+};
+
+export type PricedCoffee = {
+  /** Hot drinks in the order (units). */
+  hotUnits: number;
+  /** Each hot-drink line once: its unit key, what one unit costs in this order (add-ons included), how many. */
+  lines: CoffeeUnitLine[];
+  /** One key per free cup. */
+  giftKeys: string[];
+  /** The free cups' value (₪). */
+  discount: number;
+  /** The part of `discount` that was in the coupon base (bundles without coupons left out). */
+  couponPart: number;
+  /** The free cups for the screens (one per cup). */
+  gifts: Array<{ productId: string; productName: string; value: number }>;
 };
 
 export type LinePricingContext = {
@@ -97,6 +119,11 @@ export type LinePricingContext = {
    * the amount. Products switched off since the order are not refused at the charge (as before).
    */
   charge?: { placedAt: Date | null };
+  /**
+   * Coffee card: the coffee categories, how many cups are free in this order, and the units chosen
+   * (unit keys; the cheapest hot drinks for the rest). Left out: no coffee card on this order.
+   */
+  coffee?: { categoryIds: readonly string[]; free: number; prefer?: readonly string[] };
 };
 
 function str(value: unknown): string {
@@ -183,6 +210,9 @@ export function priceOrderLines(
   };
 
   const items: PricedOrderLine[] = [];
+  /** Per line in `items`: its unit key, whether a coupon may take it off, and whether it is a hot drink. */
+  const unitInfo: Array<{ key: string; couponable: boolean; hot: boolean }> = [];
+  const coffeeCats = new Set(ctx.coffee?.categoryIds ?? []);
   let subtotal = 0;
   let couponBase = 0;
   let savings = 0;
@@ -193,7 +223,7 @@ export function priceOrderLines(
     if (min !== null) offers.push({ min });
   };
 
-  for (const line of input.items) {
+  for (const [lineIndex, line] of input.items.entries()) {
     const p = priceProduct(line.productId, line.modifiers);
     if ("error" in p) {
       if (p.error === "price") return { ok: false, error: { code: "INVALID_PRICE" } };
@@ -216,6 +246,7 @@ export function priceOrderLines(
     }
     productOffer(p.product);
     items.push(finish(item, line.notes, p.modifiers));
+    unitInfo.push({ key: itemUnitKey(lineIndex), couponable: true, hot: isCoffeeProduct(p.product, coffeeCats) });
     subtotal += unit * line.quantity;
     couponBase += unit * line.quantity;
   }
@@ -257,6 +288,7 @@ export function priceOrderLines(
         )
       );
       bundleTotal += unit * b.quantity;
+      unitInfo.push({ key: bundleUnitKey(index, i), couponable: bundle.couponsAllowed === true, hot: isCoffeeProduct(p.product, coffeeCats) });
     });
     subtotal += bundleTotal;
     if (bundle.couponsAllowed) couponBase += bundleTotal;
@@ -267,15 +299,43 @@ export function priceOrderLines(
   }
 
   if (badOptions.size > 0) return { ok: false, error: { code: "OPTIONS_UNAVAILABLE", productNames: [...badOptions] } };
+
+  // Coffee card: the free cups — the units chosen, then the cheapest hot drinks (add-ons free too).
+  let coffee: PricedCoffee | undefined;
+  if (ctx.coffee) {
+    const lines: CoffeeUnitLine[] = [];
+    const byKey = new Map<string, { item: PricedOrderLine; couponable: boolean }>();
+    items.forEach((item, i) => {
+      const info = unitInfo[i]!;
+      if (!info.hot) return;
+      lines.push({ key: info.key, value: item.price, quantity: item.quantity });
+      byKey.set(info.key, { item, couponable: info.couponable });
+    });
+    const hotUnits = lines.reduce((sum, l) => sum + l.quantity, 0);
+    const free = Math.min(Math.max(0, Math.floor(ctx.coffee.free)), hotUnits);
+    const giftKeys = pickGiftUnits(lines, free, ctx.coffee.prefer ?? []);
+    coffee = {
+      hotUnits,
+      lines,
+      giftKeys,
+      discount: giftValue(lines, giftKeys),
+      couponPart: money(giftKeys.reduce((sum, k) => sum + (byKey.get(k)!.couponable ? byKey.get(k)!.item.price : 0), 0)),
+      gifts: giftKeys.map((k) => {
+        const { item } = byKey.get(k)!;
+        return { productId: item.productId, productName: item.productName, value: item.price };
+      }),
+    };
+  }
   return {
     ok: true,
     value: {
       items,
       subtotal: money(subtotal),
-      couponBase: money(couponBase),
+      couponBase: money(Math.max(0, couponBase - (coffee?.couponPart ?? 0))),
       freeDeliveryFrom: freeDeliveryFrom(offers),
       savings: money(savings),
       isTest,
+      ...(coffee ? { coffee } : {}),
     },
   };
 }

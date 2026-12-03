@@ -1,5 +1,6 @@
 import type { Firestore } from "firebase-admin/firestore";
 import { COLLECTIONS } from "@/lib/firebase/collections";
+import type { OrderTxPart } from "@/lib/firebase/order-tx-part";
 import {
   BUILTIN_COUPONS,
   couponStatus,
@@ -147,8 +148,22 @@ export async function deleteStoreCoupon(db: Firestore, input: { code: string; ac
 /** Stored in `orderCoupons/{orderId}` (server only), written in the same batch as the order. */
 export type OrderCouponRecord = { code: string; type: StoreCoupon["type"]; value: number; discount: number; createdAt: string };
 
-export async function saveOrderWithStoreCoupon(db: Firestore, input: { order: Record<string, unknown>; record: Omit<OrderCouponRecord, "createdAt">; now: Date }): Promise<string> {
+export async function saveOrderWithStoreCoupon(
+  db: Firestore,
+  input: { order: Record<string, unknown>; record: Omit<OrderCouponRecord, "createdAt">; now: Date; parts?: readonly OrderTxPart[] }
+): Promise<string> {
   const orderRef = db.collection(COLLECTIONS.orders).doc();
+  const parts = input.parts ?? [];
+  if (parts.length > 0) {
+    // With the coffee card's cups: one transaction (its reads first).
+    await db.runTransaction(async (tx) => {
+      for (const part of parts) await part.read(tx);
+      for (const part of parts) part.write(tx, orderRef.id);
+      tx.set(orderRef, input.order);
+      tx.set(db.collection(COLLECTIONS.orderCoupons).doc(orderRef.id), { ...input.record, createdAt: input.now.toISOString() });
+    });
+    return orderRef.id;
+  }
   const batch = db.batch();
   batch.set(orderRef, input.order);
   batch.set(db.collection(COLLECTIONS.orderCoupons).doc(orderRef.id), { ...input.record, createdAt: input.now.toISOString() });

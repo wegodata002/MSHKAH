@@ -4,7 +4,8 @@ import type { CreateOrderRequest } from "@/lib/orders/server-order";
 /** Browser side of POST /api/orders/create. The server prices the order; the browser only sends the cart. */
 
 export type SubmitOrderResult =
-  | { ok: true; id: string; orderNumber: string; total: number; trackingToken?: string }
+  /** `payment`: where it is paid; "counter" / "courier" instead of "online" when free cups left nothing to pay. */
+  | { ok: true; id: string; orderNumber: string; total: number; trackingToken?: string; payment?: string }
   | {
       ok: false;
       status: number;
@@ -77,6 +78,7 @@ export async function submitOrder(request: CreateOrderRequest): Promise<SubmitOr
         orderNumber?: string;
         total?: number;
         trackingToken?: string;
+        payment?: string;
         code?: string;
         productNames?: string[];
         bundleNames?: string[];
@@ -93,6 +95,7 @@ export async function submitOrder(request: CreateOrderRequest): Promise<SubmitOr
       orderNumber: data.orderNumber ?? "",
       total: Number(data.total) || 0,
       trackingToken: typeof data.trackingToken === "string" ? data.trackingToken : undefined,
+      ...(typeof data.payment === "string" ? { payment: data.payment } : {}),
     };
   }
   return {

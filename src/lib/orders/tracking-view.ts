@@ -28,6 +28,8 @@ export type OrderTrackingView = {
   discount: number | null;
   /** Club points paid with, in ₪ (null = none). */
   points: number | null;
+  /** Coffee card's free cups, in ₪ (null = none). */
+  coffee?: number | null;
   delivery: number | null;
   total: number;
   payment: "cash" | "card" | "other";
@@ -82,6 +84,7 @@ export function buildTrackingView(order: OrderForTracking): OrderTrackingView {
     subtotal: money(order.subtotal),
     discount: money(order.discount),
     points: money(order.pointsDiscount),
+    ...(money(order.coffeeDiscount) ? { coffee: money(order.coffeeDiscount) } : {}),
     delivery: money(order.delivery),
     total: order.total,
     payment: paymentOf(order),

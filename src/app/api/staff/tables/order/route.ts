@@ -10,6 +10,11 @@ import { maybeEnqueueNewOrderPrint } from "@/lib/print-jobs/enqueue-new-order";
 import { actorFor, readWaiterContext } from "@/lib/waiter/admin/context";
 import { handleWaiterOrder, WAITER_ORDER_LIMIT } from "@/lib/waiter/new-order";
 import { loadBundles } from "@/lib/bundles/admin";
+import { saveOrderWithParts } from "@/lib/firebase/order-tx-part";
+import { coffeeOrderTxPart, readCoffeeOrderContext } from "@/lib/loyalty/admin/coffee-orders";
+import { readLoyaltySettings } from "@/lib/loyalty/admin/members";
+import { normalizeCups } from "@/lib/loyalty/coffee";
+import type { LoyaltyMember } from "@/lib/loyalty/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,11 +43,21 @@ export async function POST(request: NextRequest) {
       loadContext: () => loadFulfillmentContext(db),
       loadModifierConfigs: (ids) => loadModifierConfigs(db, ids),
       loadBundles: (ids) => loadBundles(db, ids),
-      saveOrder: async (draft) => {
+      // With the coffee card's cups in the same transaction as the order.
+      saveOrder: async (draft, coffee) => {
         const now = Timestamp.now();
-        const ref = await db.collection(COLLECTIONS.orders).add({ ...draft, createdAt: now, receivedAt: now });
-        return ref.id;
+        const parts = coffee
+          ? [coffeeOrderTxPart(db, { ...coffee, channel: "staff", actor: { uid: who, name: actor, role: "device" }, now: new Date() })]
+          : [];
+        return saveOrderWithParts(db, { ...draft, createdAt: now, receivedAt: now }, parts);
       },
+      findMember: async (memberId) => {
+        const snap = await db.collection(COLLECTIONS.loyaltyMembers).doc(memberId).get();
+        if (!snap.exists) return null;
+        const member = snap.data() as LoyaltyMember;
+        return { id: snap.id, status: member.status, coffeeCups: normalizeCups(member.coffeeCups) };
+      },
+      loadCoffeeContext: async () => readCoffeeOrderContext(db, await readLoyaltySettings(db)),
       afterSave: async (orderId) => {
         // Kitchen ticket and the new-order email; neither may fail the order.
         const settled = await Promise.allSettled([maybeEnqueueNewOrderPrint(orderId), notifyNewOrder(orderId)]);

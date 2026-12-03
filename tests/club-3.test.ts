@@ -306,8 +306,8 @@ describe("wiring", () => {
       expect(read(path), path).toMatch(/const auth = await requireStaff\(request\);\s*if \(auth instanceof Response\) return auth;/);
     }
     for (const path of filesUnder("src/app/api/club")) {
-      // (/api/club/me only reads the count for display.)
-      expect(read(path), path).not.toMatch(/admin\/coffee|addCoffeeCups|redeemCoffeeGift|undoCoffeeEntry|loyaltyCoffeeLedger/);
+      // (/api/club/me and /api/club/coffee only read the count; paid orders write it, never these routes.)
+      expect(read(path), path).not.toMatch(/admin\/coffee"|addCoffeeCups|redeemCoffeeGift|undoCoffeeEntry|loyaltyCoffeeLedger|countCoffeeForPaidOrder|reverseCoffeeForOrder|coffeeOrderTxPart/);
     }
   });
 
@@ -321,7 +321,7 @@ describe("wiring", () => {
   it("the join page shows '6 = 🎁' only while the coffee card is on", () => {
     // "N+1 = 🎁" from the setting (cups for a free cup), not a fixed 6.
     expect(read("src/app/club/page.tsx")).toMatch(/settings\?\.coffeeCardEnabled \? \(\s*<ClubPerk title=\{`\$\{coffeeCups \+ 1\} = 🎁`\}/);
-    expect(read("src/app/club/me/page.tsx")).toMatch(/settings\?\.coffeeCardEnabled \? <ClubCoffeeCard cups=\{member\.coffeeCups \?\? 0\} glowFrom=\{glowFrom\} cupsForGift=\{settings\?\.coffeeCupsForGift\} \/> : null/);
+    expect(read("src/app/club/me/page.tsx")).toMatch(/settings\?\.coffeeCardEnabled \? <ClubCoffeeCard cups=\{member\.coffeeCups \?\? 0\} glowFrom=\{glowFrom\} cupsForGift=\{settings\?\.coffeeCupsForGift\} fromOrders=\{settings\?\.coffeeAutoEnabled === true\} \/> : null/);
   });
 
   it("the coffee card switch is on by default", async () => {

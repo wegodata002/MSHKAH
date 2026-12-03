@@ -5,6 +5,7 @@ import { loyaltyLog } from "@/lib/loyalty/admin/log";
 import type { OrderCouponRecord } from "@/lib/coupons/admin/store";
 import type { LoyaltyLedgerEntry, LoyaltyMember } from "@/lib/loyalty/types";
 import { PointsUnavailableError } from "@/lib/loyalty/redemption";
+import type { OrderTxPart } from "@/lib/firebase/order-tx-part";
 
 /**
  * Paying with club points (server only). The points are taken off the member's balance in the SAME
@@ -26,14 +27,18 @@ export async function saveOrderWithPoints(
     points: PointsRedemption;
     personalCoupon?: { code: string; memberId: string; heldBy: string | null };
     storeCouponRecord?: Omit<OrderCouponRecord, "createdAt">;
+    /** Saved in the same transaction (e.g. the coffee card's cups). */
+    parts?: readonly OrderTxPart[];
     now: Date;
   }
 ): Promise<string> {
   const orderRef = db.collection(COLLECTIONS.orders).doc();
   const memberRef = db.collection(COLLECTIONS.loyaltyMembers).doc(input.points.memberId);
   const nowIso = input.now.toISOString();
+  const parts = input.parts ?? [];
   await db.runTransaction(async (tx) => {
-    // Reads first: the member, then the personal code (its helper reads, then writes).
+    // Reads first: the parts, the member, then the personal code (its helper reads, then writes).
+    for (const part of parts) await part.read(tx);
     const memberSnap = await tx.get(memberRef);
     const member = memberSnap.exists ? (memberSnap.data() as LoyaltyMember) : null;
     if (!member || member.status !== "active") throw new PointsUnavailableError("not_member");
@@ -42,6 +47,7 @@ export async function saveOrderWithPoints(
     if (input.personalCoupon) {
       await redeemCouponInTx(db, tx, { ...input.personalCoupon, orderId: orderRef.id, now: input.now, channel: "web" });
     }
+    for (const part of parts) part.write(tx, orderRef.id);
     tx.set(orderRef, input.order);
     if (input.storeCouponRecord) tx.set(db.collection(COLLECTIONS.orderCoupons).doc(orderRef.id), { ...input.storeCouponRecord, createdAt: nowIso });
     const entry: LoyaltyLedgerEntry & { discountMinor: number } = {

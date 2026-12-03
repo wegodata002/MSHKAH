@@ -165,6 +165,9 @@ export interface Order {
   pointsDiscount?: number;
   /** When the points were given back (order cancelled / card payment failed). */
   pointsReleasedAt?: string;
+  /** Coffee card: the free cups' value (₪) and the cups (one item per cup); `total` is already after it. */
+  coffeeDiscount?: number;
+  coffeeGift?: import("@/lib/loyalty/coffee-order").OrderCoffeeGift;
   paidVia?: "cash_counter" | "counter_card" | "courier_cash" | "courier_card" | "waiter_cash" | "waiter_card";
   /** Who confirmed the payment (staff email, courier or waiter name). */
   paidBy?: string;

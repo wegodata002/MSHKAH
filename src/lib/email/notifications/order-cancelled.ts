@@ -12,6 +12,7 @@ import type { FirestoreOrder } from "@/types/firestore";
 import { refundOrderPoints } from "@/lib/loyalty/admin/members";
 import { restoreCouponForCancelledOrder } from "@/lib/loyalty/admin/coupons";
 import { releaseOrderPoints } from "@/lib/loyalty/admin/redemption";
+import { reverseCoffeeForOrder } from "@/lib/loyalty/admin/coffee-orders";
 import { toMinor } from "@/lib/loyalty/points-math";
 
 const FIELD = "orderCancelledEmail";
@@ -34,6 +35,15 @@ export async function notifyOrderCancelled(orderId: string): Promise<NotifyResul
     // Independent of the email below (also when the email was already sent).
     await releaseOrderPoints(getAdminDb(), orderId, "cancelled").catch((error) =>
       console.error("[loyalty] points release failed on cancel", {
+        orderId,
+        message: error instanceof Error ? error.message : "unknown",
+      })
+    );
+
+    // Coffee card: the card goes back as before this order, once (cups added come off, never below 0;
+    // cups used for a free cup come back). Independent of the email below.
+    await reverseCoffeeForOrder(getAdminDb(), orderId, "cancelled").catch((error) =>
+      console.error("[loyalty] coffee reverse failed on cancel", {
         orderId,
         message: error instanceof Error ? error.message : "unknown",
       })

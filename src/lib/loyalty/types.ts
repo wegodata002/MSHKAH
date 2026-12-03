@@ -53,6 +53,13 @@ export interface LoyaltySettings {
   coffeeCardEnabled: boolean;
   /** Cups for a free cup (2–20, default 5). Cups already collected are kept. */
   coffeeCupsForGift: number;
+  /**
+   * Cups from orders (site and staff screen): every hot drink of a club member's paid order is a cup,
+   * and the free cup comes off in the same order. Off by default (the manager switches it on).
+   */
+  coffeeAutoEnabled: boolean;
+  /** The category whose products count (its subcategories too); default "hot-drinks". */
+  coffeeCategoryId: string;
   /** Hebrew/Arabic/English terms shown on the join card. */
   termsHe?: string;
   termsAr?: string;
@@ -82,6 +89,8 @@ export const DEFAULT_LOYALTY_SETTINGS: LoyaltySettings = {
   welcomeGiftMinOrder: 0,
   coffeeCardEnabled: true,
   coffeeCupsForGift: 5,
+  coffeeAutoEnabled: false,
+  coffeeCategoryId: "hot-drinks",
   termsHe: "",
   termsAr: "",
   termsEn: "",
@@ -139,6 +148,8 @@ export interface LoyaltyMember {
   coffeeRewardsRedeemed?: number;
   /** Last time staff added cups (double-scan guard). */
   coffeeLastAddAt?: string;
+  /** Last time cups came from a paid order (the scan screen asks before adding by hand soon after). */
+  coffeeLastOrderAt?: string;
   welcomeEmailAttemptAt?: string;
   linkedCustomerId?: string;
   /**
@@ -242,6 +253,8 @@ export interface LoyaltyMeResponse {
     coffeeCardEnabled?: boolean;
     /** Cups for a free cup (Club settings). */
     coffeeCupsForGift?: number;
+    /** Cups are added from orders (Club settings). */
+    coffeeAutoEnabled?: boolean;
     termsHe?: string;
     termsAr?: string;
     termsEn?: string;
