@@ -68,6 +68,8 @@ export async function saveLoyaltySettings(
 
 export async function sendLoyaltyTestEmail(input: {
   to: string;
+  /** Language of the test copy (default Hebrew). */
+  locale?: "he" | "ar" | "en";
 }): Promise<ServiceResult<{ messageId?: string }>> {
   const result = await clientAdminFetch<{ messageId?: string }>(
     "/api/admin/club/test-email",

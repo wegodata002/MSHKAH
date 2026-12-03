@@ -48,6 +48,11 @@ export function emailShell(opts: {
   bodyHtml: string;
   /** Language of the email: Hebrew/Arabic right-to-left, English left-to-right. Default Hebrew. */
   locale?: "he" | "ar" | "en";
+  /**
+   * Dark-mode colours for mail apps that follow the reader's setting (Apple Mail, Outlook, …).
+   * Only the club welcome email asks for it; every other email stays exactly as it was.
+   */
+  darkMode?: boolean;
 }): string {
   const lang = opts.locale ?? "he";
   const dir = lang === "en" ? "ltr" : "rtl";
@@ -55,6 +60,9 @@ export function emailShell(opts: {
   const siteUrl = getPublicSiteUrl();
   const logoUrl = `${siteUrl}/logo-transparent.png`;
   const badge = opts.badge ? BADGE[opts.badge] : null;
+  const dark = opts.darkMode === true;
+  /** ` class="…"` only in a dark-mode email, so the other emails' HTML does not change. */
+  const cls = (name: string) => (dark ? ` class="${name}"` : "");
   const preheader = opts.preheader
     ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(opts.preheader)}</div>`
     : "";
@@ -64,14 +72,14 @@ export function emailShell(opts: {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${escapeHtml(opts.title)}</title>
+  <title>${escapeHtml(opts.title)}</title>${dark ? EMAIL_DARK_HEAD : ""}
 </head>
-<body dir="${dir}" style="margin:0;padding:0;background:${COLORS.cream};font-family:Arial,Helvetica,sans-serif;color:${COLORS.primary};">
+<body dir="${dir}"${cls("mk-bg")} style="margin:0;padding:0;background:${COLORS.cream};font-family:Arial,Helvetica,sans-serif;color:${COLORS.primary};">
   ${preheader}
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${COLORS.cream};padding:24px 12px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0"${cls("mk-bg")} style="background:${COLORS.cream};padding:24px 12px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:${COLORS.warmWhite};border-radius:16px;overflow:hidden;border:1px solid ${COLORS.border};">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0"${cls("mk-card")} style="max-width:560px;background:${COLORS.warmWhite};border-radius:16px;overflow:hidden;border:1px solid ${COLORS.border};">
           <tr>
             <td style="background:${COLORS.primary};padding:22px 24px;text-align:center;">
               <img src="${logoUrl}" alt="MISHKAT CAFE" width="72" height="63" style="display:inline-block;border:0;outline:none;max-width:72px;height:auto;" />
@@ -84,14 +92,14 @@ export function emailShell(opts: {
             </td>
           </tr>
           <tr>
-            <td dir="${dir}" style="padding:28px 24px;text-align:${align};">
+            <td dir="${dir}"${cls("mk-card mk-text")} style="padding:28px 24px;text-align:${align};">
               ${opts.bodyHtml}
             </td>
           </tr>
           <tr>
-            <td style="padding:18px 24px;background:${COLORS.cream};border-top:1px solid ${COLORS.border};text-align:center;">
-              <div style="font-size:13px;font-weight:700;color:${COLORS.primary};">MISHKAT CAFE</div>
-              <div style="margin-top:4px;font-size:12px;color:${COLORS.muted};">Coffee • Crêpes • Desserts</div>
+            <td${cls("mk-foot")} style="padding:18px 24px;background:${COLORS.cream};border-top:1px solid ${COLORS.border};text-align:center;">
+              <div${cls("mk-strong")} style="font-size:13px;font-weight:700;color:${COLORS.primary};">MISHKAT CAFE</div>
+              <div${cls("mk-muted")} style="margin-top:4px;font-size:12px;color:${COLORS.muted};">Coffee • Crêpes • Desserts</div>
             </td>
           </tr>
         </table>
@@ -101,6 +109,45 @@ export function emailShell(opts: {
 </body>
 </html>`;
 }
+
+/**
+ * Dark mode for the club welcome email. Mail apps that follow the reader's setting use the media
+ * query (Apple Mail, iOS, Outlook for Mac); Outlook.com marks its dark mode with [data-ogsc] /
+ * [data-ogsb]. Gmail ignores both and darkens the light colours itself, so the light design has
+ * to stay readable there too. The brown header and the turquoise button stay as they are in both.
+ */
+export const EMAIL_DARK = {
+  page: "#14100E",
+  card: "#1F1A17",
+  text: "#F3ECE4",
+  muted: "#C9B8AA",
+  border: "#3A302B",
+  couponBg: "#0E3436",
+  couponBorder: "#3FB8BE",
+  codeBg: "#2A2320",
+  accentText: "#5FD0D6",
+} as const;
+
+const darkRules = (p: string) => `
+      ${p}.mk-bg { background:${EMAIL_DARK.page} !important; }
+      ${p}.mk-card { background:${EMAIL_DARK.card} !important; border-color:${EMAIL_DARK.border} !important; }
+      ${p}.mk-text, ${p}.mk-text h1, ${p}.mk-text p, ${p}.mk-text li, ${p}.mk-strong { color:${EMAIL_DARK.text} !important; }
+      ${p}.mk-muted { color:${EMAIL_DARK.muted} !important; }
+      ${p}.mk-foot { background:${EMAIL_DARK.page} !important; border-color:${EMAIL_DARK.border} !important; }
+      ${p}.mk-coupon { background:${EMAIL_DARK.couponBg} !important; border-color:${EMAIL_DARK.couponBorder} !important; }
+      ${p}.mk-code { background:${EMAIL_DARK.codeBg} !important; color:${EMAIL_DARK.text} !important; }
+      ${p}.mk-box { background:${EMAIL_DARK.codeBg} !important; border-color:${EMAIL_DARK.border} !important; }
+      ${p}.mk-accent { color:${EMAIL_DARK.accentText} !important; }`;
+
+/** In <head> of a dark-mode email only. */
+export const EMAIL_DARK_HEAD = `
+  <meta name="color-scheme" content="light dark" />
+  <meta name="supported-color-schemes" content="light dark" />
+  <style>
+    :root { color-scheme: light dark; supported-color-schemes: light dark; }
+    @media (prefers-color-scheme: dark) {${darkRules("")}
+    }${darkRules("[data-ogsc] ")}${darkRules("[data-ogsb] ")}
+  </style>`;
 
 function ctaButton(url: string, label: string): string {
   return `
