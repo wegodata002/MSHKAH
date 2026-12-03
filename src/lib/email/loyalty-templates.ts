@@ -1,6 +1,7 @@
 import { emailShell, escapeHtml } from "@/lib/email/templates";
 import { giftLabel, type GiftTerms } from "@/lib/loyalty/gift";
 import { isolateEmailAmount } from "@/lib/email/price";
+import { readCoffeeCupsForGift } from "@/lib/loyalty/coffee";
 
 /**
  * "₪15" / "₪7.50" in the emails (no locale formatting library needed), kept in that order in
@@ -118,6 +119,13 @@ export function welcomeGiftTitle(gift: Pick<GiftTerms, "type" | "value">, locale
   return WELCOME_TEXT[clubEmailLocale(locale)].giftTitle(giftLabel(gift, emailIls));
 }
 
+/** 3 → "3rd", 11 → "11th", 21 → "21st". */
+export function englishOrdinal(n: number): string {
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+  return `${n}${({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th"}`;
+}
+
 const WELCOME_TEXT = {
   he: {
     subject: "ברוך הבא למועדון משקאת",
@@ -141,6 +149,9 @@ const WELCOME_TEXT = {
     textWelcome: "ברוך הבא למועדון משקאת.",
     textEarn: (earn: string) => `צבירה: ${earn}`,
     textCard: "כרטיס המועדון",
+    coffeeTitle: "כרטיס קפה",
+    coffeeRule: (n: number) => `על כל ${n} כוסות — הכוס ה־${n + 1} במתנה`,
+    coffeeAuto: "משקאות חמים בהזמנות שלך נספרים בכרטיס אוטומטית.",
   },
   ar: {
     subject: "أهلًا بكم في نادي مشكاة",
@@ -165,6 +176,9 @@ const WELCOME_TEXT = {
     textWelcome: "أهلًا بكم في نادي مشكاة.",
     textEarn: (earn: string) => `الجمع: ${earn}`,
     textCard: "بطاقة النادي",
+    coffeeTitle: "بطاقة القهوة",
+    coffeeRule: (n: number) => `كل ${n === 2 ? "كوبين" : n <= 10 ? `${n} أكواب` : `${n} كوبًا`} — الكوب رقم ${n + 1} هدية`,
+    coffeeAuto: "المشروبات الساخنة في طلباتكم تُحتسب في البطاقة تلقائيًا.",
   },
   en: {
     subject: "Welcome to the Mishkat Club",
@@ -188,6 +202,9 @@ const WELCOME_TEXT = {
     textWelcome: "Welcome to the Mishkat Club.",
     textEarn: (earn: string) => `Earning: ${earn}`,
     textCard: "Your club card",
+    coffeeTitle: "Coffee card",
+    coffeeRule: (n: number) => `Every ${n} cups, your ${englishOrdinal(n + 1)} cup is free`,
+    coffeeAuto: "Hot drinks in your orders are added to the card automatically.",
   },
 } as const;
 
@@ -203,6 +220,8 @@ export function renderClubWelcomeEmail(input: {
   locale?: ClubEmailLocale;
   /** The member's welcome code, when one was given. */
   coupon?: { code: string; terms: GiftTerms; expiresAt: string };
+  /** Coffee card, only while it is on (Club settings): N cups → the next one free; `fromOrders` = hot drinks in orders count by themselves. */
+  coffee?: { cupsForGift: number; fromOrders: boolean };
 }): { subject: string; html: string; text: string } {
   const locale = clubEmailLocale(input.locale);
   const w = WELCOME_TEXT[locale];
@@ -215,20 +234,34 @@ export function renderClubWelcomeEmail(input: {
   const greeting = input.displayName?.trim() ? `, ${escapeHtml(input.displayName.trim())}` : "";
   const coupon = input.coupon;
   const until = coupon ? formatClubDate(coupon.expiresAt, locale) : "";
+  const coffee = input.coffee;
+  const coffeeRule = coffee ? w.coffeeRule(readCoffeeCupsForGift(coffee.cupsForGift)) : "";
+  const coffeeHtml = coffee
+    ? `
+<div class="mk-box" style="margin:0 0 12px;padding:12px 14px;border:1px solid #E6D9C8;border-radius:12px;background:#F5F0EA;" data-coffee-card>
+  <div class="mk-strong" style="font-size:14px;font-weight:700;color:#3D2B24;">☕ ${w.coffeeTitle}</div>
+  <div class="mk-strong" style="margin-top:2px;font-size:14px;line-height:1.6;color:#3D2B24;">${coffeeRule}</div>${
+    coffee.fromOrders
+      ? `
+  <div class="mk-muted" style="margin-top:2px;font-size:13px;line-height:1.6;color:#6B5A52;" data-coffee-auto>${w.coffeeAuto}</div>`
+      : ""
+  }
+</div>`
+    : "";
   const couponHtml = coupon
     ? `
-<div style="margin:20px 0;padding:18px;border:2px dashed #007A80;border-radius:14px;background:#E6F6F7;text-align:center;" data-coupon>
-  <div style="font-size:18px;font-weight:700;color:#3D2B24;">🎁 ${welcomeGiftTitle(coupon.terms, locale)}</div>
-  <div style="margin-top:2px;font-size:14px;color:#3D2B24;">${w.firstPurchase}${coupon.terms.minOrder > 0 ? ` · ${w.minOrder(emailIls(coupon.terms.minOrder))}` : ""}</div>
-  <div dir="ltr" style="margin:12px auto 8px;display:inline-block;padding:10px 18px;background:#FFFFFF;border-radius:10px;font-family:Menlo,Consolas,monospace;font-size:24px;font-weight:700;letter-spacing:3px;color:#3D2B24;">${escapeHtml(coupon.code)}</div>
-  <div style="font-size:13px;color:#6B5A52;">${w.validUntil(`<span dir="ltr">${escapeHtml(until)}</span>`)}</div>
+<div class="mk-coupon" style="margin:20px 0;padding:18px;border:2px dashed #007A80;border-radius:14px;background:#E6F6F7;text-align:center;" data-coupon>
+  <div class="mk-strong" style="font-size:18px;font-weight:700;color:#3D2B24;">🎁 ${welcomeGiftTitle(coupon.terms, locale)}</div>
+  <div class="mk-strong" style="margin-top:2px;font-size:14px;color:#3D2B24;">${w.firstPurchase}${coupon.terms.minOrder > 0 ? ` · ${w.minOrder(emailIls(coupon.terms.minOrder))}` : ""}</div>
+  <div class="mk-code" dir="ltr" style="margin:12px auto 8px;display:inline-block;padding:10px 18px;background:#FFFFFF;border-radius:10px;font-family:Menlo,Consolas,monospace;font-size:24px;font-weight:700;letter-spacing:3px;color:#3D2B24;">${escapeHtml(coupon.code)}</div>
+  <div class="mk-muted" style="font-size:13px;color:#6B5A52;">${w.validUntil(`<span dir="ltr">${escapeHtml(until)}</span>`)}</div>
 </div>
 <p style="margin:0 0 4px;font-size:14px;font-weight:700;">${w.howTitle}</p>
 <ul style="margin:0 0 6px;padding-inline-start:20px;font-size:14px;line-height:1.7;">
   <li>${w.howSite}</li>
   <li>${w.howCounter}</li>
 </ul>
-<p style="margin:0 0 10px;font-size:13px;color:#6B5A52;">${w.oneTime}</p>`
+<p class="mk-muted" style="margin:0 0 10px;font-size:13px;color:#6B5A52;">${w.oneTime}</p>`
     : "";
   const bodyHtml = `
 <h1 style="margin:0 0 12px;font-size:22px;">${w.title(greeting)}</h1>
@@ -237,22 +270,23 @@ export function renderClubWelcomeEmail(input: {
 </p>
 <p style="margin:0 0 10px;font-size:14px;line-height:1.6;">
   ${w.memberNo}: <strong dir="ltr">${safeNumber}</strong>
-</p>${couponHtml}
+</p>${coffeeHtml}${couponHtml}
 <div style="margin:22px 0;text-align:center;">
   <a href="${safeUrl}" style="display:inline-block;padding:12px 20px;background:#007A80;color:#FFFFFF;border-radius:10px;text-decoration:none;font-weight:700;">${w.cta}</a>
 </div>
-<p style="margin:0;font-size:12px;color:#6B5A52;line-height:1.6;">
+<p class="mk-muted" style="margin:0;font-size:12px;color:#6B5A52;line-height:1.6;">
   ${w.terms}${input.showMarketingConsent ? w.marketing : ""}
 </p>
 `;
   return {
     subject: w.subject,
-    html: emailShell({ title: w.subject, preheader: w.preheader, bodyHtml, locale }),
+    html: emailShell({ title: w.subject, preheader: w.preheader, bodyHtml, locale, darkMode: true }),
     text:
       `${w.textWelcome}\n` +
       `${w.memberNo}: ${input.memberNumber}\n` +
       `${w.textEarn(earn)}\n` +
       (pointValue ? `${pointValue}\n` : "") +
+      (coffee ? `${w.coffeeTitle}: ${coffeeRule}\n${coffee.fromOrders ? `${w.coffeeAuto}\n` : ""}` : "") +
       (coupon
         ? `${welcomeGiftTitle(coupon.terms, locale)} — ${w.firstPurchase}${coupon.terms.minOrder > 0 ? ` (${w.minOrder(emailIls(coupon.terms.minOrder))})` : ""}: ${coupon.code}\n${w.validUntil(until)}\n` +
           `${w.howTitle}\n- ${w.howSite}\n- ${w.howCounter}\n${w.oneTime}\n`

@@ -216,6 +216,82 @@ describe("club code: send → verify → member → active (strict fake Firestor
   });
 });
 
+describe("welcome email after a real sign-up", () => {
+  const welcomeMail = async () => {
+    for (let i = 0; i < 100 && !sentEmails.some((m) => m.kind === "loyalty_welcome"); i++) await new Promise((r) => setTimeout(r, 5));
+    const mail = sentEmails.find((m) => m.kind === "loyalty_welcome");
+    if (!mail) throw new Error("no welcome email");
+    return mail.text.split(String.fromCharCode(0x2066)).join("").split(String.fromCharCode(0x2069)).join("");
+  };
+  const LIVE = {
+    enrollmentEnabled: true,
+    earnEnabled: true,
+    earnSpendMinor: 10000,
+    earnPoints: 1,
+    pointValueMinor: 500,
+    pointValueApproved: true,
+    redemptionEnabled: true,
+    welcomeCouponEnabled: true,
+    welcomeGiftType: "percent",
+    welcomeGiftValue: 10,
+    welcomeGiftDays: 30,
+    welcomeGiftMinOrder: 50,
+    coffeeCardEnabled: true,
+    coffeeCupsForGift: 5,
+    coffeeAutoEnabled: true,
+  };
+
+  it("carries the settings and the member's own welcome code", async () => {
+    collectionMap("loyaltySettings").set("app", { ...LIVE });
+    await call(verify, { email: EMAIL, code: await requestCode(), displayName: "דנה" });
+    const text = await welcomeMail();
+    const [member] = members();
+    const code = String(member.welcomeCouponCode);
+    expect(code).toMatch(/^MK-/);
+    expect(text).toContain("נקודה על כל ₪100");
+    expect(text).toContain("כל נקודה שווה ₪5");
+    expect(text).toContain("על כל 5 כוסות — הכוס ה־6 במתנה");
+    expect(text).toContain("משקאות חמים בהזמנות שלך נספרים בכרטיס אוטומטית.");
+    expect(text).toContain(`המתנה שלך: 10% הנחה — לקנייה הראשונה (בהזמנה מעל ₪50): ${code}`);
+    expect(text).toMatch(/בתוקף עד \d{1,2}\.\d{1,2}\.\d{4}/);
+  });
+
+  it("welcome gift off → no code is made and none is in the email", async () => {
+    collectionMap("loyaltySettings").set("app", { ...LIVE, welcomeCouponEnabled: false });
+    await call(verify, { email: EMAIL, code: await requestCode(), displayName: "דנה" });
+    const text = await welcomeMail();
+    expect(members()[0].welcomeCouponCode).toBeUndefined();
+    expect(text).not.toContain("המתנה שלך");
+    expect(collectionMap("loyaltyCoupons").size).toBe(0);
+  });
+
+  it("a failed code at sign-up is made again by the email, so the email still has it", async () => {
+    collectionMap("loyaltySettings").set("app", { ...LIVE });
+    const original = fakeDb.runTransaction;
+    let failed = false;
+    // The first transaction after activation (the welcome code) fails once; everything else runs.
+    fakeDb.runTransaction = async function <T>(fn: (tx: unknown) => Promise<T>): Promise<T> {
+      const activeMember = members().some((m) => m.status === "active");
+      if (activeMember && !failed) {
+        failed = true;
+        throw new Error("10 ABORTED: contention");
+      }
+      return original.call(fakeDb, fn) as Promise<T>;
+    };
+    try {
+      const res = await call(verify, { email: EMAIL, code: await requestCode(), displayName: "דנה" });
+      expect(res.body.ok).toBe(true);
+      const text = await welcomeMail();
+      expect(failed).toBe(true);
+      const code = String(members()[0].welcomeCouponCode);
+      expect(code).toMatch(/^MK-/);
+      expect(text).toContain(code);
+    } finally {
+      fakeDb.runTransaction = original;
+    }
+  });
+});
+
 describe("helpers", () => {
   it("withoutUndefined drops only undefined", () => {
     expect(withoutUndefined({ a: 1, b: undefined, c: null, d: "" })).toEqual({ a: 1, c: null, d: "" });

@@ -276,7 +276,7 @@ describe("c. what the customer sees", () => {
     const settings = { ...DEFAULT_LOYALTY_SETTINGS, earnSpendMinor: 10000, earnPoints: 5, pointValueMinor: 50, pointValueApproved: true, redemptionEnabled: true };
     expect(welcomeEmailRate(settings)).toEqual({ earn: { spendIls: 100, points: 5 }, pointValueIls: 0.5 });
     expect(welcomeEmailRate({ ...settings, redemptionEnabled: false }).pointValueIls).toBeUndefined();
-    expect(read("src/app/api/admin/club/test-email/route.ts")).toContain("...welcomeEmailRate(settings)");
+    expect(read("src/lib/loyalty/welcome.ts")).toContain("...welcomeEmailRate(settings)");
   });
 });
 

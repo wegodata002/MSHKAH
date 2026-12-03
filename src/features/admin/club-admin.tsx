@@ -84,6 +84,7 @@ function ClubSettingsPanel({ tabs }: { tabs: ReactNode }) {
   const [testEmail, setTestEmail] = useState("");
   const [testSending, setTestSending] = useState(false);
   const [testStatus, setTestStatus] = useState<string | null>(null);
+  const [testLocale, setTestLocale] = useState<"he" | "ar" | "en">("he");
 
   useEffect(() => {
     let active = true;
@@ -162,7 +163,7 @@ function ClubSettingsPanel({ tabs }: { tabs: ReactNode }) {
     if (!testEmail.trim()) return;
     setTestSending(true);
     setTestStatus(null);
-    const result = await sendLoyaltyTestEmail({ to: testEmail.trim() });
+    const result = await sendLoyaltyTestEmail({ to: testEmail.trim(), locale: testLocale });
     setTestSending(false);
     setTestStatus(result.success ? "ok" : result.error || "failed");
   }
@@ -374,6 +375,18 @@ function ClubSettingsPanel({ tabs }: { tabs: ReactNode }) {
             placeholder="qa@example.com"
             className="flex-1"
           />
+          <select
+            aria-label={t("admin.club.testEmail.language")}
+            title={t("admin.club.testEmail.language")}
+            className="h-10 rounded-xl border border-beige-dark/40 bg-warm-white px-3 text-sm sm:w-36"
+            value={testLocale}
+            onChange={(event) => setTestLocale(event.target.value as "he" | "ar" | "en")}
+            data-test-email-locale
+          >
+            <option value="he" lang="he" dir="rtl">עברית</option>
+            <option value="ar" lang="ar" dir="rtl">العربية</option>
+            <option value="en" lang="en" dir="ltr">English</option>
+          </select>
           <Button
             type="button"
             variant="turquoise"
