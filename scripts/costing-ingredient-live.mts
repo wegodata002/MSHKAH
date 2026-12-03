@@ -21,7 +21,7 @@ function env(name: string): string {
 }
 
 async function main() {
-  const email = env("ADMIN_BOOTSTRAP_EMAIL") || "admin@mishkat.cafe";
+  const email = env("ADMIN_BOOTSTRAP_EMAIL") || (() => { throw new Error("ADMIN_BOOTSTRAP_EMAIL is not set in .env"); })();
   const password = env("ADMIN_BOOTSTRAP_PASSWORD");
   const projectId = env("NEXT_PUBLIC_FIREBASE_PROJECT_ID");
   if (!password || !projectId) {

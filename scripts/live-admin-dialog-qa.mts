@@ -10,7 +10,7 @@ import puppeteer, { type Page, type Browser, type ElementHandle } from "puppetee
 import { existsSync } from "fs";
 
 const BASE = process.env.QA_BASE_URL ?? "http://localhost:3002";
-const EMAIL = process.env.ADMIN_BOOTSTRAP_EMAIL ?? "admin@mishkat.cafe";
+const EMAIL = process.env.ADMIN_BOOTSTRAP_EMAIL ?? (() => { throw new Error("ADMIN_BOOTSTRAP_EMAIL is not set in .env"); })();
 const PASSWORD = process.env.ADMIN_BOOTSTRAP_PASSWORD;
 const CHROME =
   process.env.CHROME_PATH ??

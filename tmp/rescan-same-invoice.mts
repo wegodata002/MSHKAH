@@ -8,7 +8,7 @@ async function main() {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      email: process.env.ADMIN_BOOTSTRAP_EMAIL ?? "admin@mishkat.cafe",
+      email: process.env.ADMIN_BOOTSTRAP_EMAIL ?? (() => { throw new Error("ADMIN_BOOTSTRAP_EMAIL is not set in .env"); })(),
       password: process.env.ADMIN_BOOTSTRAP_PASSWORD,
       returnSecureToken: true,
     }),

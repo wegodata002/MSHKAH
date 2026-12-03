@@ -65,7 +65,7 @@ async function main() {
   const queries = [
     admin ? { label: "notificationInbox", email: admin } : null,
     admin2 ? { label: "adminInbox", email: admin2 } : null,
-    { label: "firstTestCustomer", email: "wegodata001@gmail.com" },
+    { label: "firstTestCustomer", email: env("AUDIT_CUSTOMER_EMAIL") },
   ].filter(Boolean) as Array<{ label: string; email: string }>;
 
   const events = [];
