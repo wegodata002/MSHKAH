@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useLocale, useT } from "@/components/providers/locale-provider";
 import { cn } from "@/lib/utils";
 import { normalizeImageUrl } from "@/lib/menu/placeholders";
+import { useOptimizedImage } from "@/lib/images/remote";
 import { bannerText } from "@/lib/banners/display";
 import type { BannerSlide } from "@/types";
 
@@ -55,7 +56,8 @@ export function BannerHero({
   const buttonLabel = content.button || t("hero.orderNow");
   const hasText = Boolean(content.title);
   const sizes = mobile ? "390px" : "(max-width: 1024px) 100vw, 1400px";
-  const remote = image.includes("firebasestorage");
+  // Through the image optimizer at the size shown (the original if the optimizer fails).
+  const { unoptimized, onError } = useOptimizedImage(image);
 
   const button = showButton ? (
     <Button
@@ -85,7 +87,9 @@ export function BannerHero({
         src={image}
         alt={content.title}
         fill
-        unoptimized={remote}
+        key={`${image}|${unoptimized ? "original" : "optimized"}`}
+        unoptimized={unoptimized}
+        onError={onError}
         priority={!interactive}
         className="object-contain"
         style={{ objectPosition: `${x ?? 50}% ${y ?? 50}%` }}
@@ -104,10 +108,11 @@ export function BannerHero({
         alt=""
         aria-hidden
         fill
-        unoptimized={remote}
+        unoptimized={unoptimized}
         priority={!interactive}
         className="-z-10 scale-110 object-cover opacity-80 blur-2xl"
-        sizes={sizes}
+        // Blurred anyway: a tiny copy (≈1 KB), not a second download of the banner.
+        sizes={unoptimized ? sizes : "64px"}
         data-banner-backdrop
       />
       {/* One even tint over the whole blurred backdrop, so the text reads on it (no band edges). */}

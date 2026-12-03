@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BRAND, getStoreImageSrc } from "@/lib/brand";
 import { normalizeImageUrl } from "@/lib/menu/placeholders";
+import { keepOriginalImage } from "@/lib/images/remote";
 import { useLocale, useT } from "@/components/providers/locale-provider";
 import { localizedField } from "@/lib/settings/localized";
 import { useSettings } from "@/hooks/useSettings";
@@ -127,7 +128,7 @@ export function HeroBanner() {
               src={imageSrc}
               alt={storeName}
               fill
-              unoptimized={imageSrc.includes("firebasestorage")}
+              unoptimized={keepOriginalImage(imageSrc)}
               priority
               className="object-cover"
               sizes="(max-width: 1024px) 100vw, 50vw"

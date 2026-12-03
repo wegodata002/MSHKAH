@@ -7,6 +7,11 @@ import {
 import { getFirebaseStorage } from "@/lib/firebase";
 import { STORAGE_PATHS } from "@/lib/firebase/collections";
 import { type ServiceResult, success, failure } from "@/lib/errors";
+import {
+  CATALOG_IMAGE_CACHE_CONTROL,
+  fileExtension,
+  prepareImageForUpload,
+} from "@/lib/images/prepare-upload";
 
 export function storagePathFromUrl(url: string): string | null {
   try {
@@ -21,13 +26,15 @@ export function storagePathFromUrl(url: string): string | null {
 export async function uploadImageWithProgress(
   file: File,
   path: string,
-  onProgress?: (percent: number) => void
+  onProgress?: (percent: number) => void,
+  options: { cacheControl?: string } = {}
 ): Promise<ServiceResult<string>> {
   try {
     const storage = getFirebaseStorage();
     const storageRef = ref(storage, path);
     const task = uploadBytesResumable(storageRef, file, {
       contentType: file.type,
+      ...(options.cacheControl ? { cacheControl: options.cacheControl } : {}),
     });
 
     return await new Promise((resolve) => {
@@ -51,17 +58,30 @@ export async function uploadImageWithProgress(
   }
 }
 
+/**
+ * A catalog picture: made smaller before upload (at most 1600 px, see prepare-upload) and stored
+ * with a long public cache — every upload gets a new path, so the picture never changes behind it.
+ */
+export async function uploadCatalogImage(
+  file: File,
+  pathWithoutExtension: string,
+  onProgress?: (percent: number) => void
+): Promise<ServiceResult<string>> {
+  const prepared = await prepareImageForUpload(file);
+  return uploadImageWithProgress(
+    prepared,
+    `${pathWithoutExtension}.${fileExtension(prepared)}`,
+    onProgress,
+    { cacheControl: CATALOG_IMAGE_CACHE_CONTROL }
+  );
+}
+
 export async function uploadProductImage(
   file: File,
   productId: string,
   onProgress?: (percent: number) => void
 ): Promise<ServiceResult<string>> {
-  const ext = file.name.split(".").pop() ?? "jpg";
-  return uploadImageWithProgress(
-    file,
-    `${STORAGE_PATHS.products}/${productId}/${Date.now()}.${ext}`,
-    onProgress
-  );
+  return uploadCatalogImage(file, `${STORAGE_PATHS.products}/${productId}/${Date.now()}`, onProgress);
 }
 
 export async function uploadCategoryImage(
@@ -69,12 +89,7 @@ export async function uploadCategoryImage(
   categoryId: string,
   onProgress?: (percent: number) => void
 ): Promise<ServiceResult<string>> {
-  const ext = file.name.split(".").pop() ?? "jpg";
-  return uploadImageWithProgress(
-    file,
-    `${STORAGE_PATHS.categories}/${categoryId}/${Date.now()}.${ext}`,
-    onProgress
-  );
+  return uploadCatalogImage(file, `${STORAGE_PATHS.categories}/${categoryId}/${Date.now()}`, onProgress);
 }
 
 export async function uploadBannerImage(
@@ -82,12 +97,7 @@ export async function uploadBannerImage(
   bannerId: string,
   onProgress?: (percent: number) => void
 ): Promise<ServiceResult<string>> {
-  const ext = file.name.split(".").pop() ?? "jpg";
-  return uploadImageWithProgress(
-    file,
-    `${STORAGE_PATHS.banners}/${bannerId}/${Date.now()}.${ext}`,
-    onProgress
-  );
+  return uploadCatalogImage(file, `${STORAGE_PATHS.banners}/${bannerId}/${Date.now()}`, onProgress);
 }
 
 export async function uploadModifierOptionImage(
@@ -96,12 +106,7 @@ export async function uploadModifierOptionImage(
   optionId: string,
   onProgress?: (percent: number) => void
 ): Promise<ServiceResult<string>> {
-  const ext = file.name.split(".").pop() ?? "jpg";
-  return uploadImageWithProgress(
-    file,
-    `${STORAGE_PATHS.modifiers}/${groupId}/${optionId}-${Date.now()}.${ext}`,
-    onProgress
-  );
+  return uploadCatalogImage(file, `${STORAGE_PATHS.modifiers}/${groupId}/${optionId}-${Date.now()}`, onProgress);
 }
 
 export async function uploadSettingsImage(
@@ -109,12 +114,7 @@ export async function uploadSettingsImage(
   type: "logo" | "store" | "admin-login",
   onProgress?: (percent: number) => void
 ): Promise<ServiceResult<string>> {
-  const ext = file.name.split(".").pop() ?? "jpg";
-  return uploadImageWithProgress(
-    file,
-    `${STORAGE_PATHS.settings}/${type}-${Date.now()}.${ext}`,
-    onProgress
-  );
+  return uploadCatalogImage(file, `${STORAGE_PATHS.settings}/${type}-${Date.now()}`, onProgress);
 }
 
 export async function deleteImageByUrl(

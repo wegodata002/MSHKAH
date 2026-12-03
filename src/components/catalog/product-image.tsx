@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { ImageIcon } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { hasRealProductImage, normalizeImageUrl } from "@/lib/menu/placeholders";
+import { useOptimizedImage } from "@/lib/images/remote";
 
 interface ProductImageProps {
   image?: string | null;
@@ -23,12 +23,8 @@ interface ProductImageProps {
   full?: boolean;
 }
 
-function isFirebaseUrl(url: string): boolean {
-  return (
-    url.includes("firebasestorage.googleapis.com") ||
-    url.includes("firebasestorage.app")
-  );
-}
+/** The blurred preview is requested this small (≈1 KB): it shows at once, then the picture over it. */
+export const BLUR_PREVIEW_SIZES = "32px";
 
 function ProductImagePlaceholder({ className }: { className?: string }) {
   return (
@@ -44,6 +40,21 @@ function ProductImagePlaceholder({ className }: { className?: string }) {
   );
 }
 
+/** While a picture loads: the warm café gradient with a soft shimmer (was a grey block). */
+function ProductImageLoading({ className }: { className?: string }) {
+  return (
+    <div
+      className={cn(
+        "absolute inset-0 overflow-hidden bg-gradient-to-br from-beige/70 via-cream to-beige/50",
+        "before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_1.8s_infinite] before:bg-gradient-to-r before:from-transparent before:via-warm-white/50 before:to-transparent",
+        className
+      )}
+      aria-hidden
+      data-image-loading
+    />
+  );
+}
+
 export function ProductImage({
   image,
   alt,
@@ -54,21 +65,15 @@ export function ProductImage({
   className,
   full,
 }: ProductImageProps) {
-  const hasImage = hasRealProductImage(image);
-  const [src, setSrc] = useState(hasImage ? normalizeImageUrl(image)! : "");
+  const src = hasRealProductImage(image) ? normalizeImageUrl(image)! : "";
   const [loaded, setLoaded] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [previewFailed, setPreviewFailed] = useState(false);
+  const { unoptimized, failed, onError } = useOptimizedImage(src);
 
   useEffect(() => {
-    const next = hasRealProductImage(image) ? normalizeImageUrl(image)! : "";
-    setSrc(next);
     setLoaded(false);
-    setFailed(false);
-  }, [image]);
-
-  const handleError = useCallback(() => {
-    setFailed(true);
-  }, []);
+    setPreviewFailed(false);
+  }, [src]);
 
   if (!src || failed) {
     return <ProductImagePlaceholder className={className} />;
@@ -82,35 +87,43 @@ export function ProductImage({
         ? "220px"
         : "(max-width: 639px) 100vw, min(50vw, 640px)");
 
-  const useUnoptimized = isFirebaseUrl(src);
+  // A tiny blurred copy: the preview while loading, and in "whole picture" the margins around it.
+  // Only from the optimizer (a small request); never a second download of the original. A
+  // thumbnail is about as small as the preview, so it gets one only for the margins.
+  const showPreview = !unoptimized && !previewFailed && (full || !thumbnail);
 
   return (
     <>
-      {!loaded && <Skeleton className={cn("absolute inset-0 rounded-none", className)} />}
-      {full && (
+      {!loaded && <ProductImageLoading className={className} />}
+      {showPreview && (full || !loaded) && (
         <Image
           src={src}
           alt=""
           aria-hidden
           fill
-          unoptimized={useUnoptimized}
+          sizes={BLUR_PREVIEW_SIZES}
+          priority={priority}
           loading={priority ? undefined : "lazy"}
-          sizes={resolvedSizes}
-          className={cn("scale-110 object-cover blur-xl transition-opacity duration-300", loaded ? "opacity-60" : "opacity-0")}
-          data-full-image-backdrop
+          onError={() => setPreviewFailed(true)}
+          className={cn(
+            "object-cover blur-xl",
+            full ? "scale-110" : "scale-105",
+            full && loaded ? "opacity-60" : "opacity-100"
+          )}
+          {...(full ? { "data-full-image-backdrop": "" } : { "data-image-blur": "" })}
         />
       )}
       <Image
-        key={src}
+        key={`${src}|${unoptimized ? "original" : "optimized"}`}
         src={src}
         alt={alt}
         fill
-        unoptimized={useUnoptimized}
+        unoptimized={unoptimized}
         priority={priority}
         loading={priority ? undefined : "lazy"}
         sizes={resolvedSizes}
         onLoad={() => setLoaded(true)}
-        onError={handleError}
+        onError={onError}
         className={cn(
           "object-cover object-center transition-opacity duration-300",
           loaded ? "opacity-100" : "opacity-0",
