@@ -9,6 +9,7 @@ import type {
 import { timestampToIso } from "@/types/firestore";
 import { normalizeImageUrl } from "@/lib/menu/placeholders";
 import { readProductSales } from "@/lib/sales/sale-price";
+import { readOrderCoffee } from "@/lib/loyalty/coffee-order";
 import type {
   Category,
   Product,
@@ -204,6 +205,7 @@ export function mapOrder(doc: FirestoreDoc<FirestoreOrder>): Order {
     ...(Number(doc.pointsRedeemed) > 0
       ? { pointsRedeemed: Math.floor(Number(doc.pointsRedeemed)), pointsDiscount: Number(doc.pointsDiscount) || 0, ...(typeof doc.pointsReleasedAt === "string" ? { pointsReleasedAt: doc.pointsReleasedAt } : {}) }
       : {}),
+    ...readOrderCoffee(doc),
     paidBy: doc.paidBy || undefined,
     servedBy: doc.servedBy || undefined,
     createdBy: doc.createdBy || undefined,

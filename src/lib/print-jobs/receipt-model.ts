@@ -163,6 +163,8 @@ type OrderLike = {
   discount?: number;
   /** Club points paid with (₪): printed inside the discount line (the printer agent knows no other field). */
   pointsDiscount?: number;
+  /** Coffee card's free cups (₪): also inside the discount line. */
+  coffeeDiscount?: number;
   paymentMethod?: string;
   locale?: string;
   createdAt: string;
@@ -182,7 +184,8 @@ export function buildReceiptModelFromOrder(
   const locale = localeOverride ?? parsePrintLocale(order.locale);
   const copy = COPY[locale];
   const { date, time } = formatReceiptDateParts(order.createdAt, locale);
-  const allOff = Math.round(((Number(order.discount) || 0) + (Number(order.pointsDiscount) || 0)) * 100) / 100;
+  const allOff =
+    Math.round(((Number(order.discount) || 0) + (Number(order.pointsDiscount) || 0) + (Number(order.coffeeDiscount) || 0)) * 100) / 100;
   const discount = allOff > 0 ? allOff : undefined;
   const subtotal = discount && order.subtotal && order.subtotal > 0 ? order.subtotal : undefined;
   const isDelivery = order.orderType === "delivery";
@@ -239,6 +242,7 @@ export function buildReceiptModelFromFirestoreOrder(
       subtotal: data.subtotal,
       discount: data.discount,
       pointsDiscount: data.pointsDiscount,
+      coffeeDiscount: data.coffeeDiscount,
       paymentMethod: data.paymentMethod,
       locale: data.locale,
       createdAt: createdAtIso,

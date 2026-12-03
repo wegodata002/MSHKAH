@@ -28,6 +28,7 @@ import { formatDate, displayPrice, cn } from "@/lib/utils";
 import type { Order, OrderStatus } from "@/types";
 import { ClubMemberBadge } from "@/features/admin/club-member-badge";
 import { pointsHeldOnOrder } from "@/lib/loyalty/redemption";
+import { coffeeGiftNames } from "@/lib/loyalty/coffee-order";
 import { OrderCourierPicker, type CourierOption } from "@/features/admin/orders/order-courier-picker";
 
 const STATUS_STYLE: Record<OperationalOrderStatus, string> = {
@@ -356,6 +357,12 @@ export function OrderCard({
               )}
               {paymentStatus === "paid" && (
                 <p>{t("admin.payment.paidAmount")}: {displayPrice(order.total)}</p>
+              )}
+              {(order.coffeeDiscount ?? 0) > 0 && (
+                <p className="text-emerald-800" data-order-coffee-gift>
+                  🎁 {t("coffeeOrder.line")}
+                  {coffeeGiftNames(order.coffeeGift) ? ` (${coffeeGiftNames(order.coffeeGift)})` : ""}: −{displayPrice(order.coffeeDiscount ?? 0)}
+                </p>
               )}
               {(order.pointsRedeemed ?? 0) > 0 && (
                 <p data-order-points>

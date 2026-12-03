@@ -73,7 +73,7 @@ describe("HYP server-side coupon discount", () => {
   it("ignores a forged client discount when there is no coupon", () => {
     const forgedOrder = { discount: 99.99, total: 0.01, delivery: 0 };
     const charge = chargeFromCatalogSum(100, forgedOrder);
-    expect(charge).toEqual({ amount: 100, discount: 0, subtotal: 100, pointsDiscount: 0 });
+    expect(charge).toEqual({ amount: 100, discount: 0, subtotal: 100, pointsDiscount: 0, coffeeDiscount: 0 });
   });
 
   it("applies exactly 10% for MISHKAT10 (case/space-insensitive)", () => {

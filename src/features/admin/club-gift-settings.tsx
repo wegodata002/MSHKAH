@@ -17,6 +17,8 @@ import { giftLabel, GIFT_LIMITS, readWelcomeGift, welcomeGiftError } from "@/lib
 import { COFFEE_CUPS_LIMITS } from "@/lib/loyalty/coffee";
 import type { LoyaltySettings } from "@/lib/loyalty/types";
 import { cn, displayPrice } from "@/lib/utils";
+import { useCategories } from "@/hooks/useProducts";
+import { getLocalizedName } from "@/lib/i18n/localized-content";
 
 type Lang = "he" | "ar" | "en";
 const LANGS: Array<{ id: Lang; label: string; dir: "rtl" | "ltr" }> = [
@@ -157,7 +159,62 @@ export function CoffeeCupsCard({ draft, patch }: { draft: LoyaltySettings; patch
         {ok ? t("admin.club.coffee.rule").replace("{cups}", String(n)).replace("{gift}", String(n + 1)) : t("admin.club.coffee.range").replace("{min}", String(COFFEE_CUPS_LIMITS.min)).replace("{max}", String(COFFEE_CUPS_LIMITS.max))}
       </p>
       <p className="mt-1 text-xs text-coffee/60">ⓘ {t("admin.club.coffee.kept")}</p>
+      <CoffeeFromOrders draft={draft} patch={patch} />
     </AdminCard>
+  );
+}
+
+/**
+ * Cups from orders (off by default): every hot drink of a club member's paid order (site or staff
+ * screen) is a cup, and the free cup comes off in the same order. The category whose products count
+ * (its subcategories too).
+ */
+function CoffeeFromOrders({ draft, patch }: { draft: LoyaltySettings; patch: (update: Partial<LoyaltySettings>) => void }) {
+  const t = useT();
+  const { locale } = useLocale();
+  const { categories } = useCategories();
+  const roots = categories.filter((c) => !c.parentId).sort((a, b) => a.sortOrder - b.sortOrder);
+  const known = roots.some((c) => c.id === draft.coffeeCategoryId);
+  return (
+    <div className="mt-4 space-y-3 border-t border-beige-dark/20 pt-4" data-coffee-auto>
+      <label className="flex cursor-pointer items-start gap-2 rounded-2xl border border-beige-dark/30 bg-warm-white p-3 text-sm hover:bg-beige/40">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={draft.coffeeAutoEnabled}
+          disabled={!draft.coffeeCardEnabled}
+          onChange={(e) => patch({ coffeeAutoEnabled: e.target.checked })}
+          data-coffee-auto-toggle
+        />
+        <span>
+          <span className="font-semibold">{t("admin.club.coffee.auto")}</span>
+          <span className="mt-1 block text-xs opacity-80">{t("admin.club.coffee.autoHint").replace("{cups}", String(draft.coffeeCupsForGift))}</span>
+        </span>
+      </label>
+      <div>
+        <Label htmlFor="coffee-category">{t("admin.club.coffee.category")}</Label>
+        <select
+          id="coffee-category"
+          className="mt-1 h-10 w-full rounded-xl border border-beige-dark/40 bg-warm-white px-3 text-sm"
+          value={draft.coffeeCategoryId}
+          onChange={(e) => patch({ coffeeCategoryId: e.target.value })}
+          data-coffee-category
+        >
+          {!known ? <option value={draft.coffeeCategoryId}>{draft.coffeeCategoryId}</option> : null}
+          {roots.map((c) => (
+            <option key={c.id} value={c.id}>
+              {getLocalizedName(c, locale)}
+            </option>
+          ))}
+        </select>
+        <p className="mt-1 text-xs text-coffee/60">{t("admin.club.coffee.categoryHint")}</p>
+        {!known && roots.length > 0 ? (
+          <p className="mt-1 text-xs font-semibold text-amber-800" data-coffee-category-missing>
+            {t("admin.club.coffee.categoryMissing")}
+          </p>
+        ) : null}
+      </div>
+    </div>
   );
 }
 

@@ -304,7 +304,7 @@ function ClubMemberContent() {
           </div>
         </ClubCard>
 
-        {settings?.coffeeCardEnabled ? <ClubCoffeeCard cups={member.coffeeCups ?? 0} glowFrom={glowFrom} cupsForGift={settings?.coffeeCupsForGift} /> : null}
+        {settings?.coffeeCardEnabled ? <ClubCoffeeCard cups={member.coffeeCups ?? 0} glowFrom={glowFrom} cupsForGift={settings?.coffeeCupsForGift} fromOrders={settings?.coffeeAutoEnabled === true} /> : null}
 
         {(me!.coupons?.length ?? 0) + (me!.memberCoupons?.length ?? 0) > 0 ? <ClubCoupons coupons={me!.coupons ?? []} memberCoupons={me!.memberCoupons ?? []} /> : null}
 

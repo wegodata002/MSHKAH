@@ -3,7 +3,10 @@ import { Timestamp } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { COLLECTIONS } from "@/lib/firebase/collections";
 import { consumeRateLimit, rateLimitKey } from "@/lib/loyalty/admin/rate-limit";
-import { handleCreateOrder } from "@/lib/orders/create-order-handler";
+import { handleCreateOrder, type CoffeeSave } from "@/lib/orders/create-order-handler";
+import { saveOrderWithParts } from "@/lib/firebase/order-tx-part";
+import { coffeeOrderTxPart, readCoffeeOrderContext } from "@/lib/loyalty/admin/coffee-orders";
+import { normalizeCups } from "@/lib/loyalty/coffee";
 import { loadCatalogProducts, loadFulfillmentContext } from "@/lib/orders/server-context";
 import { loadModifierConfigs } from "@/lib/orders/admin-modifier-config";
 import { CLUB_COOKIE_NAME } from "@/lib/loyalty/session";
@@ -34,6 +37,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, code: "ORDER_SAVE_FAILED" }, { status: 500 });
   }
 
+  const coffeeParts = (coffee: CoffeeSave | undefined) =>
+    coffee ? [coffeeOrderTxPart(db, { ...coffee, channel: "web", actor: null, now: new Date() })] : [];
+
   const result = await handleCreateOrder(body, ip, {
     now: () => new Date(),
     loadProducts: (ids) => loadCatalogProducts(db, ids),
@@ -50,8 +56,11 @@ export async function POST(request: NextRequest) {
         email: typeof member.email === "string" ? member.email : null,
         status: member.status,
         balancePoints: Math.max(0, Math.floor(Number(member.balancePoints) || 0)),
+        coffeeCups: normalizeCups(member.coffeeCups),
       };
     },
+    // Coffee card from orders: the Club settings now (null while off).
+    loadCoffeeContext: async () => readCoffeeOrderContext(db, await readLoyaltySettings(db)),
     checkClubCoupon: async (code, member) => {
       const result = await checkCouponForMember(db, {
         code,
@@ -60,28 +69,28 @@ export async function POST(request: NextRequest) {
       });
       return result.ok ? { ok: true, percent: result.percent, terms: result.terms, heldBy: result.heldBy } : result;
     },
-    saveOrderWithCoupon: async (draft, coupon) => {
+    // Every save below takes the coffee card's cups in the same transaction as the order.
+    saveOrderWithCoupon: async (draft, coupon, coffee) => {
       const now = Timestamp.now();
-      return saveOrderWithCoupon(db, { order: { ...draft, createdAt: now, receivedAt: now }, coupon, now: new Date() });
+      return saveOrderWithCoupon(db, { order: { ...draft, createdAt: now, receivedAt: now }, coupon, parts: coffeeParts(coffee), now: new Date() });
     },
-    saveOrder: async (draft) => {
+    saveOrder: async (draft, coffee) => {
       const now = Timestamp.now();
-      const ref = await db.collection(COLLECTIONS.orders).add({ ...draft, createdAt: now, receivedAt: now });
-      return ref.id;
+      return saveOrderWithParts(db, { ...draft, createdAt: now, receivedAt: now }, coffeeParts(coffee));
     },
     rememberMemberCheckout: (memberId, order) => saveMemberCheckoutDetails(db, memberId, order),
     // Paying with club points: the settings now, and the order saved with the points taken off the
     // balance (and its coupon, if any) in one transaction.
     loadLoyaltySettings: () => readLoyaltySettings(db),
-    saveOrderWithPoints: async (draft, parts) => {
+    saveOrderWithPoints: async (draft, { coffee, ...parts }) => {
       const now = Timestamp.now();
-      return saveOrderWithPoints(db, { order: { ...draft, createdAt: now, receivedAt: now }, ...parts, now: new Date() });
+      return saveOrderWithPoints(db, { order: { ...draft, createdAt: now, receivedAt: now }, ...parts, parts: coffeeParts(coffee), now: new Date() });
     },
     findStoreCoupon: (code) => readStoreCoupon(db, code),
     countStoreCouponUses: (code, who) => countCustomerUses(db, code, who),
-    saveOrderWithStoreCoupon: async (draft, record) => {
+    saveOrderWithStoreCoupon: async (draft, record, coffee) => {
       const now = Timestamp.now();
-      return saveOrderWithStoreCoupon(db, { order: { ...draft, createdAt: now, receivedAt: now }, record, now: new Date() });
+      return saveOrderWithStoreCoupon(db, { order: { ...draft, createdAt: now, receivedAt: now }, record, parts: coffeeParts(coffee), now: new Date() });
     },
   });
   // The customer's tracking link ("Track your order" on the confirmation screen).

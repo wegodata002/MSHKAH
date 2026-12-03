@@ -16,7 +16,10 @@ import { cn, displayPrice } from "@/lib/utils";
 
 const DATE_LOCALES = { he: "he-IL", ar: "ar-u-nu-latn", en: "en-GB" } as const;
 
-type ActionAnswer = { ok: boolean; reason?: string; secondsAgo?: number; summary?: ScanSummary };
+type ActionAnswer = { ok: boolean; reason?: string; secondsAgo?: number; minutesAgo?: number; summary?: ScanSummary };
+
+/** Adding cups asks first: just added (seconds), more than 5 at once, or cups from an order a short while ago (minutes). */
+type Confirm = { id: string; kind: "recent" | "many" | "recent_order"; secondsAgo?: number; minutesAgo?: number };
 
 function requestId(): string {
   return typeof crypto !== "undefined" && crypto.randomUUID
@@ -48,7 +51,7 @@ export function ClubScanAdmin({ transport = ADMIN_TRANSPORT, embedded = false }:
   const [summary, setSummary] = useState<ScanSummary | null>(null);
   const [message, setMessage] = useState<{ text: string; tone: "error" | "ok" } | null>(null);
   const [count, setCount] = useState(1);
-  const [recent, setRecent] = useState<{ secondsAgo: number; id: string } | null>(null);
+  const [recent, setRecent] = useState<Confirm | null>(null);
   const [confirmCoupon, setConfirmCoupon] = useState<string | null>(null);
 
   const dateLocale = DATE_LOCALES[locale] ?? "he-IL";
@@ -90,8 +93,8 @@ export function ClubScanAdmin({ transport = ADMIN_TRANSPORT, embedded = false }:
       setMessage({ text: t(okKey), tone: "ok" });
       return;
     }
-    if (answer.reason === "recent") {
-      setRecent({ secondsAgo: answer.secondsAgo ?? 0, id: String(body.requestId) });
+    if (answer.reason === "recent" || answer.reason === "many" || answer.reason === "recent_order") {
+      setRecent({ kind: answer.reason, secondsAgo: answer.secondsAgo, minutesAgo: answer.minutesAgo, id: String(body.requestId) });
       return;
     }
     setMessage({ text: t(`club3.scan.err.${answer.reason ?? "error"}`, t("club3.scan.error")), tone: "error" });
@@ -245,8 +248,12 @@ export function ClubScanAdmin({ transport = ADMIN_TRANSPORT, embedded = false }:
 
               {recent ? (
                 <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm" role="alert" data-scan-recent>
-                  <p className="font-semibold text-amber-900">
-                    {t("club3.scan.recent").replace("{s}", String(recent.secondsAgo))}
+                  <p className="font-semibold text-amber-900" data-scan-confirm={recent.kind}>
+                    {recent.kind === "many"
+                      ? t("coffeeOrder.scan.many").replace("{n}", String(count))
+                      : recent.kind === "recent_order"
+                        ? t("coffeeOrder.scan.recentOrder").replace("{m}", String(recent.minutesAgo ?? 0))
+                        : t("club3.scan.recent").replace("{s}", String(recent.secondsAgo ?? 0))}
                   </p>
                   <div className="mt-2 flex gap-2">
                     <Button type="button" size="sm" disabled={busy} onClick={() => void addCups(true, recent.id)} data-scan-recent-yes>
@@ -256,6 +263,40 @@ export function ClubScanAdmin({ transport = ADMIN_TRANSPORT, embedded = false }:
                       {t("club3.scan.cancel")}
                     </Button>
                   </div>
+                </div>
+              ) : null}
+
+              {summary.orders && summary.orders.length > 0 ? (
+                <div className="mt-4 border-t border-beige-dark/20 pt-3" data-scan-orders>
+                  <p className="text-sm font-bold text-dark-brown">{t("coffeeOrder.scan.fromOrders")}</p>
+                  <ul className="mt-1 divide-y divide-beige-dark/15">
+                    {summary.orders.map((o) => (
+                      <li key={o.orderId} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm" data-scan-order={o.status}>
+                        <span className="w-24 shrink-0 tabular-nums text-coffee/60" dir="ltr">
+                          {fmt(o.createdAt)}
+                        </span>
+                        <span className="font-mono text-coffee/70" dir="ltr">
+                          {o.orderNumber}
+                        </span>
+                        <span className={cn("flex-1 font-semibold text-dark-brown", o.status === "reversed" && "text-coffee/40 line-through")}>
+                          {t("club3.scan.h.cups").replace("{n}", String(o.cups))}
+                          {o.free > 0 ? ` · 🎁 ${o.free === 1 ? t("coffeeOrder.freeOne") : t("coffeeOrder.freeMany").replace("{n}", String(o.free))}` : ""}
+                        </span>
+                        <span
+                          className={cn(
+                            "rounded-full px-2 py-0.5 text-xs font-bold",
+                            o.status === "counted"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : o.status === "reversed"
+                                ? "bg-coffee/10 text-coffee/60"
+                                : "bg-amber-100 text-amber-900"
+                          )}
+                        >
+                          {t(`coffeeOrder.scan.status.${o.status}`)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               ) : null}
             </AdminCard>

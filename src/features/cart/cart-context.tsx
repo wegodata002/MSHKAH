@@ -131,6 +131,11 @@ interface CartContextValue {
   removeBundle: (lineId: string) => void;
   /** The part of the subtotal a coupon may take off (bundles without "coupons allowed" left out). */
   couponBase: number;
+  /**
+   * The applied coupon's discount on other amounts (checkout with a free coffee-card cup: the coupon
+   * is on the products after the free cup, its minimum too). 0 below the minimum or without a coupon.
+   */
+  couponDiscountFor: (base: number, productsTotal: number) => number;
   /** Products total from which delivery is free (a sale or a bundle with free delivery), or null. */
   freeDeliveryFrom: number | null;
   /** A bundle in the cart is over: it must be removed before ordering. */
@@ -675,6 +680,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
   subtotalRef.current = subtotal;
   const couponMinOrder = state.couponMinOrder ?? 0;
   const couponBelowMinimum = !!state.couponCode && couponMinOrder > 0 && subtotal < couponMinOrder;
+  const couponDiscountFor = (base: number, productsTotal: number): number => {
+    if (!state.couponCode || (couponMinOrder > 0 && productsTotal < couponMinOrder)) return 0;
+    const b = Math.max(0, base);
+    return Math.round(((state.couponFixed ?? 0) > 0 ? Math.min(state.couponFixed ?? 0, b) : b * state.couponDiscount) * 100) / 100;
+  };
   const discount = couponBelowMinimum
     ? 0
     : (state.couponFixed ?? 0) > 0
@@ -711,6 +721,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         updateBundleQuantity,
         removeBundle,
         couponBase,
+        couponDiscountFor,
         freeDeliveryFrom,
         hasEndedBundle,
         removeItem,

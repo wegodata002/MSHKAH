@@ -23,6 +23,8 @@ export type LoyaltyLogEvent =
   | "member.refund"
   | "member.adjust"
   | "member.suspend"
+  | "coffee.counted"
+  | "coffee.reversed"
   | "settings.update"
   | "email.welcome.sent"
   | "email.welcome.failed";

@@ -13,13 +13,16 @@ import {
 import type { ProductBuilderConfig } from "@/types/modifiers";
 import type { Bundle } from "@/lib/bundles/bundle";
 import { requestProductIds } from "@/lib/orders/price-lines";
+import { CoffeeUnavailableError, type CoffeeOrderContext } from "@/lib/loyalty/coffee-order";
+import type { CoffeeSave } from "@/lib/orders/create-order-handler";
 
 /**
  * "New order" on the waiter screen: the waiter enters the guest's order at a table. It goes through
  * the same server checks as a guest's order (catalog prices, add-ons from the catalog, product
  * available, table saved, table ordering on, opening hours) and is paid at the end like any table
  * order. Differences: up to 30 minutes after closing time is still accepted, and who entered it is
- * saved (`createdBy`, `source: "waiter"`). No coupon, no club, no tracking link.
+ * saved (`createdBy`, `source: "waiter"`). No coupon, no tracking link. A club member scanned on the
+ * staff screen gets the club points and the coffee card (the free cup in the same order) when it is paid.
  */
 
 /** Minutes after closing time a waiter may still enter an order (guests already seated). */
@@ -42,6 +45,10 @@ const waiterOrderSchema = z.object({
   phone: z.string().trim().max(40).optional(),
   notes: z.string().trim().max(500).optional(),
   locale: z.enum(["he", "ar", "en"]).optional(),
+  /** Club member scanned on the staff screen (its id from the scan answer): club points and coffee card. */
+  memberId: z.string().trim().regex(ID).optional(),
+  /** Coffee card: the hot drinks chosen as the free cups (unit keys); the cheapest for the rest. */
+  coffeeGift: z.array(z.string().max(220)).max(60).optional(),
   items: z
     .array(
       z.object({
@@ -78,14 +85,20 @@ export type WaiterOrderDeps = {
   loadModifierConfigs: (ids: string[]) => Promise<ReadonlyMap<string, ProductBuilderConfig>>;
   /** The bundles asked for, from the database; missing = deleted. */
   loadBundles?: (ids: string[]) => Promise<ReadonlyMap<string, Bundle | undefined>>;
-  saveOrder: (draft: ServerOrderDraft) => Promise<string>;
+  saveOrder: (draft: ServerOrderDraft, coffee?: CoffeeSave) => Promise<string>;
   /** Kitchen print + new-order email, after the order is saved (never fails the order). */
   afterSave: (orderId: string) => Promise<void>;
+  /** The club member scanned on the staff screen (by id), or null when there is none. */
+  findMember?: (memberId: string) => Promise<{ id: string; status?: string; coffeeCups?: number } | null>;
+  /** Coffee card from orders (Club settings), or null while it is off. */
+  loadCoffeeContext?: () => Promise<CoffeeOrderContext | null>;
 };
 
 export type WaiterOrderResponse =
   | { status: 200; body: { ok: true; id: string; orderNumber: string; total: number } }
   | { status: 400; body: { ok: false; code: "INVALID" | "INVALID_PHONE" } }
+  /** The member scanned is not found or not active (any more). */
+  | { status: 409; body: { ok: false; code: "MEMBER_NOT_FOUND" } }
   | { status: 409; body: { ok: false } & OrderBuildError }
   | { status: 429; body: { ok: false; code: "RATE_LIMITED" } };
 
@@ -102,6 +115,7 @@ export async function handleWaiterOrder(body: unknown, actor: string, deps: Wait
 
   const request = staffOrderRequestSchema.safeParse({
     items: input.items,
+    ...(input.coffeeGift && input.coffeeGift.length > 0 ? { coffeeGift: input.coffeeGift } : {}),
     ...(input.bundles && input.bundles.length > 0 ? { bundles: input.bundles } : {}),
     customer: { name: input.customerName, phone },
     notes: input.notes || undefined,
@@ -123,6 +137,13 @@ export async function handleWaiterOrder(body: unknown, actor: string, deps: Wait
     bundleIds.length > 0 && deps.loadBundles ? deps.loadBundles(bundleIds) : Promise.resolve(new Map<string, Bundle | undefined>()),
   ]);
   const now = deps.now();
+  // Club member scanned at the counter / table: must be an active member now.
+  let member: { id: string; status?: string; coffeeCups?: number } | null = null;
+  if (input.memberId) {
+    member = deps.findMember ? await deps.findMember(input.memberId) : null;
+    if (!member || member.status !== "active") return { status: 409, body: { ok: false, code: "MEMBER_NOT_FOUND" } };
+  }
+  const coffeeContext = member && deps.loadCoffeeContext ? await deps.loadCoffeeContext().catch(() => null) : null;
   const built = buildServerOrder(request.data, {
     products,
     modifierConfigs,
@@ -132,11 +153,24 @@ export async function handleWaiterOrder(body: unknown, actor: string, deps: Wait
     now,
     orderNumber: generateOrderNumber(now),
     staffGraceMinutes: WAITER_GRACE_MINUTES,
+    ...(coffeeContext && member ? { coffee: { cups: member.coffeeCups ?? 0, size: coffeeContext.size, categoryIds: coffeeContext.categoryIds } } : {}),
   });
   if (!built.ok) return { status: 409, body: { ok: false, ...built.error } };
 
-  const order: ServerOrderDraft = { ...built.order, createdBy: actor, source: "waiter" };
-  const id = await deps.saveOrder(order);
+  // The member gets the club points (by id) and the coffee card's cups when it is paid.
+  const order: ServerOrderDraft = { ...built.order, createdBy: actor, source: "waiter", ...(member ? { loyalty: { memberId: member.id } } : {}) };
+  const coffee: CoffeeSave | undefined =
+    built.coffee && member
+      ? { memberId: member.id, orderNumber: order.orderNumber, plan: built.coffee.plan, priced: built.coffee.priced, categoryIds: built.coffee.categoryIds }
+      : undefined;
+  let id: string;
+  try {
+    id = await deps.saveOrder(order, coffee);
+  } catch (error) {
+    // The cups for the free cup were used a moment ago (another order): nothing was saved.
+    if (error instanceof CoffeeUnavailableError) return { status: 409, body: { ok: false, code: "COFFEE_CHANGED" } };
+    throw error;
+  }
   await deps.afterSave(id).catch(() => undefined);
   return { status: 200, body: { ok: true, id, orderNumber: order.orderNumber, total: order.total } };
 }

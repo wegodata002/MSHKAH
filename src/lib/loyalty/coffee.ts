@@ -16,8 +16,8 @@ export function readCoffeeCupsForGift(value: unknown): number {
   const n = Number(value);
   return Number.isInteger(n) && n >= COFFEE_CUPS_LIMITS.min && n <= COFFEE_CUPS_LIMITS.max ? n : COFFEE_CUPS_FOR_GIFT;
 }
-/** Most cups added in one go. */
-export const COFFEE_MAX_ADD = 5;
+/** Most cups added in one go (one purchase at the till; above 5 the staff member confirms). */
+export const COFFEE_MAX_ADD = 30;
 /** Adding cups to the same member again within this time asks the staff member first. */
 export const COFFEE_RECENT_SECONDS = 60;
 /** "Undo last action" stays available this long. */
@@ -83,7 +83,28 @@ export function canUndoCoffeeEntry(
 /** What the staff scan screen shows for one member. */
 export interface ScanSummary {
   member: { id: string; name: string; memberNumber: string; maskedEmail: string; status: string };
-  coffee: { enabled: boolean; cups: number; filled: number; giftReady: boolean; toGift: number; size: number };
+  coffee: {
+    enabled: boolean;
+    cups: number;
+    filled: number;
+    giftReady: boolean;
+    toGift: number;
+    size: number;
+    /** Cups from orders is on: the coffee categories (the staff screen's new order shows the free cup). */
+    auto?: { categoryIds: string[] } | null;
+  };
+  /** Cups from this member's orders (newest first). */
+  orders?: Array<{
+    orderId: string;
+    orderNumber: string;
+    status: import("@/lib/loyalty/coffee-order").CoffeeOrderStatus;
+    /** Cups this order adds (0 once cancelled). */
+    cups: number;
+    /** Free cups in it. */
+    free: number;
+    createdAt: string;
+    countedAt: string | null;
+  }>;
   /** Codes the member can use now (e.g. the welcome code), for "used at the counter": % or ₪ and the minimum. */
   coupons: Array<{ code: string; percent: number; terms: import("@/lib/loyalty/gift").GiftTerms; expiresAt: string; firstPurchaseOnly: boolean }>;
   history: Array<CoffeeLedgerEntry & { canUndo: boolean }>;

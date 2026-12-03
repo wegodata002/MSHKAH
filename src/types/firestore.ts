@@ -153,6 +153,10 @@ export interface FirestoreOrder {
   pointsDiscount?: number;
   /** When the points were given back (order cancelled / card payment failed). */
   pointsReleasedAt?: string;
+  /** Coffee card: the free cups' value (₪), off the products before the coupon; `total` is already after it. */
+  coffeeDiscount?: number;
+  /** Coffee card: the free cups (one item per cup). */
+  coffeeGift?: import("@/lib/loyalty/coffee-order").OrderCoffeeGift;
   paidVia?: "cash_counter" | "counter_card" | "courier_cash" | "courier_card" | "waiter_cash" | "waiter_card";
   /** Dine-in: who marked it served ("רנא" or "רנא · טאבלט בר"). */
   servedBy?: string;

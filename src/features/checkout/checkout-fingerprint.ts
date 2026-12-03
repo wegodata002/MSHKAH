@@ -13,6 +13,8 @@ export function checkoutFingerprint(input: {
   address: string;
   pickupTime: string;
   payment: string;
+  /** Coffee card: the free cups chosen (unit keys). */
+  coffeeGift?: readonly string[];
 }): string {
   const lines = input.items.map((item) => [
     item.lineId,
@@ -22,5 +24,7 @@ export function checkoutFingerprint(input: {
     item.notes?.trim() ?? "",
     item.selections.map((s) => `${s.groupId}:${s.optionId}:${s.quantity}`).join(","),
   ]);
-  return JSON.stringify([lines, input.couponCode, input.orderType, input.zoneId, input.address, input.pickupTime, input.payment]);
+  const parts: unknown[] = [lines, input.couponCode, input.orderType, input.zoneId, input.address, input.pickupTime, input.payment];
+  if (input.coffeeGift && input.coffeeGift.length > 0) parts.push(input.coffeeGift.join(","));
+  return JSON.stringify(parts);
 }

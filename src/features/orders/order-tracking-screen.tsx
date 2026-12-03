@@ -265,6 +265,12 @@ export function OrderTrackingScreen({ token }: { token: string }) {
           ))}
         </ul>
         <div className="mt-4 space-y-1 border-t border-beige-dark/20 pt-3 text-sm">
+          {view.coffee ? (
+            <div className="flex justify-between text-emerald-700" data-tracking-coffee>
+              <span>🎁 {t("coffeeOrder.line")}</span>
+              <span className="tabular-nums">{displayAmountOff(view.coffee)}</span>
+            </div>
+          ) : null}
           {view.discount ? (
             <div className="flex justify-between text-emerald-700">
               <span>{t("tracking.discount")}</span>

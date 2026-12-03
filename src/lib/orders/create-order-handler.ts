@@ -17,6 +17,14 @@ import type { GiftTerms } from "@/lib/loyalty/gift";
 import type { Bundle } from "@/lib/bundles/bundle";
 import { requestProductIds } from "@/lib/orders/price-lines";
 import { applyPointsToOrder, checkRedemption, PointsUnavailableError, type PointsRefusal, type RedemptionSettings } from "@/lib/loyalty/redemption";
+import { CoffeeUnavailableError, type CoffeeOrderContext, type CoffeePlan } from "@/lib/loyalty/coffee-order";
+import type { PricedCoffee } from "@/lib/orders/price-lines";
+
+/**
+ * The coffee card's part of a new order (see coffee-orders): saved by the route in the SAME
+ * transaction as the order. Left out = no coffee card on this order.
+ */
+export type CoffeeSave = { memberId: string; orderNumber: string; plan: CoffeePlan; priced: PricedCoffee; categoryIds: string[] };
 
 /**
  * POST /api/orders/create, without the HTTP and Firebase wiring (injected), so it can be tested
@@ -33,12 +41,14 @@ export type CreateOrderDeps = {
   loadBundles?: (ids: string[]) => Promise<ReadonlyMap<string, Bundle | undefined>>;
   /** Returns true when under the limit. */
   rateLimit: (key: string, windowSeconds: number, limit: number) => Promise<boolean>;
-  saveOrder: (draft: ServerOrderDraft) => Promise<string>;
+  saveOrder: (draft: ServerOrderDraft, coffee?: CoffeeSave) => Promise<string>;
   /**
    * The club member logged in on this device (from the signed club session), or null.
    * Never trusted from the request body. A failure here must not block the order.
    */
-  findClubMember?: () => Promise<{ id: string; email?: string | null; status?: string; balancePoints?: number } | null>;
+  findClubMember?: () => Promise<{ id: string; email?: string | null; status?: string; balancePoints?: number; coffeeCups?: number } | null>;
+  /** Coffee card from orders (Club settings), or null while it is off. A failure here = off. */
+  loadCoffeeContext?: () => Promise<CoffeeOrderContext | null>;
   /** The club's points settings (paying with points is off until the point value is set and approved). */
   loadLoyaltySettings?: () => Promise<RedemptionSettings>;
   /**
@@ -51,6 +61,7 @@ export type CreateOrderDeps = {
       points: { memberId: string; points: number; discount: number; pointValueMinor: number };
       personalCoupon?: { code: string; memberId: string; heldBy: string | null };
       storeCouponRecord?: { code: string; type: StoreCoupon["type"]; value: number; discount: number };
+      coffee?: CoffeeSave;
     }
   ) => Promise<string>;
   /** Personal club code (MK-XXXX-XXXX): can the logged-in member use it now? */
@@ -63,7 +74,8 @@ export type CreateOrderDeps = {
   /** Saves the order and marks the personal code used by it, in one transaction. */
   saveOrderWithCoupon?: (
     draft: ServerOrderDraft,
-    coupon: { code: string; memberId: string; heldBy: string | null }
+    coupon: { code: string; memberId: string; heldBy: string | null },
+    coffee?: CoffeeSave
   ) => Promise<string>;
   /**
    * After the order is saved: keep the member's phone (and, from a delivery, area, address and
@@ -78,11 +90,16 @@ export type CreateOrderDeps = {
    */
   findStoreCoupon?: (code: string) => Promise<StoreCoupon | null>;
   countStoreCouponUses?: (code: string, who: { memberId: string | null; phone: string | null }) => Promise<number>;
-  saveOrderWithStoreCoupon?: (draft: ServerOrderDraft, record: { code: string; type: StoreCoupon["type"]; value: number; discount: number }) => Promise<string>;
+  saveOrderWithStoreCoupon?: (
+    draft: ServerOrderDraft,
+    record: { code: string; type: StoreCoupon["type"]; value: number; discount: number },
+    coffee?: CoffeeSave
+  ) => Promise<string>;
 };
 
 export type CreateOrderResponse =
-  | { status: 200; body: { ok: true; id: string; orderNumber: string; total: number } }
+  /** `payment`: where it is paid — "counter" / "courier" instead of "online" when nothing is left to pay (free cups). */
+  | { status: 200; body: { ok: true; id: string; orderNumber: string; total: number; payment: ServerOrderDraft["paymentCollection"] } }
   | { status: 400; body: { ok: false; code: "INVALID_REQUEST" | "INVALID_PHONE" } }
   | { status: 409; body: { ok: false } & OrderBuildError }
   | { status: 429; body: { ok: false; code: "RATE_LIMITED" } }
@@ -175,6 +192,10 @@ export async function handleCreateOrder(
       }
     }
 
+    // Coffee card from orders: an active member logged in here, while the manager has it on.
+    const coffeeContext =
+      member && member.status === "active" && deps.loadCoffeeContext ? await deps.loadCoffeeContext().catch(() => null) : null;
+
     const built = buildServerOrder(request, {
       products,
       modifierConfigs,
@@ -185,8 +206,13 @@ export async function handleCreateOrder(
       orderNumber: generateOrderNumber(now),
       personalCoupon: personal ? personal.terms : undefined,
       storeCoupon,
+      ...(coffeeContext ? { coffee: { cups: member?.coffeeCups ?? 0, size: coffeeContext.size, categoryIds: coffeeContext.categoryIds } } : {}),
     });
     if (!built.ok) return { status: 409, body: { ok: false, ...built.error } };
+    const coffee: CoffeeSave | undefined =
+      built.coffee && member
+        ? { memberId: member.id, orderNumber: built.order.orderNumber, plan: built.coffee.plan, priced: built.coffee.priced, categoryIds: built.coffee.categoryIds }
+        : undefined;
 
     // Paying with points (after the sale and the coupon): checked here against the club settings and
     // the member's balance; taken off the balance in the same transaction as the order.
@@ -198,7 +224,8 @@ export async function handleCreateOrder(
       const check = checkRedemption(requestedPoints, {
         member,
         settings,
-        productsAfterCoupon: Math.round((built.order.subtotal - built.order.discount) * 100) / 100,
+        // After the free cups and the coupon.
+        productsAfterCoupon: Math.round((built.order.subtotal - (built.order.coffeeDiscount ?? 0) - built.order.discount) * 100) / 100,
         totalBeforePoints: built.order.total,
         dineIn: request.fulfillment.type === "dine_in",
       });
@@ -222,21 +249,24 @@ export async function handleCreateOrder(
           points: { memberId: member.id, ...redemption },
           ...(personal && personalCode ? { personalCoupon: { code: personalCode, memberId: member.id, heldBy: personal.heldBy } } : {}),
           ...(storeRecord && deps.saveOrderWithStoreCoupon ? { storeCouponRecord: storeRecord } : {}),
+          ...(coffee ? { coffee } : {}),
         })
       : personal && personalCode && member && deps.saveOrderWithCoupon
-        ? await deps.saveOrderWithCoupon(order, { code: personalCode, memberId: member.id, heldBy: personal.heldBy })
+        ? await deps.saveOrderWithCoupon(order, { code: personalCode, memberId: member.id, heldBy: personal.heldBy }, coffee)
         : storeCoupon && order.discount > 0 && deps.saveOrderWithStoreCoupon
-          ? await deps.saveOrderWithStoreCoupon(order, storeRecord!)
-          : await deps.saveOrder(order);
+          ? await deps.saveOrderWithStoreCoupon(order, storeRecord!, coffee)
+          : await deps.saveOrder(order, coffee);
     if (member?.id && deps.rememberMemberCheckout && (member.status === "active" || member.status === "suspended")) {
       await deps.rememberMemberCheckout(member.id, order).catch((error) =>
         console.error("[orders/create] member checkout details not saved:", error instanceof Error ? error.message : error)
       );
     }
-    return { status: 200, body: { ok: true, id, orderNumber: built.order.orderNumber, total: order.total } };
+    return { status: 200, body: { ok: true, id, orderNumber: built.order.orderNumber, total: order.total, payment: order.paymentCollection } };
   } catch (error) {
     // The code was taken by another order a moment ago: nothing was saved.
     if (error instanceof CouponUnavailableError) return couponRefused(error.reason);
+    // The coffee card's cups were used by another order a moment ago: nothing was saved.
+    if (error instanceof CoffeeUnavailableError) return { status: 409, body: { ok: false, code: "COFFEE_CHANGED" } };
     // The balance changed a moment ago (another order, an adjustment): nothing was saved.
     if (error instanceof PointsUnavailableError) return pointsRefused(error.reason);
     console.error("[orders/create] failed:", error instanceof Error ? error.message : error);

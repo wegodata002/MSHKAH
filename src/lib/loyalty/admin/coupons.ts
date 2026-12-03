@@ -1,6 +1,7 @@
 import type { Firestore, Transaction } from "firebase-admin/firestore";
 import { randomInt } from "node:crypto";
 import { COLLECTIONS } from "@/lib/firebase/collections";
+import type { OrderTxPart } from "@/lib/firebase/order-tx-part";
 import type { LoyaltyLedgerEntry, LoyaltyMember } from "@/lib/loyalty/types";
 import {
   CouponUnavailableError,
@@ -207,12 +208,17 @@ export async function saveOrderWithCoupon(
   input: {
     order: Record<string, unknown>;
     coupon: { code: string; memberId: string; heldBy: string | null };
+    /** Saved in the same transaction (e.g. the coffee card's cups). */
+    parts?: readonly OrderTxPart[];
     now: Date;
   }
 ): Promise<string> {
   const orderRef = db.collection(COLLECTIONS.orders).doc();
+  const parts = input.parts ?? [];
   await db.runTransaction(async (tx) => {
+    for (const part of parts) await part.read(tx);
     await redeemCouponInTx(db, tx, { ...input.coupon, orderId: orderRef.id, now: input.now, channel: "web" });
+    for (const part of parts) part.write(tx, orderRef.id);
     tx.set(orderRef, input.order);
   });
   loyaltyLog("coupon.redeemed", { memberId: input.coupon.memberId, orderId: orderRef.id });

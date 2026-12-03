@@ -196,8 +196,8 @@ describe("in the database: one transaction, given back once", () => {
 
 describe("card charge and earning", () => {
   it("the charge takes the held points off the products after the coupon (never the delivery)", () => {
-    expect(chargeFromCatalogSum(40, { couponCode: "SAVE10" }, undefined, { discount: 4 }, 15)).toEqual({ amount: 21, discount: 4, subtotal: 40, pointsDiscount: 15 });
-    expect(chargeFromCatalogSum(40, { couponCode: "SAVE10", delivery: 15 }, undefined, { discount: 4 }, 99)).toEqual({ amount: 15, discount: 4, subtotal: 40, pointsDiscount: 36 });
+    expect(chargeFromCatalogSum(40, { couponCode: "SAVE10" }, undefined, { discount: 4 }, 15)).toEqual({ amount: 21, discount: 4, subtotal: 40, pointsDiscount: 15, coffeeDiscount: 0 });
+    expect(chargeFromCatalogSum(40, { couponCode: "SAVE10", delivery: 15 }, undefined, { discount: 4 }, 99)).toEqual({ amount: 15, discount: 4, subtotal: 40, pointsDiscount: 36, coffeeDiscount: 0 });
     expect(chargeFromCatalogSum(40, {}, undefined, { rate: 0 })).toMatchObject({ amount: 40, pointsDiscount: 0 });
     expect(amountFromOrderItems({ items: [{ price: 20, quantity: 2 }], discount: 4, pointsDiscount: 15 })).toBe(21);
   });
@@ -205,7 +205,7 @@ describe("card charge and earning", () => {
   it("the charge prices from the catalog with the sale price and the server's points; failures give the points back", () => {
     const process = read("src/lib/payments/hyp/process.ts");
     // The sale price comes from the same pricing function as the order route (price-lines → priceNow).
-    expect(process).toContain("const priced = priceOrderLines(lines, { products, modifierConfigs, bundles, now,");
+    expect(process).toMatch(/const priced = priceOrderLines\(lines, \{\s*products,\s*modifierConfigs,\s*bundles,\s*now,/);
     expect(read("src/lib/orders/price-lines.ts")).toContain("const pricing = priceNow(product, ctx.now);");
     expect(process).toContain("const points = await heldPointsDiscount(db, orderId);");
     expect(process).toContain(`await releaseOrderPoints(db, payment.orderId, "payment_failed")`);

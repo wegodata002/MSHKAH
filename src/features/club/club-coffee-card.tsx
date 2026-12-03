@@ -65,7 +65,18 @@ export function CoffeeStamps({
 }
 
 /** The member page's coffee card (compact). */
-export function ClubCoffeeCard({ cups, glowFrom, cupsForGift = COFFEE_CUPS_FOR_GIFT }: { cups: number; glowFrom?: number | null; cupsForGift?: number }) {
+export function ClubCoffeeCard({
+  cups,
+  glowFrom,
+  cupsForGift = COFFEE_CUPS_FOR_GIFT,
+  fromOrders = false,
+}: {
+  cups: number;
+  glowFrom?: number | null;
+  cupsForGift?: number;
+  /** Cups from orders is on: hot drinks of paid orders are added by themselves, the free cup comes in the order. */
+  fromOrders?: boolean;
+}) {
   const t = useT();
   const view = coffeeCardView(cups, cupsForGift);
   return (
@@ -79,12 +90,14 @@ export function ClubCoffeeCard({ cups, glowFrom, cupsForGift = COFFEE_CUPS_FOR_G
       </div>
       <p className={cn("mt-2 text-sm font-semibold", view.giftReady ? "text-[#9A7320]" : "text-coffee/75")} data-coffee-status>
         {view.giftReady
-          ? t("club3.coffee.giftReady")
+          ? t(fromOrders ? "coffeeOrder.me.giftReady" : "club3.coffee.giftReady")
           : view.toGift === 1
             ? t("club3.coffee.toGiftOne")
             : t("club3.coffee.toGift").replace("{n}", String(view.toGift))}
       </p>
-      <p className="mt-0.5 text-xs text-coffee/55">{t("club3.coffee.rule").replace("{cups}", String(view.size)).replace("{gift}", String(view.size + 1))} {t("club3.coffee.hint")}</p>
+      <p className="mt-0.5 text-xs text-coffee/55">{t("club3.coffee.rule").replace("{cups}", String(view.size)).replace("{gift}", String(view.size + 1))}{" "}
+        {t(fromOrders ? "coffeeOrder.me.hint" : "club3.coffee.hint")}
+      </p>
     </ClubCard>
   );
 }

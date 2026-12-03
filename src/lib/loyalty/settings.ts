@@ -21,6 +21,13 @@ function toNonNegativeInt(value: unknown, fallback: number): number {
   return Math.floor(n);
 }
 
+/** A category id (Admin → Categories); anything else → the default ("hot-drinks"). */
+export const COFFEE_CATEGORY_ID = /^[A-Za-z0-9_-]{1,128}$/;
+export function readCoffeeCategoryId(value: unknown): string {
+  const id = typeof value === "string" ? value.trim() : "";
+  return COFFEE_CATEGORY_ID.test(id) ? id : DEFAULT_LOYALTY_SETTINGS.coffeeCategoryId;
+}
+
 function toRoundingMode(value: unknown, fallback: LoyaltyRoundingMode): LoyaltyRoundingMode {
   return value === "nearest" ? "nearest" : value === "down" ? "down" : fallback;
 }
@@ -96,6 +103,8 @@ export function parseLoyaltySettings(
     welcomeGiftMinOrder: gift.minOrder,
     coffeeCardEnabled: toBool(d.coffeeCardEnabled, DEFAULT_LOYALTY_SETTINGS.coffeeCardEnabled),
     coffeeCupsForGift: readCoffeeCupsForGift(d.coffeeCupsForGift),
+    coffeeAutoEnabled: toBool(d.coffeeAutoEnabled, DEFAULT_LOYALTY_SETTINGS.coffeeAutoEnabled),
+    coffeeCategoryId: readCoffeeCategoryId(d.coffeeCategoryId),
     termsHe: typeof d.termsHe === "string" ? d.termsHe : "",
     termsAr: typeof d.termsAr === "string" ? d.termsAr : "",
     termsEn: typeof d.termsEn === "string" ? d.termsEn : "",

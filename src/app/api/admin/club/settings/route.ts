@@ -4,7 +4,7 @@ import { getAdminDb } from "@/lib/firebase/admin";
 import { readLoyaltySettings, writeLoyaltySettings } from "@/lib/loyalty/admin/members";
 import { welcomeGiftError } from "@/lib/loyalty/gift";
 import { COFFEE_CUPS_LIMITS } from "@/lib/loyalty/coffee";
-import { isValidEarnPoints, isValidEarnSpendMinor } from "@/lib/loyalty/settings";
+import { COFFEE_CATEGORY_ID, isValidEarnPoints, isValidEarnSpendMinor } from "@/lib/loyalty/settings";
 
 export const runtime = "nodejs";
 
@@ -38,6 +38,13 @@ export async function POST(request: NextRequest) {
   if ("coffeeCupsForGift" in p) {
     const n = Number(p.coffeeCupsForGift);
     if (!Number.isInteger(n) || n < COFFEE_CUPS_LIMITS.min || n > COFFEE_CUPS_LIMITS.max) return Response.json({ error: "COFFEE_CUPS", code: "VALIDATION" }, { status: 400 });
+  }
+  // Coffee card from orders: the category must be an id (Admin → Categories); a bad one is refused.
+  if ("coffeeCategoryId" in p && !(typeof p.coffeeCategoryId === "string" && COFFEE_CATEGORY_ID.test(p.coffeeCategoryId.trim()))) {
+    return Response.json({ error: "COFFEE_CATEGORY", code: "VALIDATION" }, { status: 400 });
+  }
+  if ("coffeeAutoEnabled" in p && typeof p.coffeeAutoEnabled !== "boolean") {
+    return Response.json({ error: "COFFEE_AUTO", code: "VALIDATION" }, { status: 400 });
   }
   // Earning "every ₪S = N points": out of range is refused (never replaced by the default, which would change members' earning).
   if ("earnSpendMinor" in p && !isValidEarnSpendMinor(p.earnSpendMinor)) {

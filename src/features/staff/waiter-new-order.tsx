@@ -18,6 +18,8 @@ import { useActiveBundles } from "@/features/bundles/use-bundles";
 import { BundleSheet } from "@/features/bundles/bundle-sheet";
 import { priceCartBundle } from "@/lib/bundles/cart-bundle";
 import { bundleName, bundleSeparateRange, type Bundle } from "@/lib/bundles/bundle";
+import { CoffeeAtCheckout, useCoffeeAtCheckout } from "@/features/club/coffee-at-checkout";
+import { OrderClubMember, type OrderMember } from "@/features/staff/order-club-member";
 
 type BundleLine = Omit<CartBundleLine, "lineId"> & { key: string };
 
@@ -124,6 +126,8 @@ export function WaiterNewOrder({
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Club member scanned for this order (club points and the coffee card when it is paid).
+  const [member, setMember] = useState<OrderMember | null>(null);
 
   const menu = useMemo(() => products.filter((p) => !p.hidden && !p.isTestProduct && p.active !== false), [products]);
   const usedCategories = useMemo(() => {
@@ -148,6 +152,15 @@ export function WaiterNewOrder({
   const count = lines.reduce((sum, l) => sum + l.quantity, 0) + bundleLines.reduce((sum, l) => sum + l.quantity, 0);
   const total = money(lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0) + pricedBundles.reduce((sum, b) => sum + b.priced.unitPrice * b.line.quantity, 0));
   const empty = lines.length === 0 && bundleLines.length === 0;
+  // Coffee card: the free cup (the cheapest hot drink unless another is tapped), as the server does.
+  const coffee = useCoffeeAtCheckout(
+    {
+      items: lines.map((l) => ({ product: l.product, quantity: l.quantity, unitPrice: l.unitPrice })),
+      bundles: bundleLines.map((b) => ({ quantity: b.quantity, bundle: byBundle.get(b.bundleId), picks: b.picks })),
+    },
+    member?.card ?? null
+  );
+  const toPay = money(Math.max(0, total - coffee.discount));
   const addBundleLine = (line: Omit<CartBundleLine, "lineId">) => setBundleLines((prev) => [...prev, { ...line, key: `${line.bundleId}-${Date.now()}-${prev.length}` }]);
   const changeBundleQty = (key: string, delta: number) =>
     setBundleLines((prev) => prev.flatMap((l) => (l.key !== key ? [l] : l.quantity + delta <= 0 ? [] : [{ ...l, quantity: Math.min(99, l.quantity + delta) }])));
@@ -181,6 +194,10 @@ export function WaiterNewOrder({
         return t("bundles.error.ended").replace("{bundles}", items);
       case "BUNDLE_INVALID":
         return t("bundles.error.invalid").replace("{bundles}", items);
+      case "MEMBER_NOT_FOUND":
+        return t("coffeeOrder.memberGone");
+      case "COFFEE_CHANGED":
+        return t("coffeeOrder.changed");
       default:
         return t("courier.error.generic");
     }
@@ -200,6 +217,8 @@ export function WaiterNewOrder({
           phone: phone.trim() || undefined,
           notes: notes.trim() || undefined,
           locale,
+          ...(member ? { memberId: member.id } : {}),
+          ...(coffee.requestKeys.length > 0 ? { coffeeGift: coffee.requestKeys } : {}),
           items: lines.map((l) => ({
             productId: l.product.id,
             quantity: l.quantity,
@@ -225,6 +244,8 @@ export function WaiterNewOrder({
       if (res.status === 401) return onSignedOut();
       const data = (await res.json().catch(() => null)) as { ok?: boolean; orderNumber?: string; code?: string; productNames?: string[]; bundleNames?: string[] } | null;
       if (res.ok && data?.ok && data.orderNumber) return onSent(data.orderNumber);
+      // The member's card changed (another order) or the member is gone: look the member up again.
+      if (data?.code === "COFFEE_CHANGED" || data?.code === "MEMBER_NOT_FOUND") setMember(null);
       setError(errorText(data?.code, data?.bundleNames ?? data?.productNames));
     } catch {
       setError(t("courier.error.generic"));
@@ -323,7 +344,15 @@ export function WaiterNewOrder({
             {t("waiter.newOrder.notes")}
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} rows={2} className="mt-1 w-full rounded-xl border border-beige-dark/40 bg-cream px-3 py-2 text-base" data-order-notes />
           </label>
+          <div>
+            <p className="text-sm font-semibold text-dark-brown">
+              {t("coffeeOrder.member")} <span className="font-normal text-coffee/50">({t("checkout.optional")})</span>
+            </p>
+            <OrderClubMember member={member} onChange={setMember} onSignedOut={onSignedOut} />
+          </div>
         </div>
+
+        <CoffeeAtCheckout state={coffee} className="mt-3" />
 
         {error && (
           <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert" data-new-order-error>
@@ -339,7 +368,7 @@ export function WaiterNewOrder({
           data-send-order
         >
           {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
-          {t("waiter.newOrder.send")} · {formatPrice(total)}
+          {t("waiter.newOrder.send")} · {formatPrice(toPay)}
         </button>
       </div>
     );
