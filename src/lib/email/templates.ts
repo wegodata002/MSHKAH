@@ -3,6 +3,7 @@ import { getPublicSiteUrl } from "@/lib/email/config";
 import { formatEmailPrice } from "@/lib/email/price";
 import type { OrderChange } from "@/lib/email/significant-diff";
 import { formatJerusalemDateTime } from "@/lib/orders/time";
+import { BUSINESS_TIMEZONE } from "@/lib/orders/status";
 import { tableDisplayName } from "@/lib/fulfillment/settings";
 
 const COLORS = {
@@ -212,16 +213,23 @@ export type OrderEmailBase = {
   viewUrl: string;
 };
 
-function formatDateHe(iso: string): { date: string; time: string } {
+/** Order date and 24-hour time on the café's clock — emails are built on the server (UTC). */
+export function formatDateHe(iso: string): { date: string; time: string } {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return { date: iso, time: "" };
   return {
     date: d.toLocaleDateString("he-IL", {
+      timeZone: BUSINESS_TIMEZONE,
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
     }),
-    time: d.toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" }),
+    time: d.toLocaleTimeString("he-IL", {
+      timeZone: BUSINESS_TIMEZONE,
+      hourCycle: "h23",
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
   };
 }
 

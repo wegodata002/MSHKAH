@@ -15,6 +15,7 @@ import {
   getHebrewCodePageIndex,
 } from "@/lib/printer/config";
 import { toVisualOrder } from "@/lib/printer/text-rtl";
+import { BUSINESS_TIMEZONE } from "@/lib/orders/status";
 
 function divider(): Buffer {
   return textLine("------------------------------");
@@ -28,6 +29,7 @@ function encodeCpLine(logical: string, encoding: string): Buffer {
 
 export function buildAsciiTestPayload(now = new Date()): Buffer {
   const stamp = now.toLocaleString("en-GB", {
+    timeZone: BUSINESS_TIMEZONE,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",

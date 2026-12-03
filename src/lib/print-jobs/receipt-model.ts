@@ -2,6 +2,7 @@ import { calculateLineTotal } from "@/lib/product-builder/engine";
 import type { PrintLocale, ReceiptItemLine, ReceiptModel } from "@/lib/print-jobs/types";
 import { parsePrintLocale } from "@/lib/print-jobs/ids";
 import { tableDisplayName } from "@/lib/fulfillment/settings";
+import { BUSINESS_TIMEZONE } from "@/lib/orders/status";
 import type { FirestoreOrder, FirestoreOrderItem } from "@/types/firestore";
 import type { Order, OrderItem } from "@/types";
 
@@ -83,10 +84,10 @@ export function formatMoney(amount: number): string {
   return `${amount.toFixed(2)} ₪`;
 }
 
-function pad(n: number): string {
-  return String(n).padStart(2, "0");
-}
-
+/**
+ * Date and 24-hour time of an order on the café's clock (Asia/Jerusalem). The receipt is built
+ * on the server, whose clock is UTC — never read the server's own hours or date.
+ */
 export function formatReceiptDateParts(
   iso: string,
   locale: PrintLocale
@@ -95,19 +96,28 @@ export function formatReceiptDateParts(
   if (Number.isNaN(d.getTime())) {
     return { date: iso, time: "" };
   }
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: BUSINESS_TIMEZONE,
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(d);
+  const get = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? "";
+  const time = `${get("hour")}:${get("minute")}`;
   try {
     const date = new Intl.DateTimeFormat(localeTags(locale), {
+      timeZone: BUSINESS_TIMEZONE,
       day: "2-digit",
       month: "2-digit",
       year: "numeric",
     }).format(d);
-    const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
     return { date, time };
   } catch {
-    return {
-      date: `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`,
-      time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
-    };
+    return { date: `${get("day")}/${get("month")}/${get("year")}`, time };
   }
 }
 
