@@ -1,6 +1,7 @@
 import type { Order } from "@/types";
 import { formatPrice } from "@/lib/utils";
 import { tableDisplayName } from "@/lib/fulfillment/settings";
+import { BUSINESS_TIMEZONE } from "@/lib/orders/status";
 
 function escapeHtml(value: string): string {
   return value
@@ -11,9 +12,12 @@ function escapeHtml(value: string): string {
     .replaceAll("'", "&#039;");
 }
 
-function formatTicketDate(iso: string): string {
+/** Ticket date and time on the café's clock, whatever the zone of the computer that prints it. */
+export function formatTicketDate(iso: string): string {
   try {
     return new Intl.DateTimeFormat("he-IL", {
+      timeZone: BUSINESS_TIMEZONE,
+      hourCycle: "h23",
       day: "numeric",
       month: "numeric",
       year: "numeric",
