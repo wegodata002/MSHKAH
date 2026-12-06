@@ -17,7 +17,15 @@ import {
   GripVertical,
   FileSpreadsheet,
   Loader2,
+  Languages,
 } from "lucide-react";
+import {
+  productTranslateRows,
+  productUpdates,
+  type BulkTranslateApproved,
+  type BulkTranslateRow,
+} from "@/lib/admin/bulk-translate-rows";
+import { BulkTranslateDialog } from "./translations/bulk-translate-dialog";
 import { useProducts, useAllCategories } from "@/hooks/useProducts";
 import { createProduct, updateProduct, deleteProduct } from "@/services";
 import { CategoryProductsPanel } from "@/features/admin/category-products-panel";
@@ -92,6 +100,26 @@ export function ProductsAdmin() {
   const [arrangeCategory, setArrangeCategory] = useState<string>("");
   const [exporting, setExporting] = useState(false);
   const [toasts, setToasts] = useState<AdminToast[]>([]);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkRows, setBulkRows] = useState<BulkTranslateRow[]>([]);
+
+  // "Translate all missing": every product (not only the filtered ones), name + description.
+  const openBulkTranslate = () => {
+    setBulkRows(productTranslateRows(products, t("admin.bulkTranslate.descriptionLabel")));
+    setBulkOpen(true);
+  };
+
+  /** Only the approved Arabic / English sides of each product; nothing else is written. */
+  const saveBulkTranslations = async (approved: BulkTranslateApproved[]) => {
+    let saved = 0;
+    let failed = 0;
+    for (const { id, patch } of productUpdates(approved)) {
+      const result = await updateProduct(id, patch);
+      if (result.success) saved++;
+      else failed++;
+    }
+    return { saved, failed };
+  };
 
   // Header "מוצר חדש" links to /admin/products?new=1
   useEffect(() => {
@@ -406,6 +434,15 @@ export function ProductsAdmin() {
               {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4" />}
               {exporting ? t("admin.products.exportExcelPreparing") : t("admin.products.exportExcel")}
             </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={openBulkTranslate}
+              disabled={loading || products.length === 0}
+            >
+              <Languages className="h-4 w-4" />
+              {t("admin.bulkTranslate.button")}
+            </Button>
             <Button onClick={openCreate} variant="turquoise">
               <Plus className="h-4 w-4" /> {t("admin.products.new")}
             </Button>
@@ -661,6 +698,13 @@ export function ProductsAdmin() {
         categories={categories}
         productsCount={products.length}
         onDuplicate={duplicateProduct}
+      />
+      <BulkTranslateDialog
+        open={bulkOpen}
+        onOpenChange={setBulkOpen}
+        title={t("admin.bulkTranslate.titleProducts")}
+        rows={bulkRows}
+        onSave={saveBulkTranslations}
       />
       <AdminToastStack toasts={toasts} onDismiss={(id) => setToasts((current) => current.filter((toast) => toast.id !== id))} />
     </div>

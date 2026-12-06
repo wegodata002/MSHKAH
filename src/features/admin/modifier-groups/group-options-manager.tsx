@@ -23,6 +23,7 @@ import { displayPrice } from "@/lib/utils";
 import { normalizeModifierOptionInput } from "@/lib/validation/modifier-normalize";
 import type { ModifierGroup, ModifierOption } from "@/types/modifiers";
 import { createToast, type AdminToast } from "../components/admin-toast";
+import { TranslateFieldButton } from "../translations/translate-field-button";
 
 interface GroupOptionsManagerProps {
   group: ModifierGroup;
@@ -47,12 +48,16 @@ export function GroupOptionsManager({
   const [editing, setEditing] = useState<ModifierOption | null>(null);
   const [saving, setSaving] = useState(false);
   const [nameHe, setNameHe] = useState("");
+  const [nameAr, setNameAr] = useState("");
+  const [nameEn, setNameEn] = useState("");
   const [priceDelta, setPriceDelta] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const openAdd = () => {
     setEditing(null);
     setNameHe("");
+    setNameAr("");
+    setNameEn("");
     setPriceDelta(0);
     setError(null);
     setDialogOpen(true);
@@ -69,6 +74,9 @@ export function GroupOptionsManager({
   const openEdit = (opt: ModifierOption) => {
     setEditing(opt);
     setNameHe(opt.name_he);
+    // A copy of the Hebrew means "no translation": shown empty, like the group window.
+    setNameAr(opt.name_ar === opt.name_he ? "" : opt.name_ar);
+    setNameEn(opt.name_en === opt.name_he ? "" : opt.name_en);
     setPriceDelta(opt.priceDelta);
     setError(null);
     setDialogOpen(true);
@@ -87,6 +95,9 @@ export function GroupOptionsManager({
     const payload = normalizeModifierOptionInput({
       groupId: group.id,
       nameHe,
+      // Sent every time: without them the save stored the Hebrew over the Arabic / English.
+      nameAr,
+      nameEn,
       priceDelta,
       sortOrder: editing?.sortOrder ?? options.length + 1,
       active: true,
@@ -228,6 +239,46 @@ export function GroupOptionsManager({
                 onChange={(e) => setNameHe(e.target.value)}
                 className="mt-1 rounded-xl"
               />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <div className="flex items-center justify-between">
+                  <Label>{t("admin.modifiers.nameArOptional")}</Label>
+                  <TranslateFieldButton
+                    source={nameHe}
+                    side="ar"
+                    current={nameAr}
+                    onResult={setNameAr}
+                    onError={setError}
+                  />
+                </div>
+                <Input
+                  dir="rtl"
+                  value={nameAr}
+                  onChange={(e) => setNameAr(e.target.value)}
+                  className="mt-1 rounded-xl"
+                  placeholder={t("admin.modifiers.optionalPlaceholder")}
+                />
+              </div>
+              <div>
+                <div className="flex items-center justify-between">
+                  <Label>{t("admin.modifiers.nameEnOptional")}</Label>
+                  <TranslateFieldButton
+                    source={nameHe}
+                    side="en"
+                    current={nameEn}
+                    onResult={setNameEn}
+                    onError={setError}
+                  />
+                </div>
+                <Input
+                  dir="ltr"
+                  value={nameEn}
+                  onChange={(e) => setNameEn(e.target.value)}
+                  className="mt-1 rounded-xl"
+                  placeholder={t("admin.modifiers.optionalPlaceholder")}
+                />
+              </div>
             </div>
             <div>
               <Label>{t("admin.modifiers.priceDelta")}</Label>
