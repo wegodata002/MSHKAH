@@ -72,6 +72,8 @@ export function mapPrintJob(id: string, data: FirebaseFirestore.DocumentData): P
     locale: parsePrintLocale(data.locale),
     printerIp: typeof data.printerIp === "string" ? data.printerIp : null,
     printerPort: typeof data.printerPort === "number" ? data.printerPort : null,
+    retriedAt: toIso(data.retriedAt),
+    alertDismissedAt: toIso(data.alertDismissedAt),
   };
 }
 
@@ -293,23 +295,51 @@ export async function markPrintJobFailed(jobId: string, error: string): Promise<
   });
 }
 
+/**
+ * FAILED → PENDING (the agent picks it up again). In a transaction, so two quick taps (or two
+ * screens) send it once: the second one finds it no longer FAILED.
+ */
 export async function retryFailedPrintJob(jobId: string): Promise<EnqueueResult> {
   const ref = jobsCol().doc(jobId);
-  const snap = await ref.get();
-  if (!snap.exists) return { status: "skipped", reason: "job_not_found" };
-  const data = snap.data() as FirebaseFirestore.DocumentData;
-  if (data.status !== "FAILED") {
-    return { status: "skipped", reason: "not_failed" };
-  }
-  await ref.update({
-    status: "PENDING",
-    attempts: 0,
-    lastError: null,
-    nextRetryAt: null,
-    claimedAt: null,
-    claimedBy: null,
+  return getAdminDb().runTransaction(async (tx): Promise<EnqueueResult> => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return { status: "skipped", reason: "job_not_found" };
+    const data = snap.data() as FirebaseFirestore.DocumentData;
+    if (data.status !== "FAILED") {
+      return { status: "skipped", reason: "not_failed" };
+    }
+    tx.update(ref, {
+      status: "PENDING",
+      attempts: 0,
+      lastError: null,
+      nextRetryAt: null,
+      claimedAt: null,
+      claimedBy: null,
+      retriedAt: FieldValue.serverTimestamp(),
+    });
+    return { status: "created", jobId };
   });
-  return { status: "created", jobId };
+}
+
+/** Print jobs created since `sinceMs`, newest first (the built-in single-field index on createdAt). */
+export async function listPrintJobsSince(sinceMs: number, limit = 200): Promise<PrintJob[]> {
+  const snap = await jobsCol()
+    .where("createdAt", ">=", Timestamp.fromMillis(sinceMs))
+    .orderBy("createdAt", "desc")
+    .limit(limit)
+    .get();
+  return snap.docs.map((doc) => mapPrintJob(doc.id, doc.data()));
+}
+
+/** "Printed another way": the job stays FAILED but no longer raises an alert. */
+export async function dismissPrintJobAlert(jobId: string, by: string): Promise<boolean> {
+  const ref = jobsCol().doc(jobId);
+  return getAdminDb().runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists || snap.data()?.status !== "FAILED") return false;
+    tx.update(ref, { alertDismissedAt: FieldValue.serverTimestamp(), alertDismissedBy: by.slice(0, 120) });
+    return true;
+  });
 }
 
 export async function getPrintJob(jobId: string): Promise<PrintJob | null> {

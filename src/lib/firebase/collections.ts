@@ -22,6 +22,8 @@ export const COLLECTIONS = {
   pdfMenuPages: "pdfMenuPages",
   printJobs: "printJobs",
   printAgentHeartbeats: "printAgentHeartbeats",
+  /** Server only: the current printing outage (for the one email per outage). */
+  printAlerts: "printAlerts",
   payments: "payments",
   ingredients: "ingredients",
   ingredientCategories: "ingredientCategories",

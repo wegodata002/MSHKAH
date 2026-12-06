@@ -34,6 +34,10 @@ export interface PrintJob {
   locale: PrintLocale;
   printerIp?: string | null;
   printerPort?: number | null;
+  /** Set when a failed job is sent again ("retry"): a "late" job is counted from here. */
+  retriedAt?: string | null;
+  /** Set when staff marked a failed job as handled (printed another way): no alert for it. */
+  alertDismissedAt?: string | null;
 }
 
 export interface PrintAgentHeartbeat {

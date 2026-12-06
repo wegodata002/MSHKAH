@@ -39,6 +39,8 @@ export interface AppSettings {
   /** The picture on the admin login page; empty = the store image (then the built-in picture). */
   adminLoginImageUrl: string;
   showProductThumbnails: boolean;
+  /** Email the owner once per printing outage (checked every 5 minutes). Off by default. */
+  printFailureEmail: boolean;
   phone: string;
   address: string;
   /** Arabic / English; `address` is the Hebrew. */
@@ -77,6 +79,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   storeImageUrl: BRAND.store,
   adminLoginImageUrl: "",
   showProductThumbnails: true,
+  printFailureEmail: false,
   phone: "",
   address: "",
   hours: "Sun–Thu 7:00–22:00",
@@ -106,6 +109,7 @@ function mapSettings(data: FirestoreSettings | undefined): AppSettings {
     storeImageUrl: data.storeImageUrl ?? DEFAULT_SETTINGS.storeImageUrl,
     adminLoginImageUrl: typeof data.adminLoginImageUrl === "string" ? data.adminLoginImageUrl : "",
     showProductThumbnails: data.showProductThumbnails ?? DEFAULT_SETTINGS.showProductThumbnails,
+    printFailureEmail: data.printFailureEmail === true,
     phone: data.phone ?? "",
     address: data.address ?? "",
     hours: data.hours ?? DEFAULT_SETTINGS.hours,

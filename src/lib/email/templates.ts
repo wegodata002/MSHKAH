@@ -523,3 +523,49 @@ export function renderOverdueOrderEmail(payload: {
     ].join("\n"),
   };
 }
+
+export type PrintFailureEmailKind = "agent_offline" | "printer_offline" | "failed" | "late";
+
+/** Owner alert: printing stopped (one email per outage), in Arabic like the overdue-order email. */
+export function renderPrintFailureEmail(payload: {
+  kinds: PrintFailureEmailKind[];
+  failedCount: number;
+  lateCount: number;
+  orderNumbers: string[];
+  lastError: string | null;
+  startedAt: string;
+  printerUrl: string;
+}): { subject: string; html: string; text: string } {
+  const subject = "تنبيه — مشكلة في طباعة الطلبات | MISHKAT CAFE";
+  const lines = payload.kinds.map((kind) => {
+    if (kind === "agent_offline") return "كمبيوتر الطباعة مطفأ أو غير متصل بالإنترنت";
+    if (kind === "printer_offline") return "الطابعة لا ترد — تأكدوا أنها مشغّلة ومتصلة بالشبكة";
+    if (kind === "failed") return `${payload.failedCount} طلبات لم تُطبع`;
+    return `${payload.lateCount} طلبات تنتظر الطباعة أكثر من دقيقتين`;
+  });
+  const since = formatJerusalemDateTime(payload.startedAt);
+  const html = emailShell({
+    title: subject,
+    badge: "critical",
+    locale: "ar",
+    preheader: "الطلبات لا تُطبع في المطبخ",
+    bodyHtml: `
+      <h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;text-align:center;color:${COLORS.warning};">الطلبات لا تُطبع في المطبخ</h1>
+      <div style="padding:14px 16px;border-radius:12px;background:#FFFAEB;border:1px solid #FEDF89;font-size:14px;line-height:1.8;color:${COLORS.primary};">
+        ${lines.map((line) => `<div>• ${escapeHtml(line)}</div>`).join("")}
+        ${payload.orderNumbers.length ? `<div><strong>أرقام الطلبات:</strong> ${escapeHtml(payload.orderNumbers.join("، "))}</div>` : ""}
+        <div><strong>منذ:</strong> ${escapeHtml(since)}</div>
+        ${payload.lastError ? `<div style="color:${COLORS.muted};font-size:12px;"><strong>الخطأ:</strong> <span dir="ltr">${escapeHtml(payload.lastError.slice(0, 200))}</span></div>` : ""}
+      </div>
+      <p style="margin:16px 0 0;text-align:center;font-size:13px;color:${COLORS.muted};">لن تصل رسالة أخرى عن هذه المشكلة. عند حلّها يختفي التنبيه من الشاشات تلقائياً.</p>
+      ${ctaButton(payload.printerUrl, "فتح صفحة الطابعة")}
+    `,
+  });
+  return {
+    subject,
+    html,
+    text: ["الطلبات لا تُطبع في المطبخ", ...lines, payload.orderNumbers.join("، "), since, payload.printerUrl]
+      .filter(Boolean)
+      .join("\n"),
+  };
+}

@@ -311,6 +311,21 @@ export function SettingsAdmin() {
 
         <MeasureUnitsSettings />
 
+        <AdminCard title={t("admin.settings.printAlerts")} className="dark:bg-[#1a1412]/80">
+          <label className="flex w-full cursor-pointer items-start gap-3 rounded-xl border border-beige-dark/15 px-3 py-2 dark:border-white/10" data-print-failure-email>
+            <input
+              type="checkbox"
+              checked={settings.printFailureEmail}
+              onChange={(e) => setSettings({ ...settings, printFailureEmail: e.target.checked })}
+              className="mt-0.5 h-4 w-4 rounded border-beige-dark text-turquoise focus:ring-turquoise"
+            />
+            <span>
+              <span className="block text-sm text-coffee">{t("admin.settings.printFailureEmail")}</span>
+              <span className="mt-0.5 block text-xs text-coffee/60">{t("admin.settings.printFailureEmailHint")}</span>
+            </span>
+          </label>
+        </AdminCard>
+
         <SystemStatusCard />
 
         <AdminCard title={t("admin.settings.themeColors")} className="lg:col-span-2">

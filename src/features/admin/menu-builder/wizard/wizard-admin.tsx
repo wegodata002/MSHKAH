@@ -52,6 +52,7 @@ const FALLBACK_SETTINGS: AppSettings = {
   storeImageUrl: BRAND.store,
   adminLoginImageUrl: "",
   showProductThumbnails: true,
+  printFailureEmail: false,
   phone: "",
   address: "",
   hours: "",

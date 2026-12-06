@@ -14,6 +14,7 @@ import {
   type TypeFilter,
 } from "@/lib/staff/today-orders";
 import { PaySheet } from "@/features/staff/waiter-tables";
+import { OrderPrintTag } from "@/features/print-alerts/print-alerts";
 import { STAFF_POLL_VISIBLE_MS, useSeenHighlight, useStaffPolling, type WorkAlerts } from "@/features/staff/use-work-alerts";
 import type { PaidWith } from "@/lib/waiter/tables";
 
@@ -117,6 +118,7 @@ function OrderTile({
         <span className="text-xs text-coffee/60">{timeOf(order.createdAt)}</span>
         <span className={cn("ms-auto rounded-lg px-2 py-1 text-xs font-bold", STAGE_STYLE[order.stage])}>{t(`staffApp.stage.${order.stage}`)}</span>
       </div>
+      <OrderPrintTag orderId={order.id} className="self-start" />
       <div className="flex flex-wrap items-baseline gap-x-2">
         <bdi className="text-lg font-extrabold text-dark-brown">{order.customerName || "—"}</bdi>
         <bdi dir="ltr" className="font-mono text-xs text-coffee/60">

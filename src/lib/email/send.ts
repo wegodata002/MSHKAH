@@ -11,6 +11,7 @@ import {
   renderOrderCancelledEmail,
   renderOrderUpdatedEmail,
   renderOverdueOrderEmail,
+  renderPrintFailureEmail,
   renderTestEmailHtml,
   type OrderEmailBase,
 } from "@/lib/email/templates";
@@ -142,5 +143,16 @@ export async function sendCriticalCheckoutFailureEmail(payload: {
     html: content.html,
     text: content.text,
     kind: "system",
+  });
+}
+
+export async function sendPrintFailureEmail(payload: Parameters<typeof renderPrintFailureEmail>[0]): Promise<SendEmailResult> {
+  const content = renderPrintFailureEmail(payload);
+  return sendMishkahEmail({
+    to: getAdminNotificationEmail(),
+    subject: content.subject,
+    html: content.html,
+    text: content.text,
+    kind: "print_failure",
   });
 }
