@@ -14,6 +14,7 @@ import {
 } from "@/features/admin/components/admin-modal";
 import { useT } from "@/components/providers/locale-provider";
 import { cn } from "@/lib/utils";
+import { TranslateFieldButton } from "@/features/admin/translations/translate-field-button";
 import { normalizeModifierGroupInput } from "@/lib/validation/modifier-normalize";
 import type { ModifierGroupInput } from "@/lib/validation/modifier-schemas";
 import type { ModifierGroup } from "@/types/modifiers";
@@ -247,7 +248,16 @@ export function GroupFormDialog({
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <Label>{t("admin.modifiers.nameArOptional")}</Label>
+                  <div className="flex items-center justify-between">
+                    <Label>{t("admin.modifiers.nameArOptional")}</Label>
+                    <TranslateFieldButton
+                      source={form.nameHe}
+                      side="ar"
+                      current={form.nameAr}
+                      onResult={(value) => set("nameAr", value)}
+                      onError={setError}
+                    />
+                  </div>
                   <Input
                     dir="rtl"
                     value={form.nameAr}
@@ -257,8 +267,18 @@ export function GroupFormDialog({
                   />
                 </div>
                 <div>
-                  <Label>{t("admin.modifiers.nameEnOptional")}</Label>
+                  <div className="flex items-center justify-between">
+                    <Label>{t("admin.modifiers.nameEnOptional")}</Label>
+                    <TranslateFieldButton
+                      source={form.nameHe}
+                      side="en"
+                      current={form.nameEn}
+                      onResult={(value) => set("nameEn", value)}
+                      onError={setError}
+                    />
+                  </div>
                   <Input
+                    dir="ltr"
                     value={form.nameEn}
                     onChange={(e) => set("nameEn", e.target.value)}
                     className="mt-1 rounded-xl"

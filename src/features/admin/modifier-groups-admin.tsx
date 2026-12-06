@@ -1,13 +1,22 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { Plus, Pencil, Trash2 } from "lucide-react";
+import { Plus, Languages, Loader2 } from "lucide-react";
 import { useModifierGroups } from "@/hooks/useModifiers";
 import {
   createModifierGroup,
   updateModifierGroup,
   deleteModifierGroup,
+  getModifierOptions,
+  updateModifierOption,
 } from "@/services/modifierService";
+import {
+  addonTranslateRows,
+  addonUpdates,
+  type BulkTranslateApproved,
+  type BulkTranslateRow,
+} from "@/lib/admin/bulk-translate-rows";
+import { BulkTranslateDialog } from "./translations/bulk-translate-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/components/providers/locale-provider";
@@ -26,6 +35,9 @@ export function ModifierGroupsAdmin() {
   const [saving, setSaving] = useState(false);
   const [autoOpenAddForGroup, setAutoOpenAddForGroup] = useState<string | null>(null);
   const [toasts, setToasts] = useState<AdminToast[]>([]);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkLoading, setBulkLoading] = useState(false);
+  const [bulkRows, setBulkRows] = useState<BulkTranslateRow[]>([]);
 
   const pushToast = useCallback((toast: AdminToast) => {
     setToasts((prev) => [...prev, toast]);
@@ -34,6 +46,36 @@ export function ModifierGroupsAdmin() {
   const dismissToast = useCallback((id: number) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
+
+  const openBulkTranslate = async () => {
+    if (bulkLoading) return;
+    setBulkLoading(true);
+    try {
+      const options = (await getModifierOptions()).filter((o) => !o.archived);
+      setBulkRows(addonTranslateRows(groups, options, t("admin.bulkTranslate.groupLabel")));
+      setBulkOpen(true);
+    } catch {
+      pushToast(createToast(t("admin.bulkTranslate.loadFailed"), "error"));
+    } finally {
+      setBulkLoading(false);
+    }
+  };
+
+  /** Only the approved Arabic / English sides; the rest of each group / option is kept as it is. */
+  const saveBulkTranslations = async (approved: BulkTranslateApproved[]) => {
+    let saved = 0;
+    let failed = 0;
+    for (const update of addonUpdates(approved)) {
+      const result =
+        update.kind === "group"
+          ? await updateModifierGroup(update.id, update.patch)
+          : await updateModifierOption(update.id, update.patch);
+      if (result.success) saved++;
+      else failed++;
+    }
+    // The window shows how many were saved / failed.
+    return { saved, failed };
+  };
 
   const openCreate = () => {
     setEditing(null);
@@ -102,10 +144,21 @@ export function ModifierGroupsAdmin() {
         title={t("admin.modifiers.title")}
         subtitle={t("admin.modifiers.subtitle")}
         actions={
-          <Button onClick={openCreate} className="rounded-xl">
-            <Plus className="h-4 w-4" />
-            {t("admin.modifiers.newGroup")}
-          </Button>
+          <>
+            <Button
+              variant="outline"
+              onClick={() => void openBulkTranslate()}
+              disabled={bulkLoading || groups.length === 0}
+              className="rounded-xl"
+            >
+              {bulkLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Languages className="h-4 w-4" />}
+              {t("admin.bulkTranslate.button")}
+            </Button>
+            <Button onClick={openCreate} className="rounded-xl">
+              <Plus className="h-4 w-4" />
+              {t("admin.modifiers.newGroup")}
+            </Button>
+          </>
         }
       />
 
@@ -136,6 +189,14 @@ export function ModifierGroupsAdmin() {
         sortOrder={groups.length + 1}
         saving={saving}
         onSave={handleSave}
+      />
+
+      <BulkTranslateDialog
+        open={bulkOpen}
+        onOpenChange={setBulkOpen}
+        title={t("admin.bulkTranslate.titleAddons")}
+        rows={bulkRows}
+        onSave={saveBulkTranslations}
       />
 
       <AdminToastStack toasts={toasts} onDismiss={dismissToast} />
