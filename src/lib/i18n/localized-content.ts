@@ -42,6 +42,22 @@ export function getLocalizedDescription(
   }
 }
 
+/**
+ * Admin lists: the name in the admin's language, then Hebrew, Arabic, English — never empty while any
+ * language has a name (the customer site keeps its own order above).
+ */
+export function getAdminDisplayName(item: Partial<LocalizedFields>, locale: Locale): string {
+  const full = { name_he: item.name_he ?? "", name_ar: item.name_ar ?? "", name_en: item.name_en ?? "" };
+  return (getLocalizedName(full, locale) || full.name_he || full.name_ar || full.name_en).trim();
+}
+
+/** The product's other names (the languages not shown as the main name), for a small second line. */
+export function getAdminOtherNames(item: Partial<LocalizedFields>, locale: Locale): string {
+  const main = getAdminDisplayName(item, locale);
+  const others = [item.name_he, item.name_ar, item.name_en].map((s) => (s ?? "").trim()).filter((s) => s && s !== main);
+  return [...new Set(others)].join(" · ");
+}
+
 export function getProductDisplayName(product: Product, locale: Locale): string {
   return getLocalizedName(product, locale);
 }

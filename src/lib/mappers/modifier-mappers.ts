@@ -9,6 +9,7 @@ import type {
   FirestoreOrderModifier,
 } from "@/types/modifier-firestore";
 import { timestampToIso } from "@/types/firestore";
+import { detectTextLang } from "@/lib/i18n/text-script";
 import type { FirestoreDoc } from "@/types/firestore";
 import type {
   ModifierGroup,
@@ -21,8 +22,11 @@ import type {
   SelectedModifier,
 } from "@/types/modifiers";
 
+/** Legacy: Hebrew once stored in `nameAr`; with no `nameHe`, that text is the Hebrew name only when it is Hebrew. */
 function readNameHe(doc: { nameHe?: string; nameAr?: string }): string {
-  return doc.nameHe ?? doc.nameAr ?? "";
+  if (doc.nameHe != null) return doc.nameHe;
+  const legacy = doc.nameAr ?? "";
+  return detectTextLang(legacy) === "he" ? legacy : "";
 }
 
 function readNameAr(doc: { nameHe?: string; nameAr?: string }): string {
