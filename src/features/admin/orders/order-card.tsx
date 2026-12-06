@@ -31,6 +31,7 @@ import { pointsHeldOnOrder } from "@/lib/loyalty/redemption";
 import { coffeeGiftNames } from "@/lib/loyalty/coffee-order";
 import { OrderCourierPicker, type CourierOption } from "@/features/admin/orders/order-courier-picker";
 import { useOrderNames } from "@/features/admin/orders/order-names";
+import { OrderPrintTag } from "@/features/print-alerts/print-alerts";
 
 const STATUS_STYLE: Record<OperationalOrderStatus, string> = {
   received: "border-amber-300 bg-amber-50 text-amber-800",
@@ -213,6 +214,7 @@ export function OrderCard({
                 {t("admin.orders.pointsHeld").replace("{points}", String(heldPoints))}
               </span>
             )}
+            <OrderPrintTag orderId={order.id} />
             {order.isTestOrder && (
               <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">TEST</span>
             )}

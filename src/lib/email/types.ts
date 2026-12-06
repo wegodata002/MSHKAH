@@ -20,6 +20,7 @@ export type MishkahEmailKind =
   | "customer_payment_failed"
   | "system"
   | "overdue_order"
+  | "print_failure"
   | "loyalty_verification"
   | "loyalty_welcome";
 

@@ -13,6 +13,7 @@ import { ClubScanAdmin, type ScanTransport } from "@/features/admin/club-scan/cl
 import type { AdminFetchResult } from "@/lib/auth/client-admin-fetch";
 // The screen stays on through the tables tab (always mounted): useScreenWakeLock there.
 import { useWorkAlerts } from "@/features/staff/use-work-alerts";
+import { PrintAlertStrip, StaffPrintAlertsProvider } from "@/features/print-alerts/print-alerts";
 
 export type StaffTab = "tables" | "orders" | "new" | "scan";
 const TABS: { id: StaffTab; icon: typeof Armchair }[] = [
@@ -228,7 +229,9 @@ export function StaffApp({ deviceName, onSignedOut }: { deviceName: string; onSi
   }, []);
 
   return (
-    // The rail comes first: on the reading-start side (right in Hebrew / Arabic, left in English).
+    // Printing problems: checked every minute, sounded with the screen's one sound.
+    <StaffPrintAlertsProvider notify={alerts.notify}>
+    {/* The rail comes first: on the reading-start side (right in Hebrew / Arabic, left in English). */}
     <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col md:flex-row md:gap-5" data-staff-app>
       <nav
         aria-label={t("staffApp.tabs")}
@@ -253,6 +256,8 @@ export function StaffApp({ deviceName, onSignedOut }: { deviceName: string; onSi
           <Tablet className="h-3.5 w-3.5" />
           {deviceName}
         </p>
+        {/* Printing does not work: above every tab, until it works again. */}
+        <PrintAlertStrip className="mb-3" />
         {!alerts.soundReady && <SoundButton onEnable={alerts.enableSound} />}
         {/* Every tab stays mounted (hidden when not shown): each keeps checking and alerting. */}
         <div role="tabpanel" id="staff-panel-tables" aria-labelledby="staff-tab-tables" hidden={tab !== "tables"}>
@@ -270,5 +275,6 @@ export function StaffApp({ deviceName, onSignedOut }: { deviceName: string; onSi
         </div>
       </div>
     </div>
+    </StaffPrintAlertsProvider>
   );
 }

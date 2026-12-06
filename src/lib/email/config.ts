@@ -62,11 +62,16 @@ export function getPublicSiteUrl(): string {
 }
 
 export function getPortalAdminOrderUrl(orderId: string): string {
+  const base = getPortalAdminPageUrl("orders");
+  return orderId ? `${base}?order=${encodeURIComponent(orderId)}` : base;
+}
+
+/** An admin page on the portal host, e.g. "printer" → https://portal…/printer. */
+export function getPortalAdminPageUrl(segment: string): string {
   const portal =
     env("NEXT_PUBLIC_PORTAL_URL") ||
     `https://${env("NEXT_PUBLIC_PORTAL_HOST", "portal.mishkatcafe.dev")}`;
-  const base = `${portal.replace(/\/$/, "")}/orders`;
-  return orderId ? `${base}?order=${encodeURIComponent(orderId)}` : base;
+  return `${portal.replace(/\/$/, "")}/${segment}`;
 }
 
 export function assertBrevoReady(): { ok: true } | { ok: false; error: string } {

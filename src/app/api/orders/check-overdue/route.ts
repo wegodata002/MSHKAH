@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { requireAdminOnly } from "@/lib/auth/verify-admin";
 import { checkOverdueOrderAlerts } from "@/lib/email/notifications/overdue-order";
+import { checkPrintFailureAlert } from "@/lib/email/notifications/print-failure";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,7 +23,16 @@ async function run(request: NextRequest) {
   }
   const dryRun = request.nextUrl.searchParams.get("dryRun") === "1";
   const result = await checkOverdueOrderAlerts({ dryRun });
-  return Response.json({ ok: true, ...result });
+  // Same 5-minute cron: one email per printing outage (when the switch in Settings is on).
+  // Its own try, so a printing problem never stops the overdue-order emails.
+  let printAlert: unknown;
+  try {
+    printAlert = await checkPrintFailureAlert({ dryRun });
+  } catch (error) {
+    console.error("[print-alerts] cron check failed:", error instanceof Error ? error.message : error);
+    printAlert = { status: "error" };
+  }
+  return Response.json({ ok: true, ...result, printAlert });
 }
 
 export async function GET(request: NextRequest) {

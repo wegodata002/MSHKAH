@@ -320,6 +320,8 @@ export interface FirestoreSettings {
   mapsUrl?: string;
   faviconUrl?: string;
   showProductThumbnails?: boolean;
+  /** Email the owner once per printing outage. */
+  printFailureEmail?: boolean;
   updatedAt: Timestamp;
 }
 

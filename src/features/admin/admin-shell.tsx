@@ -10,6 +10,7 @@ import { AuthGuard } from "./auth-guard";
 import { MeasureUnitsProvider } from "@/features/admin/measure-units-provider";
 import { InventoryViewProvider, useInventoryView } from "@/features/admin/inventory-view-context";
 import { isAdminLoginPath } from "@/lib/domains/host-routing";
+import { AdminPrintAlertsProvider, PrintAlertStrip } from "@/features/print-alerts/print-alerts";
 import { cn } from "@/lib/utils";
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
@@ -25,9 +26,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     <AuthGuard>
       <MeasureUnitsProvider>
       <InventoryViewProvider>
+      <AdminPrintAlertsProvider>
       <AdminFrame mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} pathname={pathname}>
         {children}
       </AdminFrame>
+      </AdminPrintAlertsProvider>
       </InventoryViewProvider>
       </MeasureUnitsProvider>
     </AuthGuard>
@@ -68,6 +71,8 @@ function AdminFrame({
 
           <div className={cn("flex min-w-0 flex-col", full ? "h-dvh" : "min-h-screen")}>
             {!full ? <AdminHeader onMenuClick={() => setMobileOpen(true)} /> : null}
+            {/* Printing does not work: on every admin page, until it works again. */}
+            <PrintAlertStrip className={cn("mx-4 mt-3 md:mx-6", full && "mx-2 mt-2")} />
             <motion.main
               key={pathname}
               initial={{ opacity: 0, y: 8 }}
