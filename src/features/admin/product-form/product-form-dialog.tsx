@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { productSchema, type ProductInput } from "@/lib/validation/schemas";
 import { translateProductFields } from "@/lib/admin/translate-text";
+import { detectTextLang } from "@/lib/i18n/text-script";
+import { WrongLanguageHint } from "./wrong-language-hint";
 import {
   subscribeToModifierGroups,
   getProductModifierGroups,
@@ -380,9 +382,19 @@ export function ProductFormDialog({
     setManualFields((prev) => new Set(prev).add(field));
   };
 
+  /** Arabic typed in the Hebrew field → the Arabic field (kept as typed, not translated). */
+  const moveToArabic = (kind: "name" | "description") => {
+    const he = kind === "name" ? "nameHe" : "descriptionHe";
+    const ar = kind === "name" ? "nameAr" : "descriptionAr";
+    form.setValue(ar, form.getValues(he).trim(), { shouldDirty: true });
+    form.setValue(he, "", { shouldDirty: true });
+    markManual(ar);
+  };
+
   const runNameTranslation = async (force = false) => {
     const nameHe = form.getValues("nameHe").trim();
-    if (!nameHe || nameHe === lastTranslatedName.current) return;
+    // Arabic in the Hebrew field is not translated as if it were Hebrew (the hint offers to move it).
+    if (!nameHe || nameHe === lastTranslatedName.current || detectTextLang(nameHe) === "ar") return;
 
     setTranslating("name");
     setTranslateError(null);
@@ -400,7 +412,7 @@ export function ProductFormDialog({
 
   const runDescriptionTranslation = async (force = false) => {
     const descriptionHe = form.getValues("descriptionHe").trim();
-    if (!descriptionHe || descriptionHe === lastTranslatedDesc.current) return;
+    if (!descriptionHe || descriptionHe === lastTranslatedDesc.current || detectTextLang(descriptionHe) === "ar") return;
 
     setTranslating("description");
     setTranslateError(null);
@@ -659,6 +671,7 @@ export function ProductFormDialog({
                     className="mt-1 rounded-xl"
                     onBlur={() => void runNameTranslation()}
                   />
+                  <WrongLanguageHint value={form.watch("nameHe") ?? ""} arabicValue={form.watch("nameAr") ?? ""} onMove={() => moveToArabic("name")} />
                   {translating === "name" && (
                     <p className="mt-1 text-xs text-turquoise">{t("admin.productForm.translating")}</p>
                   )}
@@ -710,6 +723,11 @@ export function ProductFormDialog({
                     {...form.register("descriptionHe")}
                     className="mt-1 rounded-xl"
                     onBlur={() => void runDescriptionTranslation()}
+                  />
+                  <WrongLanguageHint
+                    value={form.watch("descriptionHe") ?? ""}
+                    arabicValue={form.watch("descriptionAr") ?? ""}
+                    onMove={() => moveToArabic("description")}
                   />
                   {translating === "description" && (
                     <p className="mt-1 text-xs text-turquoise">{t("admin.productForm.translating")}</p>

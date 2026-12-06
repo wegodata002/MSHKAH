@@ -48,7 +48,7 @@ describe("/api/admin/translate", () => {
     const res = await call({ items: [{ id: "a", text: "חלב" }, { id: "b", text: "סוכר" }] });
     const json = await res.json();
     expect(res.status).toBe(200);
-    expect(myMemory).toHaveBeenCalledWith([{ id: "b", text: "סוכר" }]);
+    expect(myMemory).toHaveBeenCalledWith([{ id: "b", text: "סוכר" }], { from: "he", to: ["ar", "en"] });
     expect(json.results).toEqual([
       { id: "a", ar: "حليب", en: "Milk" },
       { id: "b", ar: "سكر", en: "mm-en" },

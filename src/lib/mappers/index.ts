@@ -7,6 +7,7 @@ import type {
   FirestoreDoc,
 } from "@/types/firestore";
 import { timestampToIso } from "@/types/firestore";
+import { detectTextLang } from "@/lib/i18n/text-script";
 import { normalizeImageUrl } from "@/lib/menu/placeholders";
 import { readProductSales } from "@/lib/sales/sale-price";
 import { readOrderCoffee } from "@/lib/loyalty/coffee-order";
@@ -19,9 +20,15 @@ import type {
   BusinessType,
 } from "@/types";
 
-/** Legacy docs stored Hebrew in `nameAr` before trilingual migration */
+/**
+ * Legacy docs stored Hebrew in `nameAr` before the trilingual migration: with no `nameHe`, that text is
+ * the Hebrew name — only when it is Hebrew. Arabic there is the Arabic name, never shown as Hebrew
+ * (and never saved into the Hebrew field from the edit form).
+ */
 function readNameHe(doc: { nameHe?: string; nameAr?: string }): string {
-  return doc.nameHe ?? doc.nameAr ?? "";
+  if (doc.nameHe != null) return doc.nameHe;
+  const legacy = doc.nameAr ?? "";
+  return detectTextLang(legacy) === "he" ? legacy : "";
 }
 
 function readNameAr(doc: { nameHe?: string; nameAr?: string }): string {

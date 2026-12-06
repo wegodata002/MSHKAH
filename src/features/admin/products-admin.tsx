@@ -19,15 +19,9 @@ import {
   Loader2,
   Languages,
 } from "lucide-react";
-import {
-  productTranslateRows,
-  productUpdates,
-  type BulkTranslateApproved,
-  type BulkTranslateRow,
-} from "@/lib/admin/bulk-translate-rows";
-import { BulkTranslateDialog } from "./translations/bulk-translate-dialog";
+import { FixNamesDialog, saveFixPatches, type FixPatches } from "./translations/fix-names-dialog";
 import { useProducts, useAllCategories } from "@/hooks/useProducts";
-import { createProduct, updateProduct, deleteProduct } from "@/services";
+import { createProduct, updateProduct, deleteProduct, updateCategory } from "@/services";
 import { CategoryProductsPanel } from "@/features/admin/category-products-panel";
 import { exportAllProductsExcel } from "@/services/productExcelExportService";
 import { type ProductInput } from "@/lib/validation/schemas";
@@ -38,7 +32,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ProductImage } from "@/components/catalog/product-image";
 import { deleteImageByUrl } from "@/services/storageService";
 import { displayPrice, cn } from "@/lib/utils";
-import { getLocalizedName } from "@/lib/i18n/localized-content";
+import { getAdminDisplayName, getAdminOtherNames, getLocalizedName } from "@/lib/i18n/localized-content";
 import { useT, useLocale } from "@/components/providers/locale-provider";
 import { AdminPageHeader } from "./components/admin-page-header";
 import { ProductFormDialog } from "./product-form/product-form-dialog";
@@ -101,25 +95,13 @@ export function ProductsAdmin() {
   const [exporting, setExporting] = useState(false);
   const [toasts, setToasts] = useState<AdminToast[]>([]);
   const [bulkOpen, setBulkOpen] = useState(false);
-  const [bulkRows, setBulkRows] = useState<BulkTranslateRow[]>([]);
 
-  // "Translate all missing": every product (not only the filtered ones), name + description.
-  const openBulkTranslate = () => {
-    setBulkRows(productTranslateRows(products, t("admin.bulkTranslate.descriptionLabel")));
-    setBulkOpen(true);
-  };
+  // "Fix and translate all products": every product (not only the filtered ones) and every category.
+  const openBulkTranslate = () => setBulkOpen(true);
 
-  /** Only the approved Arabic / English sides of each product; nothing else is written. */
-  const saveBulkTranslations = async (approved: BulkTranslateApproved[]) => {
-    let saved = 0;
-    let failed = 0;
-    for (const { id, patch } of productUpdates(approved)) {
-      const result = await updateProduct(id, patch);
-      if (result.success) saved++;
-      else failed++;
-    }
-    return { saved, failed };
-  };
+  /** Only the ticked rows, only the cells that changed; nothing else is written. */
+  const saveFixedNames = (patches: FixPatches) =>
+    saveFixPatches(patches, { product: (id, patch) => updateProduct(id, patch), category: (id, patch) => updateCategory(id, patch) });
 
   // Header "מוצר חדש" links to /admin/products?new=1
   useEffect(() => {
@@ -441,7 +423,7 @@ export function ProductsAdmin() {
               disabled={loading || products.length === 0}
             >
               <Languages className="h-4 w-4" />
-              {t("admin.bulkTranslate.button")}
+              {t("admin.fixNames.button")}
             </Button>
             <Button onClick={openCreate} variant="turquoise">
               <Plus className="h-4 w-4" /> {t("admin.products.new")}
@@ -472,7 +454,7 @@ export function ProductsAdmin() {
                 <SelectValue placeholder={t("admin.action.changeCategory")} />
               </SelectTrigger>
               <SelectContent>
-                {categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.name_en}</SelectItem>)}
+                {categories.map((c) => <SelectItem key={c.id} value={c.id}>{getAdminDisplayName(c, locale)}</SelectItem>)}
               </SelectContent>
             </Select>
             <Button size="sm" variant="destructive" onClick={bulkDelete}>
@@ -599,8 +581,8 @@ export function ProductsAdmin() {
                 )}
               </div>
               <div className="p-3">
-                <p className="truncate text-[18px] font-semibold" dir="rtl">{product.name_ar}</p>
-                <p className="truncate text-xs text-coffee/50">{product.name_en}</p>
+                <p className="truncate text-[18px] font-semibold" dir="auto" data-product-name>{getAdminDisplayName(product, locale)}</p>
+                <p className="truncate text-xs text-coffee/50" dir="auto">{getAdminOtherNames(product, locale)}</p>
                 <Input
                   type="number"
                   defaultValue={product.price}
@@ -651,12 +633,12 @@ export function ProductsAdmin() {
                         <ProductImage image={product.image} categoryId={product.categoryId} alt="" thumbnail />
                       </div>
                       <div>
-                        <p className="text-[18px] font-semibold" dir="rtl">{product.name_ar}</p>
-                        <p className="text-xs text-coffee/50">{product.name_en}</p>
+                        <p className="text-[18px] font-semibold" dir="auto" data-product-name>{getAdminDisplayName(product, locale)}</p>
+                        <p className="text-xs text-coffee/50" dir="auto">{getAdminOtherNames(product, locale)}</p>
                       </div>
                     </div>
                   </td>
-                  <td className="hidden px-4 py-3 text-sm md:table-cell">{categories.find((c) => c.id === product.categoryId)?.name_en}</td>
+                  <td className="hidden px-4 py-3 text-sm md:table-cell">{getAdminDisplayName(categories.find((c) => c.id === product.categoryId) ?? {}, locale)}</td>
                   <td className="px-4 py-3">
                     <Input type="number" defaultValue={product.price} className="h-11 w-24 text-xl font-bold tabular-nums"
                       onBlur={(e) => {
@@ -699,12 +681,12 @@ export function ProductsAdmin() {
         productsCount={products.length}
         onDuplicate={duplicateProduct}
       />
-      <BulkTranslateDialog
+      <FixNamesDialog
         open={bulkOpen}
         onOpenChange={setBulkOpen}
-        title={t("admin.bulkTranslate.titleProducts")}
-        rows={bulkRows}
-        onSave={saveBulkTranslations}
+        products={products}
+        categories={categories}
+        onSave={saveFixedNames}
       />
       <AdminToastStack toasts={toasts} onDismiss={(id) => setToasts((current) => current.filter((toast) => toast.id !== id))} />
     </div>

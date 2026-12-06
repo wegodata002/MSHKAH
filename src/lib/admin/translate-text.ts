@@ -67,3 +67,38 @@ export async function translateProductFields(sourceHe: string): Promise<{
   if (!sourceHe.trim()) return { ar: null, en: null, errors: ["ar", "en"] };
   return translateOne(sourceHe);
 }
+
+export type TranslateLang = "he" | "ar" | "en";
+export type DirectedResult = Partial<Record<TranslateLang, string | null>>;
+
+/**
+ * Any direction (Arabic → Hebrew + English…) through /api/admin/translate, TRANSLATE_CHUNK per request.
+ * Only answers with at least one translation are in the map; the rest count in `failed`.
+ */
+export async function translateDirected(
+  items: { id: string; text: string }[],
+  direction: { from: TranslateLang; to: TranslateLang[] },
+  onProgress?: (done: number) => void
+): Promise<{ results: Map<string, DirectedResult>; failed: number; denied: boolean }> {
+  const results = new Map<string, DirectedResult>();
+  const todo = items.filter((item) => item.text.trim());
+  let failed = 0;
+  let denied = false;
+  for (let i = 0; i < todo.length; i += TRANSLATE_CHUNK) {
+    const chunk = todo.slice(i, i + TRANSLATE_CHUNK);
+    const res = await clientAdminFetch<{ results?: ({ id: string } & DirectedResult)[] }>("/api/admin/translate", {
+      items: chunk,
+      from: direction.from,
+      to: direction.to,
+    });
+    if (res.status === 401 || res.status === 403) denied = true;
+    for (const row of res.data?.results ?? []) {
+      const { id, ...langs } = row;
+      if (direction.to.some((lang) => langs[lang])) results.set(id, langs);
+    }
+    failed += chunk.filter((item) => !results.has(item.id)).length;
+    onProgress?.(chunk.length);
+    if (denied) break;
+  }
+  return { results, failed, denied };
+}

@@ -4,14 +4,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useDeepLinkParams } from "@/hooks/useDeepLinkParams";
 import Image from "next/image";
 import { motion } from "framer-motion";
-import { Plus, Pencil, Trash2, Loader2, Eye, ListOrdered } from "lucide-react";
+import { Plus, Pencil, Trash2, Loader2, Eye, ListOrdered, Languages } from "lucide-react";
+import { FixNamesDialog, saveFixPatches } from "./translations/fix-names-dialog";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useAllCategories, useAllProducts, useProducts } from "@/hooks/useProducts";
 import { CategoryProductsPanel } from "@/features/admin/category-products-panel";
 import { ProductFormDialog } from "@/features/admin/product-form/product-form-dialog";
 import { categoryProductTotal } from "@/lib/menu/category-order";
-import { createCategory, updateCategory, deleteCategory, reorderCategories } from "@/services";
+import { createCategory, updateCategory, deleteCategory, reorderCategories, updateProduct } from "@/services";
 import { categorySchema, type CategoryInput } from "@/lib/validation/schemas";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,6 +59,8 @@ export function CategoriesAdmin() {
   const [editingProduct, setEditingProduct] = useState<import("@/types").Product | null>(null);
   const [editing, setEditing] = useState<Category | null>(null);
   const [viewing, setViewing] = useState<Category | null>(null);
+  /** "Fix and translate": the same window as on the products page, opened on the categories tab. */
+  const [fixOpen, setFixOpen] = useState(false);
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -356,10 +359,26 @@ export function CategoriesAdmin() {
         title={t("admin.categories.title")}
         subtitle={`${t("admin.banners.dragHint")} · ${categories.length} ${t("admin.categories")}`}
         actions={
-          <Button onClick={openCreate}>
-            <Plus className="h-4 w-4" />
-            {t("admin.categories.new")}
-          </Button>
+          <>
+            <Button type="button" variant="outline" onClick={() => setFixOpen(true)} disabled={loading || categories.length === 0} data-fix-names-open>
+              <Languages className="h-4 w-4" />
+              {t("admin.fixNames.button")}
+            </Button>
+            <Button onClick={openCreate}>
+              <Plus className="h-4 w-4" />
+              {t("admin.categories.new")}
+            </Button>
+          </>
+        }
+      />
+      <FixNamesDialog
+        open={fixOpen}
+        onOpenChange={setFixOpen}
+        products={allProducts}
+        categories={categories}
+        initialTab="categoryName"
+        onSave={(patches) =>
+          saveFixPatches(patches, { product: (id, patch) => updateProduct(id, patch), category: (id, patch) => updateCategory(id, patch) })
         }
       />
 
@@ -434,7 +453,7 @@ export function CategoriesAdmin() {
                   )}
                 </div>
                 <div className="min-w-0 flex-1 space-y-1">
-                  <p className="text-lg font-semibold">{viewing.name_en}</p>
+                  <p className="text-lg font-semibold" dir="auto">{nameOf(viewing) || viewing.name_ar || viewing.name_en}</p>
                   <Badge variant={viewing.active ? "ready" : "cancelled"}>
                     {viewing.active ? t("admin.status.active") : t("admin.categories.hiddenBadge")}
                   </Badge>
