@@ -368,7 +368,7 @@ export function CostingAdmin() {
       toast(result.error, "error");
       return;
     }
-    toast(t("admin.costing.deactivated").replace("הושבת", "נמחק"));
+    toast(t("admin.costing.deleted"));
   };
 
   const saveRecipe = async (input: {

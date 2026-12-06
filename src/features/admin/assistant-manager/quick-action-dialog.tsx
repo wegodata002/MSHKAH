@@ -15,6 +15,7 @@ import {
 import { LocalizedEditor } from "@/features/admin/assistant-manager/localized-editor";
 import { ASSISTANT_QUICK_ICONS, resolveAssistantIcon } from "@/lib/icons/assistant-icons";
 import { useLocale, useT } from "@/components/providers/locale-provider";
+import { useLocalizedName } from "@/lib/i18n/use-localized-name";
 import { cn } from "@/lib/utils";
 import type {
   AssistantQuickAction,
@@ -134,6 +135,7 @@ export function QuickActionDialog({
 }) {
   const t = useT();
   const { dir } = useLocale();
+  const nameOf = useLocalizedName();
   const [step, setStep] = useState(0);
   const [action, setAction] = useState<AssistantQuickAction>(() => emptyAction(sortOrder));
   const iconNames = useMemo(() => Object.keys(ASSISTANT_QUICK_ICONS), []);
@@ -212,7 +214,7 @@ export function QuickActionDialog({
                     <PickerList>
                       {categories.map((category) => (
                         <SelectItem key={category.id} value={category.id}>
-                          {category.name_he || category.name_en}
+                          {nameOf(category)}
                         </SelectItem>
                       ))}
                     </PickerList>
@@ -232,7 +234,7 @@ export function QuickActionDialog({
                     <PickerList>
                       {products.map((product) => (
                         <SelectItem key={product.id} value={product.id}>
-                          {product.name_he || product.name_en}
+                          {nameOf(product)}
                         </SelectItem>
                       ))}
                     </PickerList>

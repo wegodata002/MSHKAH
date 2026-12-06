@@ -30,6 +30,7 @@ import { ClubMemberBadge } from "@/features/admin/club-member-badge";
 import { pointsHeldOnOrder } from "@/lib/loyalty/redemption";
 import { coffeeGiftNames } from "@/lib/loyalty/coffee-order";
 import { OrderCourierPicker, type CourierOption } from "@/features/admin/orders/order-courier-picker";
+import { useOrderNames } from "@/features/admin/orders/order-names";
 
 const STATUS_STYLE: Record<OperationalOrderStatus, string> = {
   received: "border-amber-300 bg-amber-50 text-amber-800",
@@ -54,16 +55,18 @@ function OrderItems({
   order: Order;
   onEditItem?: (index: number) => void;
 }) {
+  const t = useT();
+  const names = useOrderNames();
   return (
     <div className="space-y-2">
       {order.items.map((item, index) => (
         <div key={`${item.productId}-${index}`} className="text-sm">
           <div className="flex items-start justify-between gap-2">
             <p className="font-semibold text-dark-brown">
-              {item.quantity}× {item.productName}
+              {item.quantity}× {names.product(item)}
               {item.bundle && (
                 <span className="ms-1.5 rounded-full bg-[#FBE7E3] px-1.5 py-0.5 text-[10px] font-semibold text-[#9A2B1A]" data-order-item-bundle>
-                  📦 {item.bundle.name}
+                  📦 {names.bundle(item.bundle)}
                 </span>
               )}
             </p>
@@ -72,7 +75,7 @@ function OrderItems({
                 type="button"
                 onClick={() => onEditItem(index)}
                 className="rounded-lg p-1.5 text-coffee/50 hover:bg-beige/50 hover:text-turquoise"
-                aria-label="Edit extras"
+                aria-label={t("admin.orders.editExtras")}
               >
                 <Layers className="h-4 w-4" />
               </button>
@@ -80,8 +83,8 @@ function OrderItems({
           </div>
           {item.modifiers?.map((modifier) => (
             <p key={`${modifier.groupId}-${modifier.optionId}`} className="ps-4 text-xs text-coffee/65">
-              + {modifier.groupName ? `${modifier.groupName}: ` : ""}
-              {modifier.optionName}
+              + {modifier.groupName ? `${names.group(modifier)}: ` : ""}
+              {names.option(modifier)}
               {modifier.quantity > 1 ? ` ×${modifier.quantity}` : ""}
               {modifier.kitchenNote ? ` — ${modifier.kitchenNote}` : ""}
             </p>

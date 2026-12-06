@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLocale, useT } from "@/components/providers/locale-provider";
+import { useLocalizedName } from "@/lib/i18n/use-localized-name";
 import { getProductDisplayName } from "@/lib/i18n/localized-content";
 import { AdminModal, AdminModalBody, AdminModalHeader, AdminModalTitle } from "@/features/admin/components/admin-modal";
 import { MeasureUnitSelect } from "@/features/admin/measure-unit-select";
@@ -48,13 +49,14 @@ export function CostCompleteDialog({
   onSaved: (message: string) => void;
 }) {
   const t = useT();
+  const nameOf = useLocalizedName();
   const [amount, setAmount] = useState("");
   const [partsOpen, setPartsOpen] = useState(false);
   const [parts, setParts] = useState<CostPartDraft[]>([blankPart()]);
   const [saving, setSaving] = useState<"unit" | "parts" | null>(null);
   const [unitError, setUnitError] = useState<string | null>(null);
   const [partError, setPartError] = useState<string | null>(null);
-  const catalog = useMemo(() => products.map((item) => ({ id: item.id, name: item.name_he || item.name_ar || item.name_en || item.id })), [products]);
+  const catalog = useMemo(() => products.map((item) => ({ id: item.id, name: nameOf(item) || item.id })), [products, nameOf]);
   const preview = useMemo(
     () => previewCostParts(parts, ingredients, recipes, catalog, row.productId),
     [parts, ingredients, recipes, catalog, row.productId]

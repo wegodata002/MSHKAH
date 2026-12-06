@@ -19,6 +19,7 @@ import {
   AdminModalTitle,
 } from "@/features/admin/components/admin-modal";
 import { useT } from "@/components/providers/locale-provider";
+import { useLocalizedName } from "@/lib/i18n/use-localized-name";
 import { displayPrice } from "@/lib/utils";
 import { normalizeModifierOptionInput } from "@/lib/validation/modifier-normalize";
 import type { ModifierGroup, ModifierOption } from "@/types/modifiers";
@@ -43,6 +44,7 @@ export function GroupOptionsManager({
   onAutoOpenAddHandled,
 }: GroupOptionsManagerProps) {
   const t = useT();
+  const nameOf = useLocalizedName();
   const { options, loading } = useModifierOptions(group.id);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<ModifierOption | null>(null);
@@ -140,7 +142,7 @@ export function GroupOptionsManager({
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex min-w-0 items-center gap-2 font-display text-lg font-bold">
           <span>{icon}</span>
-          <span dir="rtl">{group.name_he}</span>
+          <span dir="auto">{nameOf(group)}</span>
         </h2>
         <div className="flex shrink-0 items-center gap-1">
           <Button type="button" size="sm" variant="outline" className="rounded-xl" onClick={openAdd}>
@@ -184,8 +186,8 @@ export function GroupOptionsManager({
               className="flex items-center justify-between gap-3 rounded-xl border border-beige-dark/15 bg-warm-white px-4 py-3 dark:border-white/10 dark:bg-[#1a1412]/60"
             >
               <div className="min-w-0">
-                <p className="font-medium" dir="rtl">
-                  {opt.name_he}
+                <p className="font-medium" dir="auto">
+                  {nameOf(opt)}
                 </p>
                 {opt.priceDelta > 0 && (
                   <p className="text-xs text-coffee/50">+{displayPrice(opt.priceDelta)}</p>

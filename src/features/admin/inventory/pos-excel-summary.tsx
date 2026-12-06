@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/components/providers/locale-provider";
+import { useLocalizedName } from "@/lib/i18n/use-localized-name";
 import { displayIls } from "@/lib/costing/money";
 import { dateLooksLikeEpoch, isValidSalesPeriod, periodReviewCleared } from "@/lib/inventory/pos-excel";
 import { canApplyPosPlan, posApplyBlockReasons, type PosApplyDecision, type PosApplyPlan, type PosApplyRow } from "@/lib/inventory/pos-apply";
@@ -221,6 +222,7 @@ function SummaryRow({
   onDecision: (key: string, decision: PosApplyDecision) => void;
 }) {
   const t = useT();
+  const nameOf = useLocalizedName();
   const impact = row.impacts
     .map((item) => `${item.label}: ${item.quantity > 0 ? "+" : ""}${item.quantity} ${item.unit} → ${item.balanceAfter}`)
     .join(" · ");
@@ -245,7 +247,7 @@ function SummaryRow({
             <option value="">{t("admin.pos.identityNew")}</option>
             {products.map((product) => (
               <option key={product.id} value={product.id}>
-                {product.name_he || product.name_ar || product.name_en}
+                {nameOf(product)}
               </option>
             ))}
           </select>

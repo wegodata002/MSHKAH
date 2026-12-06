@@ -9,6 +9,7 @@ import { WaiterNewOrder } from "@/features/staff/waiter-new-order";
 import { STAFF_POLL_VISIBLE_MS, useScreenWakeLock, useSeenHighlight, useStaffPolling, type WorkAlerts } from "@/features/staff/use-work-alerts";
 import { newWaiterWork } from "@/lib/staff/alerts";
 import { tableHasWork, summarizeTable, type PaidWith, type TableSummary, type WaiterOrder } from "@/lib/waiter/tables";
+import { OrderNamesProvider } from "@/features/admin/orders/order-names";
 
 /** How often the waiter screen asks for updates while it is seen (all waiters see each other's changes). */
 export const WAITER_POLL_MS = STAFF_POLL_VISIBLE_MS;
@@ -189,7 +190,17 @@ function OrderCard({
  * Staff screen → "Tables": tables by area, a table's open orders, "Served", "Paid", pay for the whole
  * table. The sound and the orders this device sent come from the staff screen (shared by its tabs).
  */
-export function WaiterTables({
+type WaiterTablesProps = Parameters<typeof WaiterTablesInner>[0];
+
+export function WaiterTables(props: WaiterTablesProps) {
+  return (
+    <OrderNamesProvider>
+      <WaiterTablesInner {...props} />
+    </OrderNamesProvider>
+  );
+}
+
+function WaiterTablesInner({
   onSignedOut,
   alerts,
   sentHere,

@@ -31,6 +31,7 @@ import { useAllCategories } from "@/hooks/useProducts";
 import { displayPrice } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/components/providers/locale-provider";
+import { useLocalizedName } from "@/lib/i18n/use-localized-name";
 import { useAuth } from "@/components/providers/auth-provider";
 import { canManageUsers } from "@/lib/auth/roles";
 import { useAdminPath } from "@/hooks/useAdminPath";
@@ -59,6 +60,7 @@ function isThisMonth(iso: string) {
 
 export function AdminDashboard() {
   const t = useT();
+  const nameOf = useLocalizedName();
   const { user } = useAuth();
   const isAdmin = Boolean(user && canManageUsers(user.role));
   const adminPath = useAdminPath();
@@ -96,12 +98,12 @@ export function AdminDashboard() {
       .filter((p) => p.isPopular)
       .slice(0, 6)
       .map((p) => ({
-        name: (p.name_he || p.name_ar || p.name_en).slice(0, 14),
+        name: nameOf(p).slice(0, 14),
         count: 1,
       }));
 
     const topCategories = categories.slice(0, 6).map((c) => ({
-      name: (c.name_he || c.name_ar || c.name_en).slice(0, 14),
+      name: nameOf(c).slice(0, 14),
       count: products.filter((p) => p.categoryId === c.id).length,
     }));
 
@@ -115,7 +117,7 @@ export function AdminDashboard() {
       popularProducts: popularProducts.length ? popularProducts : [{ name: "—", count: 0 }],
       topCategories: topCategories.length ? topCategories : [{ name: "—", count: 0 }],
     };
-  }, [orders, products, categories]);
+  }, [orders, products, categories, nameOf]);
 
   const statusLabel = (status: OrderStatus) => t(`admin.status.${status}`);
 
