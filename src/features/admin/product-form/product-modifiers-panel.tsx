@@ -27,6 +27,7 @@ import { useModifierOptions } from "@/hooks/useModifiers";
 import { getProductModifierOptions, updateModifierOption } from "@/services";
 import { uploadModifierOptionImage, deleteImageByUrl } from "@/services/storageService";
 import { useT } from "@/components/providers/locale-provider";
+import { useLocalizedName } from "@/lib/i18n/use-localized-name";
 import { cn } from "@/lib/utils";
 import {
   normalizeModifierGroupInput,
@@ -38,7 +39,7 @@ import type {
   ProductModifierGroup,
   ProductModifierOption,
 } from "@/types/modifiers";
-import { MODIFIER_TEMPLATES, type ModifierTemplate } from "./modifier-templates";
+import { MODIFIER_TEMPLATES, templateTranslation, type ModifierTemplate } from "./modifier-templates";
 import type {
   PendingLinkOverride,
   PendingModifierChanges,
@@ -333,6 +334,7 @@ function ModifierGroupCard({
   resetVersion: number;
 }) {
   const t = useT();
+  const nameOf = useLocalizedName();
   const { options, loading } = useModifierOptions(group.id);
   const [menuOpen, setMenuOpen] = useState(false);
   const [selectionType, setSelectionType] = useState<"single" | "multiple">(
@@ -622,7 +624,7 @@ function ModifierGroupCard({
                         className="rounded accent-coffee"
                       />
                       <span className={cn(!visible && "text-coffee/40 line-through")}>
-                        {option.name_he}
+                        {nameOf(option)}
                       </span>
                     </label>
                   );
@@ -775,6 +777,7 @@ function NewGroupCard({
         key: draftKey,
         data: normalizeModifierGroupInput({
           nameHe: nextGroupName,
+          ...templateTranslation(initialTemplate, nextGroupName),
           selectionType: nextSelectionType,
           requirement: nextRequired ? "required" : "optional",
           minSelections: 0,
@@ -788,6 +791,10 @@ function NewGroupCard({
           normalizeModifierOptionInput({
             groupId: "__pending_group__",
             nameHe: option.nameHe,
+            ...templateTranslation(
+              initialTemplate?.options.find((o) => o.nameHe === option.nameHe.trim()),
+              option.nameHe
+            ),
             priceDelta: option.priceDelta,
             sortOrder: index + 1,
             active: true,
@@ -799,6 +806,7 @@ function NewGroupCard({
     [
       draftKey,
       groupName,
+      initialTemplate,
       onDraftChange,
       optionName,
       optionPrice,
@@ -1025,6 +1033,7 @@ export const ProductModifiersPanel = forwardRef<
   ref
 ) {
   const t = useT();
+  const nameOf = useLocalizedName();
   const [showNewGroup, setShowNewGroup] = useState(false);
   const [templateSeed, setTemplateSeed] = useState<ModifierTemplate | null>(null);
   const [newGroupId, setNewGroupId] = useState<string | null>(null);
@@ -1457,7 +1466,7 @@ export const ProductModifiersPanel = forwardRef<
                     }}
                     className="rounded accent-coffee"
                   />
-                  <span className="truncate">{group.name_he}</span>
+                  <span className="truncate">{nameOf(group)}</span>
                 </label>
               );
             })}
@@ -1559,8 +1568,8 @@ export const ProductModifiersPanel = forwardRef<
                   key={group.id}
                   className="flex items-center justify-between gap-3 rounded-xl bg-beige/20 px-3 py-2 dark:bg-white/5"
                 >
-                  <span className="text-sm font-medium" dir="rtl">
-                    {group.name_he}
+                  <span className="text-sm font-medium" dir="auto">
+                    {nameOf(group)}
                   </span>
                   <Button
                     type="button"

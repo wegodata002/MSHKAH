@@ -25,6 +25,7 @@ import { useAdminPath } from "@/hooks/useAdminPath";
 import type { Order, OrderItem } from "@/types";
 import type { Product } from "@/types";
 import type { SelectedModifier } from "@/types/modifiers";
+import { useOrderNames } from "@/features/admin/orders/order-names";
 
 interface OrderItemExtrasDialogProps {
   order: Order | null;
@@ -42,6 +43,7 @@ export function OrderItemExtrasDialog({
   onSaved,
 }: OrderItemExtrasDialogProps) {
   const t = useT();
+  const names = useOrderNames();
   const adminPath = useAdminPath();
   const item: OrderItem | null =
     order && itemIndex != null ? (order.items[itemIndex] ?? null) : null;
@@ -113,7 +115,7 @@ export function OrderItemExtrasDialog({
     <AdminModal open={open} onOpenChange={onOpenChange} size="sm">
         <AdminModalHeader onClose={() => onOpenChange(false)}>
           <AdminModalTitle className="text-start">
-            {t("admin.orders.editExtras")} — {item?.productName}
+            {t("admin.orders.editExtras")} — {item ? names.product(item) : ""}
           </AdminModalTitle>
         </AdminModalHeader>
 

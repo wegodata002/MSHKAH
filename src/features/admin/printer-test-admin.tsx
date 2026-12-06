@@ -84,7 +84,7 @@ export function PrinterTestAdmin() {
 
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           <div>
-            <dt className="text-coffee/50">Printer IP</dt>
+            <dt className="text-coffee/50">{t("admin.printerTest.ip")}</dt>
             <dd className="font-mono font-medium text-dark-brown" dir="ltr">
               {ip}
             </dd>

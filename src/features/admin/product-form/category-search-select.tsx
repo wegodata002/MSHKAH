@@ -5,6 +5,7 @@ import { Search, Check, Loader2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/components/providers/locale-provider";
+import { useLocalizedName } from "@/lib/i18n/use-localized-name";
 import { normalizeCategoryName } from "@/lib/inventory/category-name";
 import { createCategory } from "@/services/categoryService";
 import { cn } from "@/lib/utils";
@@ -26,6 +27,7 @@ export function CategorySearchSelect({
   emptyLabel,
 }: CategorySearchSelectProps) {
   const t = useT();
+  const nameOf = useLocalizedName();
   const [query, setQuery] = useState("");
   const [extras, setExtras] = useState<Category[]>([]);
   const [creating, setCreating] = useState(false);
@@ -113,8 +115,8 @@ export function CategorySearchSelect({
                   selected && "bg-turquoise/10"
                 )}
               >
-                <span dir="rtl" className="font-medium">
-                  {cat.name_he || cat.name_ar}
+                <span dir="auto" className="font-medium">
+                  {nameOf(cat)}
                 </span>
                 <span className="truncate text-xs text-coffee/50">{cat.name_en}</span>
                 {selected && <Check className="h-4 w-4 shrink-0 text-turquoise" />}

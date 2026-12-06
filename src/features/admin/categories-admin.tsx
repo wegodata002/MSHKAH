@@ -31,6 +31,7 @@ import { uploadCategoryImage, deleteImageByUrl } from "@/services/storageService
 import { cn } from "@/lib/utils";
 import { isAllowedProductImageUrl } from "@/lib/menu/placeholders";
 import { useT } from "@/components/providers/locale-provider";
+import { useLocalizedName } from "@/lib/i18n/use-localized-name";
 import { AdminPageHeader } from "./components/admin-page-header";
 import {
   countProductsInCategory,
@@ -47,6 +48,7 @@ type StatusFilter = "all" | "active" | "hidden";
 
 export function CategoriesAdmin() {
   const t = useT();
+  const nameOf = useLocalizedName();
   const isSystemAdmin = useIsSystemAdmin();
   const { categories, loading } = useAllCategories();
   const { products } = useProducts();
@@ -246,7 +248,7 @@ export function CategoriesAdmin() {
                 : "text-coffee/50"
             )}
           >
-            {cat.name_en}
+            {nameOf(cat)}
           </p>
           {!cat.active && (
             <Badge variant="cancelled">{t("admin.categories.hiddenBadge")}</Badge>
@@ -263,7 +265,7 @@ export function CategoriesAdmin() {
           )}
           {parent && (
             <Badge variant="outline" className="text-xs">
-              ↳ {parent.name_he}
+              ↳ {nameOf(parent)}
             </Badge>
           )}
           <button
@@ -277,9 +279,11 @@ export function CategoriesAdmin() {
             {categoryProductTotal(allProducts, categories, cat.id)} {t("admin.products")}
           </button>
         </div>
+        {nameOf(cat) !== cat.name_he && (
         <p className="text-sm text-coffee/50" dir="rtl">
           {cat.name_he}
         </p>
+        )}
         <p className="mt-0.5 text-xs text-coffee/40">{cat.icon} · #{cat.sortOrder}</p>
       </div>
 
@@ -486,7 +490,7 @@ export function CategoriesAdmin() {
 
       <AdminModal open={!!productsOf} onOpenChange={(next) => !next && setProductsOf(null)} size="lg">
         <AdminModalHeader onClose={() => setProductsOf(null)}>
-          <AdminModalTitle>{productsOf ? t("admin.catProducts.title").replace("{category}", productsOf.name_he || productsOf.name_en) : ""}</AdminModalTitle>
+          <AdminModalTitle>{productsOf ? t("admin.catProducts.title").replace("{category}", nameOf(productsOf)) : ""}</AdminModalTitle>
         </AdminModalHeader>
         <AdminModalBody>
           {productsOf && <CategoryProductsPanel categoryId={productsOf.id} products={allProducts} categories={categories} onEdit={setEditingProduct} />}
@@ -543,7 +547,7 @@ export function CategoriesAdmin() {
                     <option value="">{t("admin.categories.rootCategory")}</option>
                     {parentOptions.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.name_he || c.name_en}
+                        {nameOf(c)}
                       </option>
                     ))}
                   </select>

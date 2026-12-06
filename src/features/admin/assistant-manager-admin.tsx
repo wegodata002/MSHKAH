@@ -22,7 +22,7 @@ import {
   updateAssistantConfig,
 } from "@/services/assistantService";
 import { useAllCategories, useAllProducts } from "@/hooks/useProducts";
-import { useT } from "@/components/providers/locale-provider";
+import { useLocale, useT } from "@/components/providers/locale-provider";
 import { AdminPageHeader } from "./components/admin-page-header";
 import { UnsavedChangesBar, useUnsavedChangesGuard } from "./components/unsaved-changes-bar";
 import type {
@@ -102,6 +102,7 @@ function Card({
 
 export function AssistantManagerAdmin() {
   const t = useT();
+  const { locale } = useLocale();
   const { products } = useAllProducts();
   const adminHref = useAdminPath();
   const { categories } = useAllCategories();
@@ -353,8 +354,8 @@ export function AssistantManagerAdmin() {
                         <Icon className="h-5 w-5" />
                       </span>
                       <div className="min-w-0 flex-1 text-sm">
-                        <p className="font-semibold">{action.label.he}</p>
-                        <p className="truncate text-coffee/50">{action.label.en} · {action.label.ar}</p>
+                        <p className="font-semibold">{action.label[locale] || action.label.he}</p>
+                        <p className="truncate text-coffee/50">{(["he", "ar", "en"] as const).filter((l) => l !== locale).map((l) => action.label[l]).filter(Boolean).join(" · ")}</p>
                         <p className="mt-1 text-xs text-turquoise">{t(`admin.assistant.actionType.${action.action}`, t("admin.assistant.existingAction"))}</p>
                       </div>
                       <Switch

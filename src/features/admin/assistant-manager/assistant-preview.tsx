@@ -7,6 +7,12 @@ import { resolveAssistantIcon } from "@/lib/icons/assistant-icons";
 import { cn } from "@/lib/utils";
 import type { AssistantConfig } from "@/lib/assistant/types";
 import type { Locale } from "@/lib/i18n/types";
+import { UI_TRANSLATIONS_SEED } from "@/data/ui-translations-seed";
+
+/** The customer widget's own texts, in the language picked in the preview (not the admin screen's). */
+function previewText(locale: Locale, key: string): string {
+  return UI_TRANSLATIONS_SEED[locale]?.[key] || UI_TRANSLATIONS_SEED.he[key] || "";
+}
 
 export function AssistantManagerPreview({ config }: { config: AssistantConfig }) {
   const [locale, setLocale] = useState<Locale>("he");
@@ -22,7 +28,7 @@ export function AssistantManagerPreview({ config }: { config: AssistantConfig })
           <AssistantAvatar size="md" />
           <div>
             <p className="font-display font-bold">MISHKAT CAFÉ</p>
-            <p className="text-xs text-coffee/50">העוזר החכם</p>
+            <p className="text-xs text-coffee/50">{previewText(locale, "assistant.subtitle")}</p>
           </div>
         </div>
         <span className={cn("h-2.5 w-2.5 rounded-full", config.enabled ? "bg-emerald-500" : "bg-stone-400")} />
@@ -66,7 +72,7 @@ export function AssistantManagerPreview({ config }: { config: AssistantConfig })
         </div>
       </div>
       <div className="flex items-center gap-2 border-t border-beige-dark/15 p-3">
-        <div className="flex-1 rounded-full bg-beige/30 px-4 py-2.5 text-sm text-coffee/40">כתבו הודעה...</div>
+        <div className="flex-1 rounded-full bg-beige/30 px-4 py-2.5 text-sm text-coffee/40">{previewText(locale, "assistant.inputPlaceholder")}</div>
         <span className="grid h-10 w-10 place-items-center rounded-full bg-turquoise text-white">
           <Send className="h-4 w-4 rtl:rotate-180" />
         </span>

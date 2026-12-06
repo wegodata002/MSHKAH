@@ -505,12 +505,12 @@ export function ProductsAdmin() {
                 .filter((c) => !c.parentId)
                 .sort((a, b) => a.sortOrder - b.sortOrder)
                 .flatMap((root) => [
-                  <option key={root.id} value={root.id}>{root.name_he || root.name_en}</option>,
+                  <option key={root.id} value={root.id}>{getLocalizedName(root, locale)}</option>,
                   ...categories
                     .filter((c) => c.parentId === root.id)
                     .sort((a, b) => a.sortOrder - b.sortOrder)
                     .map((c) => (
-                      <option key={c.id} value={c.id}>{`${root.name_he || root.name_en} › ${c.name_he || c.name_en}`}</option>
+                      <option key={c.id} value={c.id}>{`${getLocalizedName(root, locale)} › ${getLocalizedName(c, locale)}`}</option>
                     )),
                 ])}
             </select>
@@ -545,7 +545,7 @@ export function ProductsAdmin() {
               <div
                 role="button"
                 tabIndex={0}
-                aria-label={`${t("admin.action.edit")} ${product.name_he || product.name_en}`}
+                aria-label={`${t("admin.action.edit")} ${getLocalizedName(product, locale)}`}
                 onClick={() => openEdit(product)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" || event.key === " ") {
@@ -558,7 +558,7 @@ export function ProductsAdmin() {
                 <ProductImage
                   image={product.image}
                   categoryId={product.categoryId}
-                  alt={product.name_he || product.name_en || product.name_ar}
+                  alt={getLocalizedName(product, locale)}
                   sizes="250px"
                 />
                 <button

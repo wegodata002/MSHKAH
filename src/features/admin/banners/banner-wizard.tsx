@@ -18,6 +18,7 @@ import { uploadBannerImage } from "@/services/storageService";
 import { draftToBanner, emptyBannerDraft, bannerToDraft } from "@/lib/banners/manager";
 import { bannerMissingLanguages } from "@/lib/banners/display";
 import { useLocale, useT } from "@/components/providers/locale-provider";
+import { useLocalizedName } from "@/lib/i18n/use-localized-name";
 import { cn } from "@/lib/utils";
 import type { BannerInput } from "@/lib/validation/schemas";
 import type { BannerSlide, Category, Product } from "@/types";
@@ -82,6 +83,7 @@ export function BannerWizard({
 }) {
   const t = useT();
   const { dir } = useLocale();
+  const nameOf = useLocalizedName();
   const [step, setStep] = useState(0);
   const [language, setLanguage] = useState<(typeof LANGUAGES)[number]>("he");
   const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">("desktop");
@@ -344,7 +346,7 @@ export function BannerWizard({
                   >
                     <option value="">{t("admin.banners.chooseProduct")}</option>
                     {products.map((product) => (
-                      <option key={product.id} value={product.id}>{product.name_he || product.name_en}</option>
+                      <option key={product.id} value={product.id}>{nameOf(product)}</option>
                     ))}
                   </select>
                 </div>
@@ -359,7 +361,7 @@ export function BannerWizard({
                   >
                     <option value="">{t("admin.banners.chooseCategory")}</option>
                     {categories.map((category) => (
-                      <option key={category.id} value={category.id}>{category.name_he || category.name_en}</option>
+                      <option key={category.id} value={category.id}>{nameOf(category)}</option>
                     ))}
                   </select>
                 </div>

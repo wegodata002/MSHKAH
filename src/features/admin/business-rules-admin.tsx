@@ -37,6 +37,7 @@ import {
   type AdminToast,
 } from "@/features/admin/components/admin-toast";
 import { useLocale, useT } from "@/components/providers/locale-provider";
+import { useLocalizedName } from "@/lib/i18n/use-localized-name";
 import { AdminPageHeader } from "./components/admin-page-header";
 import type {
   BusinessRule,
@@ -74,6 +75,7 @@ function emptyRule(priority: number): BusinessRuleInput {
 
 export function BusinessRulesAdmin() {
   const t = useT();
+  const nameOf = useLocalizedName();
   const { dir } = useLocale();
   const { rules, loading } = useBusinessRules();
   const { groups } = useModifierGroups();
@@ -202,22 +204,22 @@ export function BusinessRulesAdmin() {
   const conditionText = (ruleCondition: BusinessRuleCondition): string => {
     switch (ruleCondition.type) {
       case "product_is":
-        return `${t("admin.rules.sourceProduct")}: ${productById.get(ruleCondition.productId ?? "")?.name_he || "—"}`;
+        return `${t("admin.rules.sourceProduct")}: ${nameOf(productById.get(ruleCondition.productId ?? "")) || "—"}`;
       case "category_is":
-        return `${t("admin.rules.sourceCategory")}: ${categoryById.get(ruleCondition.categoryId ?? "")?.name_he || "—"}`;
+        return `${t("admin.rules.sourceCategory")}: ${nameOf(categoryById.get(ruleCondition.categoryId ?? "")) || "—"}`;
       case "group_has_selection":
-        return `${t("admin.rules.sourceGroup")}: ${groupById.get(ruleCondition.groupId ?? "")?.name_he || "—"}`;
+        return `${t("admin.rules.sourceGroup")}: ${nameOf(groupById.get(ruleCondition.groupId ?? "")) || "—"}`;
       case "option_not_selected":
-        return `${t("admin.rules.optionNotSelected")}: ${optionById.get(ruleCondition.optionId ?? "")?.name_he || "—"}`;
+        return `${t("admin.rules.optionNotSelected")}: ${nameOf(optionById.get(ruleCondition.optionId ?? "")) || "—"}`;
       default:
-        return `${optionById.get(ruleCondition.optionId ?? "")?.name_he || "—"} ${t("admin.rules.isSelected")}`;
+        return `${nameOf(optionById.get(ruleCondition.optionId ?? "")) || "—"} ${t("admin.rules.isSelected")}`;
     }
   };
 
   const actionText = (ruleAction: BusinessRuleAction): string => {
     const target = ruleAction.groupId
-      ? groupById.get(ruleAction.groupId)?.name_he
-      : optionById.get(ruleAction.optionId ?? "")?.name_he;
+      ? nameOf(groupById.get(ruleAction.groupId))
+      : nameOf(optionById.get(ruleAction.optionId ?? ""));
     return `${t(ACTION_LABEL_KEYS[ruleAction.type])} “${target || "—"}”`;
   };
 
@@ -354,12 +356,12 @@ export function BusinessRulesAdmin() {
                     ))}
                   </div>
                 </div>
-                {source === "product" && <select value={condition.productId || ""} onChange={(event) => setCondition({ type: "product_is", productId: event.target.value })} className="h-11 w-full rounded-xl border px-3"><option value="">{t("admin.rules.chooseProduct")}</option>{products.map((product) => <option key={product.id} value={product.id}>{product.name_he || product.name_en}</option>)}</select>}
-                {source === "category" && <select value={condition.categoryId || ""} onChange={(event) => setCondition({ type: "category_is", categoryId: event.target.value })} className="h-11 w-full rounded-xl border px-3"><option value="">{t("admin.rules.chooseCategory")}</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name_he || category.name_en}</option>)}</select>}
-                {source === "group" && <select value={condition.groupId || ""} onChange={(event) => setCondition({ type: "group_has_selection", groupId: event.target.value })} className="h-11 w-full rounded-xl border px-3"><option value="">{t("admin.rules.chooseGroup")}</option>{groups.map((group) => <option key={group.id} value={group.id}>{group.name_he || group.name_en}</option>)}</select>}
+                {source === "product" && <select value={condition.productId || ""} onChange={(event) => setCondition({ type: "product_is", productId: event.target.value })} className="h-11 w-full rounded-xl border px-3"><option value="">{t("admin.rules.chooseProduct")}</option>{products.map((product) => <option key={product.id} value={product.id}>{nameOf(product)}</option>)}</select>}
+                {source === "category" && <select value={condition.categoryId || ""} onChange={(event) => setCondition({ type: "category_is", categoryId: event.target.value })} className="h-11 w-full rounded-xl border px-3"><option value="">{t("admin.rules.chooseCategory")}</option>{categories.map((category) => <option key={category.id} value={category.id}>{nameOf(category)}</option>)}</select>}
+                {source === "group" && <select value={condition.groupId || ""} onChange={(event) => setCondition({ type: "group_has_selection", groupId: event.target.value })} className="h-11 w-full rounded-xl border px-3"><option value="">{t("admin.rules.chooseGroup")}</option>{groups.map((group) => <option key={group.id} value={group.id}>{nameOf(group)}</option>)}</select>}
                 {source === "option" && <div className="grid gap-3 sm:grid-cols-2">
-                  <select value={sourceGroupId} onChange={(event) => { setSourceGroupId(event.target.value); setCondition({ type: condition.type === "option_not_selected" ? "option_not_selected" : "option_selected", optionId: "" }); }} className="h-11 w-full rounded-xl border px-3"><option value="">{t("admin.rules.chooseGroup")}</option>{groups.map((group) => <option key={group.id} value={group.id}>{group.name_he || group.name_en}</option>)}</select>
-                  <select value={condition.optionId || ""} onChange={(event) => setCondition({ type: condition.type === "option_not_selected" ? "option_not_selected" : "option_selected", optionId: event.target.value })} className="h-11 w-full rounded-xl border px-3"><option value="">{t("admin.rules.chooseOption")}</option>{sourceOptions.map((option) => <option key={option.id} value={option.id}>{option.name_he || option.name_en}</option>)}</select>
+                  <select value={sourceGroupId} onChange={(event) => { setSourceGroupId(event.target.value); setCondition({ type: condition.type === "option_not_selected" ? "option_not_selected" : "option_selected", optionId: "" }); }} className="h-11 w-full rounded-xl border px-3"><option value="">{t("admin.rules.chooseGroup")}</option>{groups.map((group) => <option key={group.id} value={group.id}>{nameOf(group)}</option>)}</select>
+                  <select value={condition.optionId || ""} onChange={(event) => setCondition({ type: condition.type === "option_not_selected" ? "option_not_selected" : "option_selected", optionId: event.target.value })} className="h-11 w-full rounded-xl border px-3"><option value="">{t("admin.rules.chooseOption")}</option>{sourceOptions.map((option) => <option key={option.id} value={option.id}>{nameOf(option)}</option>)}</select>
                   <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={condition.type === "option_not_selected"} onChange={(event) => setCondition({ type: event.target.checked ? "option_not_selected" : "option_selected", optionId: condition.optionId })} />{t("admin.rules.whenNotSelected")}</label>
                 </div>}
               </div>
@@ -382,9 +384,9 @@ export function BusinessRulesAdmin() {
               <div className="space-y-5">
                 <h3 className="font-display text-lg font-bold">{t("admin.rules.targetTitle")}</h3>
                 {action.type.endsWith("_group") ? (
-                  <select value={action.groupId || ""} onChange={(event) => setAction({ type: action.type, groupId: event.target.value })} className="h-11 w-full rounded-xl border px-3"><option value="">{t("admin.rules.chooseGroup")}</option>{groups.map((group) => <option key={group.id} value={group.id}>{group.name_he || group.name_en}</option>)}</select>
+                  <select value={action.groupId || ""} onChange={(event) => setAction({ type: action.type, groupId: event.target.value })} className="h-11 w-full rounded-xl border px-3"><option value="">{t("admin.rules.chooseGroup")}</option>{groups.map((group) => <option key={group.id} value={group.id}>{nameOf(group)}</option>)}</select>
                 ) : (
-                  <select value={action.optionId || ""} onChange={(event) => setAction({ type: action.type, optionId: event.target.value })} className="h-11 w-full rounded-xl border px-3"><option value="">{t("admin.rules.chooseOption")}</option>{options.map((option) => <option key={option.id} value={option.id}>{groupById.get(option.groupId)?.name_he} — {option.name_he || option.name_en}</option>)}</select>
+                  <select value={action.optionId || ""} onChange={(event) => setAction({ type: action.type, optionId: event.target.value })} className="h-11 w-full rounded-xl border px-3"><option value="">{t("admin.rules.chooseOption")}</option>{options.map((option) => <option key={option.id} value={option.id}>{nameOf(groupById.get(option.groupId))} — {nameOf(option)}</option>)}</select>
                 )}
                 <div className="rounded-2xl bg-beige/25 p-4 text-sm">
                   <p><span className="font-semibold">{t("admin.rules.ifLabel")}:</span> {conditionText(condition)}</p>

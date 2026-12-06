@@ -59,6 +59,7 @@ import { useAuthFetch } from "@/lib/auth/auth-fetch";
 import { clientAdminFetch } from "@/lib/auth/client-admin-fetch";
 import { AdminPageHeader } from "./components/admin-page-header";
 import type { Order, OrderStatus, PaymentStatus } from "@/types";
+import { OrderNamesProvider } from "@/features/admin/orders/order-names";
 
 const ORDERS_PAGE_SIZE = 20;
 
@@ -69,6 +70,14 @@ type StatusFilter = OperationalOrderStatus | "all" | "overdue";
 const PERIODS: OrderStatsPeriod[] = ["today", "yesterday", "7d", "30d", "all"];
 
 export function OrdersAdmin() {
+  return (
+    <OrderNamesProvider>
+      <OrdersAdminInner />
+    </OrderNamesProvider>
+  );
+}
+
+function OrdersAdminInner() {
   const t = useT();
   const { user } = useAuth();
   const authFetch = useAuthFetch();

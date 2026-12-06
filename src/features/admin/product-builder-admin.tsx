@@ -41,6 +41,7 @@ import {
   type AdminToast,
 } from "@/features/admin/components/admin-toast";
 import { useT } from "@/components/providers/locale-provider";
+import { useLocalizedName } from "@/lib/i18n/use-localized-name";
 import { useAdminPath } from "@/hooks/useAdminPath";
 import { AdminPageHeader } from "./components/admin-page-header";
 import { UnsavedChangesBar, useUnsavedChangesGuard } from "./components/unsaved-changes-bar";
@@ -59,6 +60,7 @@ const SELECTION_TYPE_KEYS = {
 
 export function ProductBuilderAdmin() {
   const t = useT();
+  const nameOf = useLocalizedName();
   const adminPath = useAdminPath();
   const { products, loading: productsLoading } = useProducts(undefined, { admin: true });
   const { categories } = useAllCategories();
@@ -342,10 +344,10 @@ export function ProductBuilderAdmin() {
                   />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold">
-                      {item.name_he || item.name_en}
+                      {nameOf(item)}
                     </span>
                     <span className="block truncate text-xs text-coffee/50">
-                      {category?.name_he || category?.name_en || "—"}
+                      {nameOf(category) || "—"}
                     </span>
                   </span>
                   <span className="rounded-full bg-beige/50 px-2 py-1 text-[11px]">
@@ -369,7 +371,7 @@ export function ProductBuilderAdmin() {
             <div className="space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 className="font-display text-xl font-bold">{product.name_he || product.name_en}</h2>
+                  <h2 className="font-display text-xl font-bold">{nameOf(product)}</h2>
                   <p className="mt-1 text-sm text-coffee/50">
                     {t("admin.builder.linkedGroupsHeading")}
                   </p>
@@ -413,7 +415,7 @@ export function ProductBuilderAdmin() {
                       <div className="flex items-center gap-3 rounded-[18px] border border-beige-dark/15 bg-warm-white p-4 shadow-soft">
                         {dragHandle}
                         <div className="min-w-0 flex-1">
-                          <p className="font-semibold">{group.name_he || group.name_en}</p>
+                          <p className="font-semibold">{nameOf(group)}</p>
                           <p className="mt-1 text-xs text-coffee/50">
                             {t(
                               SELECTION_TYPE_KEYS[
@@ -560,7 +562,7 @@ export function ProductBuilderAdmin() {
                             setSelectedGroupIds(next);
                           }}
                         />
-                        <span>{group.name_he || group.name_en}</span>
+                        <span>{nameOf(group)}</span>
                       </label>
                     ))
                   )}
@@ -632,8 +634,8 @@ export function ProductBuilderAdmin() {
         <AdminModalBody>
           <p>
             {t("admin.builder.removeAssignmentQuestion")
-              .replace("{group}", groupById.get(removeLink?.groupId ?? "")?.name_he || "")
-              .replace("{product}", product?.name_he || "")}
+              .replace("{group}", nameOf(groupById.get(removeLink?.groupId ?? "")))
+              .replace("{product}", nameOf(product))}
           </p>
         </AdminModalBody>
         <AdminModalFooter>
