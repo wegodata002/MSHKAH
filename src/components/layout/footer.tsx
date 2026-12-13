@@ -14,6 +14,7 @@ import { useAccessibility } from "@/components/providers/accessibility-provider"
 import { useInfoPages } from "@/hooks/useInfoPages";
 import { INFO_PAGE_IDS, INFO_PAGE_PATHS, type InfoPageId } from "@/lib/info-pages/content";
 import { OpeningHoursText } from "@/components/layout/opening-hours-text";
+import { InstallAppLink } from "@/components/pwa/install-app-link";
 
 const FOOTER_LABELS: Record<InfoPageId, string> = {
   faq: "footer.faq",
@@ -138,6 +139,14 @@ export function SiteFooter() {
                   </li>
                 );
               })}
+              {/* "Download the app": hidden inside the installed app. */}
+              <li>
+                <InstallAppLink
+                  variant="footer"
+                  className="text-body flex items-center gap-1.5 text-start hover:text-turquoise"
+                  iconClassName="h-3.5 w-3.5 shrink-0 text-turquoise"
+                />
+              </li>
             </ul>
           </div>
 

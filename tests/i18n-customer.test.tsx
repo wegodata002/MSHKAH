@@ -145,7 +145,7 @@ describe("site and app title", () => {
     expect(layout).not.toContain("مشكاة كافيه");
     expect(layout).toContain("<LocalizedDocumentTitle />");
     const { PWA_APP_NAME, PWA_DESCRIPTION } = await import("@/lib/pwa/config");
-    expect(PWA_APP_NAME).toBe("Mishkat Cafe");
+    expect(PWA_APP_NAME).toBe("MISHKAT CAFE");
     for (const part of ["משקאת", "مشكاة", "MISHKAT CAFE"]) expect(PWA_DESCRIPTION).toContain(part);
   });
 
