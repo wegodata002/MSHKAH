@@ -1,6 +1,7 @@
 import { phoneKey } from "@/lib/customers/identity";
 import { isStaffRole, type StaffRole } from "@/lib/staff/types";
 import { isValidPinFormat, isWeakPin } from "@/lib/staff/pin";
+import { cleanOwnerName } from "@/lib/staff/device-owner";
 
 /** Admin "Staff" page requests (POST /api/admin/staff). */
 export type StaffAdminRequest =
@@ -13,6 +14,10 @@ export type StaffAdminRequest =
   | { action: "devices" }
   | { action: "rename-device"; deviceId: string; name: string }
   | { action: "revoke-device"; deviceId: string }
+  /** A courier: every open login ends (the code stays). */
+  | { action: "sign-out-everywhere"; id: string }
+  /** A worker's phones ("Whose phone is this?" name): every one of them is disconnected. */
+  | { action: "revoke-owner-devices"; ownerName: string }
   /** The waiters' QR (made the first time) / a new one that disconnects the QR devices. */
   | { action: "waiter-qr" }
   | { action: "rotate-waiter-qr" };
@@ -91,6 +96,15 @@ export function parseStaffAdminRequest(body: unknown): { ok: true; request: Staf
     case "revoke-device": {
       if (typeof input.deviceId !== "string" || !ID.test(input.deviceId)) return { ok: false, error: "ID" };
       return { ok: true, request: { action: "revoke-device", deviceId: input.deviceId } };
+    }
+    case "sign-out-everywhere": {
+      if (typeof input.id !== "string" || !ID.test(input.id)) return { ok: false, error: "ID" };
+      return { ok: true, request: { action: "sign-out-everywhere", id: input.id } };
+    }
+    case "revoke-owner-devices": {
+      const ownerName = cleanOwnerName(input.ownerName);
+      if (!ownerName) return { ok: false, error: "NAME" };
+      return { ok: true, request: { action: "revoke-owner-devices", ownerName } };
     }
     case "delete": {
       if (typeof input.id !== "string" || !ID.test(input.id)) return { ok: false, error: "ID" };

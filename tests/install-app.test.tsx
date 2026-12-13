@@ -412,3 +412,67 @@ describe("the banner, the link and the QR link", () => {
     expect(read("src/components/layout/footer.tsx")).toContain('variant="footer"');
   });
 });
+
+describe("Download the app in the admin and on the staff screen", async () => {
+  const lib = await import("@/lib/pwa/install");
+
+  it("each page installs its own app; each app remembers its own install", () => {
+    expect(lib.installAppKind({ hostname: "portal.mishkatcafe.dev", pathname: "/" })).toBe("admin");
+    expect(lib.installAppKind({ hostname: "localhost", pathname: "/admin/orders" })).toBe("admin");
+    expect(lib.installAppKind({ hostname: "localhost", pathname: "/staff" })).toBe("staff");
+    expect(lib.installAppKind({ hostname: "localhost", pathname: "/staff/join" })).toBe("staff");
+    expect(lib.installAppKind({ hostname: "mishkatcafe.dev", pathname: "/catalog" })).toBe("customer");
+    // Customers who installed before keep their flag.
+    expect(lib.installedStorageKey("customer")).toBe("mishkat-app-installed");
+    expect(new Set(["customer", "admin", "staff"].map((k) => lib.installedStorageKey(k as "customer")))).toHaveProperty("size", 3);
+  });
+
+  it("the staff screen: the button installs MISHKAT Staff (iPhone steps), in Arabic", async () => {
+    locale = "ar";
+    pathname = "/staff";
+    setDevice(UA.iphone);
+    const { InstallDialog, InstallAppLink } = await load();
+    render(
+      <>
+        <InstallAppLink variant="staff" />
+        <InstallDialog kind="staff" />
+      </>
+    );
+    const link = await screen.findByText("تنزيل التطبيق");
+    expect(link.closest("[data-install-link]")?.getAttribute("data-install-app")).toBe("staff");
+    fireEvent.click(link);
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.getAttribute("data-install-app")).toBe("staff");
+    expect(dialog.getAttribute("data-install-dialog")).toBe("ios");
+    expect(dialog.textContent).toContain("MISHKAT Staff");
+    expect(dialog.textContent).toContain("شاشة الطاقم تُفتح مباشرة");
+  });
+
+  it("admin: a computer installs MISHKAT Admin through the browser's own window", async () => {
+    locale = "en";
+    pathname = "/admin";
+    window.history.replaceState(null, "", "/admin");
+    setDevice(UA.windows);
+    const { InstallAppLink } = await load();
+    const offer = fakeInstallOffer("accepted");
+    render(<InstallAppLink variant="admin-menu" />);
+    act(() => void window.dispatchEvent(offer));
+    fireEvent.click(await screen.findByText("Download the app"));
+    await waitFor(() => expect(offer.prompt).toHaveBeenCalled());
+    await waitFor(() => expect(localStorage.getItem(lib.installedStorageKey("admin"))).toBe("1"));
+    // The customer app is a different app: not marked as installed.
+    expect(localStorage.getItem("mishkat-app-installed")).toBeNull();
+  });
+
+  it("hidden inside the installed admin / staff app; placed in the admin menu, sign-in page and staff screen", async () => {
+    pathname = "/staff";
+    setDevice(UA.android, { standalone: true });
+    const { InstallAppLink } = await load();
+    const view = render(<InstallAppLink variant="staff" />);
+    await act(async () => undefined);
+    expect(view.container.querySelector("[data-install-link]")).toBeNull();
+    expect(read("src/features/admin/admin-header.tsx")).toMatch(/<InstallAppLink\s+variant="admin-menu"/);
+    expect(read("src/features/auth/admin-login-form.tsx")).toContain('variant="login"');
+    expect(read("src/features/staff/staff-screen.tsx")).toContain('variant="staff"');
+  });
+});

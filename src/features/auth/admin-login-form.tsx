@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { StoreImage } from "@/components/brand/store-image";
 import { useT } from "@/components/providers/locale-provider";
 import { useSettings } from "@/hooks/useSettings";
+import { InstallAppLink } from "@/components/pwa/install-app-link";
 
 export function AdminLoginForm() {
   const t = useT();
@@ -188,6 +189,15 @@ export function AdminLoginForm() {
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : t("admin.signIn")}
             </Button>
           </form>
+          {/* A small link under the form: installs "MISHKAT Admin" (hidden inside the installed app). */}
+          <div className="mt-4 flex justify-center">
+            <InstallAppLink
+              variant="login"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm text-coffee/60 hover:text-turquoise dark:text-ivory/60"
+              iconClassName="h-4 w-4 shrink-0"
+              labelClassName=""
+            />
+          </div>
         </motion.div>
       </div>
     </div>

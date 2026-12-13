@@ -16,7 +16,7 @@ vi.mock("@/components/providers/locale-provider", async () => {
   const { UI_TRANSLATIONS_SEED } = await import("@/data/ui-translations-seed");
   const { ADMIN_TRANSLATIONS } = await import("@/data/admin-translations");
   const t = (key: string, fallback?: string) => UI_TRANSLATIONS_SEED[locale][key] ?? ADMIN_TRANSLATIONS[locale][key] ?? fallback ?? key;
-  return { useT: () => t, useLocale: () => ({ locale, dir: locale === "en" ? "ltr" : "rtl", t }) };
+  return { useT: () => t, useOptionalT: () => t, useLocale: () => ({ locale, dir: locale === "en" ? "ltr" : "rtl", t }) };
 });
 const adminFetch = vi.fn();
 vi.mock("@/lib/auth/client-admin-fetch", async (orig) => ({ ...(await orig<object>()), clientAdminFetch: (...args: unknown[]) => adminFetch(...args) }));
@@ -208,7 +208,7 @@ describe("pickup order from the staff screen", { timeout: 20_000 }, () => {
     );
     window.localStorage.setItem("mishkat-staff-tab", "new");
     const { StaffApp } = await import("@/features/staff/staff-app");
-    const { container } = render(<StaffApp deviceName="אייפד בר" onSignedOut={vi.fn()} />);
+    const { container } = render(<StaffApp device={{ name: "אייפד בר", ownerName: null, ownerSet: true }} onDeviceChange={vi.fn()} onSignedOut={vi.fn()} />);
     await waitFor(() => expect(container.querySelector('[data-order-kind="pickup"]')).not.toBeNull());
     expect(container.querySelectorAll("[data-order-kind]")).toHaveLength(2);
     expect(container.querySelector('[data-staff-tab="scan"]')).not.toBeNull();

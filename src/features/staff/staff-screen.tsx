@@ -7,12 +7,22 @@ import { AppLogo } from "@/components/brand/app-logo";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import { useLocale, useT } from "@/components/providers/locale-provider";
 import { cn } from "@/lib/utils";
-import { staffAudience, type StaffRole } from "@/lib/staff/types";
+import type { StaffRole } from "@/lib/staff/types";
+import { chooseStaffScreen } from "@/lib/staff/screen-choice";
+import { InstallAppLink } from "@/components/pwa/install-app-link";
+import { ScanStaffQr } from "@/features/staff/scan-staff-qr";
+import { useStaffKeepAlive } from "@/features/staff/use-staff-keep-alive";
+import type { DeviceOwnerState } from "@/features/staff/device-owner-dialog";
 import { CourierDeliveries } from "@/features/staff/courier-deliveries";
 import { StaffApp } from "@/features/staff/staff-app";
 
 type Member = { name: string; role: StaffRole; worksToday: boolean };
-type State = { kind: "checking" } | { kind: "pin" } | { kind: "in"; member: Member } | { kind: "device"; name: string };
+type State =
+  | { kind: "checking" }
+  | { kind: "pin" }
+  | { kind: "scan" }
+  | { kind: "in"; member: Member }
+  | { kind: "device"; device: DeviceOwnerState };
 
 const PIN_LENGTH = 4;
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "back"] as const;
@@ -140,60 +150,89 @@ function PinPad({ audience, onSignedIn }: { audience: StaffRole; onSignedIn: (me
 }
 
 /** Waiters: no code. This device is not connected yet — scan the waiters' QR in the work area. */
-function ScanWaiterQr() {
+function ScanWaiterQr({ onJoined }: { onJoined: () => void }) {
   const t = useT();
   return (
-    <div className="flex max-w-sm flex-col items-center text-center" data-waiter-scan-qr>
-      <QrCode className="h-12 w-12 text-turquoise" strokeWidth={1.5} />
-      <h1 className="mt-3 font-display text-xl font-bold text-dark-brown">{t("waiter.join.scanTitle")}</h1>
-      <p className="mt-2 text-sm text-coffee/65">{t("waiter.join.scanHint")}</p>
+    <div className="flex max-w-sm flex-col items-center gap-5 text-center" data-waiter-scan-qr>
+      <div className="flex flex-col items-center">
+        <QrCode className="h-12 w-12 text-turquoise" strokeWidth={1.5} />
+        <h1 className="mt-3 font-display text-xl font-bold text-dark-brown">{t("waiter.join.scanTitle")}</h1>
+        <p className="mt-2 text-sm text-coffee/65">{t("waiter.join.scanHint")}</p>
+      </div>
+      {/* Read the QR here: the installed app on iPhone has its own sign-in (the camera app opens Safari). */}
+      <ScanStaffQr onJoined={onJoined} />
     </div>
   );
 }
 
+type MeResponse = { member?: Member; device?: DeviceOwnerState };
+
 /**
  * /staff — couriers: the personal-code keypad, then their deliveries. Waiters (/staff?for=waiter): a
- * device that joined with the waiters' QR opens the tables screen; any other device is asked to scan
- * that QR (waiters have no code).
+ * device that joined with the waiters' QR opens the staff screen; any other device is asked to scan
+ * that QR (waiters have no code). /staff with no entrance (where the installed "MISHKAT Staff" app
+ * opens): whoever is signed in on this device, else the keypad and "Scan the staff QR".
+ * Signed in, it stays signed in: renewed on each day of use until 90 days with no use.
  */
 export function StaffScreen() {
   const t = useT();
   const { dir } = useLocale();
   const params = useSearchParams();
   const forParam = params.get("for");
-  // /staff and /staff?for=courier: the couriers' QR; /staff?for=waiter: the waiters' QR.
-  const audience = staffAudience(forParam);
   const [state, setState] = useState<State>({ kind: "checking" });
+  const [checkAgain, setCheckAgain] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     fetch("/api/staff/me", { cache: "no-store" })
-      .then(async (res) => (res.ok ? ((await res.json()) as { member?: Member; device?: { name: string } }) : null))
+      .then(async (res) => (res.ok ? ((await res.json()) as MeResponse) : null))
       .then((data) => {
         if (cancelled) return;
-        // Couriers: signed in with their code. Waiters: a connected device. Otherwise the start screen.
-        if (audience === "courier" && data?.member?.role === "courier") setState({ kind: "in", member: data.member });
-        else if (audience === "waiter" && data?.device) setState({ kind: "device", name: data.device.name });
-        else setState({ kind: "pin" });
+        const choice = chooseStaffScreen({ forParam, memberRole: data?.member?.role ?? null, hasDevice: Boolean(data?.device) });
+        if (choice === "courier" && data?.member) setState({ kind: "in", member: data.member });
+        else if (choice === "device" && data?.device) setState({ kind: "device", device: data.device });
+        else setState({ kind: choice === "scan" ? "scan" : "pin" });
       })
-      .catch(() => !cancelled && setState({ kind: "pin" }));
+      .catch(() => !cancelled && setState({ kind: forParam === "waiter" ? "scan" : "pin" }));
     return () => {
       cancelled = true;
     };
-  }, [audience]);
+  }, [forParam, checkAgain]);
 
-  const title = t(state.kind === "device" ? "staffApp.title" : audience === "waiter" ? "staff.title.waiter" : "staff.title.courier");
+  const signedOut = useCallback(() => setState({ kind: forParam === "waiter" ? "scan" : "pin" }), [forParam]);
+  const recheck = useCallback(() => {
+    setState({ kind: "checking" });
+    setCheckAgain((n) => n + 1);
+  }, []);
+
+  const title = t(
+    state.kind === "device" || (state.kind === "pin" && !forParam)
+      ? "staffApp.title"
+      : forParam === "waiter" || state.kind === "scan"
+        ? "staff.title.waiter"
+        : "staff.title.courier"
+  );
   const fullScreen = state.kind === "device" || state.kind === "in";
 
   return (
     <div dir={dir} className="flex min-h-dvh flex-col bg-cream" data-staff>
       <header className="flex items-center justify-between gap-3 px-4 pb-2 pt-[max(1rem,env(safe-area-inset-top))]">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <AppLogo size="sm" href={null} className="h-10 w-auto" />
-          <span className="font-display text-base font-bold text-dark-brown">{title}</span>
+          <span className="truncate font-display text-base font-bold text-dark-brown">{title}</span>
         </div>
-        <LanguageSwitcher compact />
+        <div className="flex shrink-0 items-center gap-1.5">
+          {/* Installs "MISHKAT Staff" (hidden inside the app). On a phone: the icon only. */}
+          <InstallAppLink
+            variant="staff"
+            className="flex h-10 items-center gap-1.5 rounded-full border border-beige-dark/30 px-3 text-sm font-medium text-dark-brown hover:bg-beige/40"
+            iconClassName="h-4 w-4 shrink-0 text-turquoise"
+            labelClassName="sr-only sm:not-sr-only"
+          />
+          <LanguageSwitcher compact />
+        </div>
       </header>
+      {state.kind === "in" || state.kind === "device" ? <KeepSignedIn onSignedOut={signedOut} /> : null}
       <main
         className={cn(
           "flex flex-1 flex-col items-center px-4 py-8",
@@ -204,16 +243,35 @@ export function StaffScreen() {
         {state.kind === "checking" ? (
           <Loader2 className="h-8 w-8 animate-spin text-turquoise" aria-label={t("staff.checking")} />
         ) : state.kind === "in" && state.member.role === "courier" ? (
-          <CourierDeliveries name={state.member.name} onSignedOut={() => setState({ kind: "pin" })} />
+          <CourierDeliveries name={state.member.name} onSignedOut={signedOut} />
         ) : state.kind === "device" ? (
           // Tables, today's orders, new order (StaffApp); the tables tab is <WaiterTables />.
-          <StaffApp deviceName={state.name} onSignedOut={() => setState({ kind: "pin" })} />
-        ) : audience === "waiter" ? (
-          <ScanWaiterQr />
+          <StaffApp
+            device={state.device}
+            onDeviceChange={(device) => setState({ kind: "device", device })}
+            onSignedOut={signedOut}
+          />
+        ) : state.kind === "scan" ? (
+          <ScanWaiterQr onJoined={recheck} />
         ) : (
-          <PinPad audience="courier" onSignedIn={(member) => setState({ kind: "in", member })} />
+          <div className="flex w-full flex-col items-center gap-8">
+            <PinPad audience="courier" onSignedIn={(member) => setState({ kind: "in", member })} />
+            {/* The staff app's start screen: waiters and the cafe tablet join here with the QR. */}
+            {forParam !== "courier" ? (
+              <div className="flex w-full max-w-sm flex-col items-center gap-2 border-t border-beige-dark/25 pt-6 text-center" data-staff-start-scan>
+                <p className="text-sm text-coffee/65">{t("staff.scanQr.hint")}</p>
+                <ScanStaffQr onJoined={recheck} />
+              </div>
+            ) : null}
+          </div>
         )}
       </main>
     </div>
   );
+}
+
+/** Renews the sign-in while the screen is used (see useStaffKeepAlive). */
+function KeepSignedIn({ onSignedOut }: { onSignedOut: () => void }) {
+  useStaffKeepAlive(onSignedOut);
+  return null;
 }

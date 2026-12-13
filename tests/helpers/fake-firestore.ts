@@ -103,6 +103,12 @@ export function createFakeFirestore() {
       return {
         // Auto ids look like real ones (letters and digits, 20 characters).
         doc: (id?: string) => docRef(name, id ?? `auto${String(++autoId).padStart(16, "0")}`),
+        async add(data: Data) {
+          assertNoUndefined(data, "");
+          const ref = docRef(name, `auto${String(++autoId).padStart(16, "0")}`);
+          await ref.set(data);
+          return ref;
+        },
         ...query(name, [], null, null),
       };
     },

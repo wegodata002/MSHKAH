@@ -13,6 +13,7 @@ import { ClubScanAdmin, type ScanTransport } from "@/features/admin/club-scan/cl
 import type { AdminFetchResult } from "@/lib/auth/client-admin-fetch";
 // The screen stays on through the tables tab (always mounted): useScreenWakeLock there.
 import { useWorkAlerts } from "@/features/staff/use-work-alerts";
+import { DeviceOwnerDialog, type DeviceOwnerState } from "@/features/staff/device-owner-dialog";
 import { PrintAlertStrip, StaffPrintAlertsProvider } from "@/features/print-alerts/print-alerts";
 
 export type StaffTab = "tables" | "orders" | "new" | "scan";
@@ -200,8 +201,19 @@ function TabButton({ tab, active, badge, onSelect, children }: { tab: StaffTab; 
  * checking in the background so new work still beeps. iPad / desktop: tabs in a side rail; phone: a
  * bottom bar.
  */
-export function StaffApp({ deviceName, onSignedOut }: { deviceName: string; onSignedOut: () => void }) {
+export function StaffApp({
+  device,
+  onDeviceChange,
+  onSignedOut,
+}: {
+  device: DeviceOwnerState;
+  onDeviceChange: (next: DeviceOwnerState) => void;
+  onSignedOut: () => void;
+}) {
   const t = useT();
+  const deviceName = device.name;
+  // "Whose phone is this?": asked once (until answered); also opened from the device name.
+  const [ownerOpen, setOwnerOpen] = useState(!device.ownerSet);
   const alerts = useWorkAlerts();
   const sentHere = useRef<Set<string>>(new Set());
   const [tab, setTab] = useState<StaffTab>("tables");
@@ -245,17 +257,39 @@ export function StaffApp({ deviceName, onSignedOut }: { deviceName: string; onSi
             </TabButton>
           ))}
         </div>
-        <p className="mt-2 hidden items-center justify-center gap-1 text-center text-[11px] text-coffee/60 md:flex" data-device-name>
+        <button
+          type="button"
+          onClick={() => setOwnerOpen(true)}
+          title={t("staff.owner.change")}
+          aria-label={`${deviceName} · ${t("staff.owner.change")}`}
+          className="mt-2 hidden w-full items-center justify-center gap-1 rounded-lg text-center text-[11px] text-coffee/60 hover:bg-beige/40 md:flex"
+          data-device-name
+        >
           <Tablet className="h-3.5 w-3.5" />
           {deviceName}
-        </p>
+        </button>
       </nav>
 
       <div className="min-w-0 flex-1 pb-28 md:pb-6">
-        <p className="mb-2 flex items-center gap-1 text-xs text-coffee/60 md:hidden" data-device-name>
+        <button
+          type="button"
+          onClick={() => setOwnerOpen(true)}
+          aria-label={`${deviceName} · ${t("staff.owner.change")}`}
+          className="mb-2 flex items-center gap-1 rounded-lg text-xs text-coffee/60 hover:text-turquoise md:hidden"
+          data-device-name
+        >
           <Tablet className="h-3.5 w-3.5" />
           {deviceName}
-        </p>
+        </button>
+        <DeviceOwnerDialog
+          open={ownerOpen}
+          current={device}
+          onClose={() => setOwnerOpen(false)}
+          onSaved={(next) => {
+            onDeviceChange(next);
+            setOwnerOpen(false);
+          }}
+        />
         {/* Printing does not work: above every tab, until it works again. */}
         <PrintAlertStrip className="mb-3" />
         {!alerts.soundReady && <SoundButton onEnable={alerts.enableSound} />}

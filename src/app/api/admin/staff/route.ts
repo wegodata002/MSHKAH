@@ -2,10 +2,17 @@ import { NextRequest } from "next/server";
 import { requireAdminOnly } from "@/lib/auth/verify-admin";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { parseStaffAdminRequest } from "@/lib/staff/admin-input";
-import { createStaff, deleteStaff, listStaff, setStaffPin, updateStaff } from "@/lib/staff/admin/store";
+import { createStaff, deleteStaff, listStaff, setStaffPin, signOutStaffEverywhere, updateStaff } from "@/lib/staff/admin/store";
 import { listCourierDeliveries } from "@/lib/couriers/admin/store";
 import { openDeliveryCount } from "@/lib/couriers/deliveries";
-import { getOrCreateWaiterJoinKey, listDevices, renameDevice, revokeDevice, rotateWaiterJoinKey } from "@/lib/staff/admin/devices";
+import {
+  getOrCreateWaiterJoinKey,
+  listDevices,
+  renameDevice,
+  revokeDevice,
+  revokeOwnerDevices,
+  rotateWaiterJoinKey,
+} from "@/lib/staff/admin/devices";
 import { waiterJoinUrl } from "@/lib/staff/waiter-join";
 import { qrStoreOrigin } from "@/lib/admin-qr-links";
 
@@ -51,6 +58,14 @@ export async function POST(request: NextRequest) {
       return result.code === "OPEN_DELIVERIES"
         ? Response.json({ error: result.code, code: result.code, open: result.open }, { status: 409 })
         : Response.json({ error: result.code, code: result.code }, { status: 404 });
+    }
+    // "Disconnect from all devices": a courier (by record) or a worker's phones (by the name given on them).
+    if (req.action === "sign-out-everywhere") {
+      const result = await signOutStaffEverywhere(db, { id: req.id, actor });
+      return result.ok ? Response.json({ ok: true, member: result.member }) : Response.json({ error: "NOT_FOUND", code: "NOT_FOUND" }, { status: 404 });
+    }
+    if (req.action === "revoke-owner-devices") {
+      return Response.json({ ok: true, disconnected: await revokeOwnerDevices(db, req.ownerName) });
     }
     if (req.action === "revoke-device") {
       const done = await revokeDevice(db, req.deviceId);

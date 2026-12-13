@@ -345,7 +345,7 @@ describe("the staff screen shell", () => {
     expect(app).toContain('hidden={tab !== "orders"}');
     expect(app).toContain('STAFF_TAB_KEY = "mishkat-staff-tab"');
     expect(app).toContain('role="tablist"');
-    expect(read("src/features/staff/staff-screen.tsx")).toContain("<StaffApp deviceName={state.name}");
+    expect(read("src/features/staff/staff-screen.tsx")).toContain("device={state.device}");
     // Couriers keep their own screen with the personal code.
     expect(read("src/features/staff/staff-screen.tsx")).toContain("<CourierDeliveries");
   });

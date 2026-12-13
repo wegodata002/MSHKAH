@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { detectPlatform, isInAppBrowser, isStandaloneDisplay, type InstallPlatform } from "@/lib/pwa/install";
+import { usePathname } from "next/navigation";
+import { detectPlatform, installAppKind, isInAppBrowser, isStandaloneDisplay, type InstallPlatform } from "@/lib/pwa/install";
+import type { PwaAppKind } from "@/lib/pwa/config";
 
 export type InstallEnv = {
   /** False until read in the browser (nothing install-related shows before that). */
@@ -12,6 +14,14 @@ export type InstallEnv = {
 };
 
 const SERVER_ENV: InstallEnv = { ready: false, platform: "desktop", inAppBrowser: false, standalone: false };
+
+/** Which app this page installs (store / admin / staff), read in the browser. */
+export function useInstallAppKind(): PwaAppKind {
+  const pathname = usePathname() ?? "/";
+  const [hostname, setHostname] = useState("");
+  useEffect(() => setHostname(window.location.hostname), []);
+  return installAppKind({ hostname, pathname });
+}
 
 /** Which device / browser, and whether the page runs inside the installed app. */
 export function useInstallEnv(): InstallEnv {

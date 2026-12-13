@@ -1,5 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { requireServerSecret } from "@/lib/server-secrets";
+import { STAFF_STAY_SIGNED_IN_SECONDS } from "@/lib/staff/renewal";
 
 /**
  * The waiters' QR: `<store>/staff/join?k=<secret>`, printed and kept in the work area only.
@@ -12,7 +13,8 @@ import { requireServerSecret } from "@/lib/server-secrets";
  * disconnects every device that joined with an older one.
  */
 export const WAITER_JOIN_KEY_DOC = "waiter";
-export const WAITER_DEVICE_TTL_SECONDS = 90 * 24 * 60 * 60;
+/** 90 days, renewed on each day of use (see renewal.ts). */
+export const WAITER_DEVICE_TTL_SECONDS = STAFF_STAY_SIGNED_IN_SECONDS;
 /** 24 random bytes → 32 base64url characters. */
 export const JOIN_KEY_PATTERN = /^[A-Za-z0-9_-]{32}$/;
 export const JOIN_RATE_LIMIT = { windowSeconds: 15 * 60, limit: 20 } as const;

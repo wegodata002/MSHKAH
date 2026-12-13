@@ -144,7 +144,7 @@ describe("waiter device", () => {
     const session = signDeviceSession({ deviceId: "Device00000001", sessionVersion: 3, now: NOW });
     expect(session.maxAgeSeconds).toBe(DEVICE_SESSION_TTL_SECONDS);
     expect(DEVICE_SESSION_TTL_SECONDS).toBe(90 * 24 * 60 * 60);
-    expect(readDeviceSession(session.value, NOW + 1000)).toEqual({ deviceId: "Device00000001", sessionVersion: 3 });
+    expect(readDeviceSession(session.value, NOW + 1000)).toEqual({ deviceId: "Device00000001", sessionVersion: 3, expiresAt: NOW + DEVICE_SESSION_TTL_SECONDS * 1000 });
     expect(readDeviceSession(session.value, NOW + DEVICE_SESSION_TTL_SECONDS * 1000)).toBeNull();
 
     const parts = session.value.split(".");
@@ -219,7 +219,7 @@ describe("wiring", () => {
     const screen = read("src/features/staff/staff-screen.tsx");
     expect(screen).toContain("<WaiterTables");
     expect(screen).toContain('kind: "device"');
-    expect(screen).toContain("<ScanWaiterQr />");
+    expect(screen).toContain("<ScanWaiterQr onJoined={recheck} />");
     expect(screen).toContain('<PinPad audience="courier"');
     expect(screen).not.toMatch(/PairDevice|data-pair-link/);
     expect(read("src/features/admin/staff-admin.tsx")).toContain("<StaffDevicesSection");
