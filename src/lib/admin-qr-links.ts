@@ -1,6 +1,6 @@
 import { getPublicStoreOrigin } from "@/lib/domains/host-routing";
 
-export type AdminQrLinkId = "menu" | "club" | "couriers";
+export type AdminQrLinkId = "menu" | "club" | "app" | "couriers";
 
 export type AdminQrLink = {
   id: AdminQrLinkId;
@@ -34,7 +34,7 @@ export function qrStoreOrigin(): string {
 }
 
 /**
- * Single source for Admin QR cards: "Menu", "Join the club", and the couriers' sign-in QR. The
+ * Single source for Admin QR cards: "Menu", "Join the club", "Download the app", and the couriers' sign-in QR. The
  * waiters' QR carries a secret and is drawn by its own admin-only card (waiter-qr-card.tsx). Override the store link with
  * NEXT_PUBLIC_QR_LINK_2 (menu = /catalog, club = /club). The old "Order" card (store home page) was
  * dropped: it opened the same menu; printed copies keep working since the home page stays.
@@ -57,6 +57,13 @@ export function getAdminQrLinks(): AdminQrLink[] {
       nameKey: "admin.qr.clubName",
       url: `${store}/club`,
       filename: "mishkah-qr-club.png",
+    },
+    {
+      // "Download the app": opens the store with the install window open (iPhone steps / Install).
+      id: "app",
+      nameKey: "admin.qr.appName",
+      url: `${store}/?install=1`,
+      filename: "mishkah-qr-app.png",
     },
     {
       // Staff only: opens the personal-code keypad; nothing is shown without a valid code.

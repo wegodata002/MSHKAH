@@ -6,8 +6,12 @@ describe("admin QR links", () => {
   it("exposes the public links (menu, join the club) and the staff sign-in links from a single config", () => {
     const links = getAdminQrLinks();
     // The waiters' QR carries a secret: drawn by its own admin-only card, not from this list.
-    expect(links.map((l) => l.id)).toEqual(["menu", "club", "couriers"]);
-    const [menu, club, couriers] = links;
+    expect(links.map((l) => l.id)).toEqual(["menu", "club", "app", "couriers"]);
+    const [menu, club, app, couriers] = links;
+    // "Download the app": the store home with the install window open.
+    expect(app?.url).toBe(menu?.url.replace(/\/catalog$/, "/?install=1"));
+    expect(app?.nameKey).toBe("admin.qr.appName");
+    expect(app?.filename).toBe("mishkah-qr-app.png");
     expect(couriers?.url).toBe(menu?.url.replace(/\/catalog$/, "/staff?for=courier"));
     expect(couriers?.nameKey).toBe("admin.qr.couriersName");
     expect(menu?.nameKey).toBe("admin.qr.menuPageName");

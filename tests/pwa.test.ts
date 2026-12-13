@@ -8,6 +8,7 @@ import {
   PWA_START_URL,
   PWA_SW_VERSION,
 } from "@/lib/pwa/config";
+import { buildPwaManifest } from "@/lib/pwa/manifest";
 
 describe("PWA setup", () => {
   it("uses customer menu as start URL", () => {
@@ -22,23 +23,22 @@ describe("PWA setup", () => {
   });
 
   it("manifest defines standalone app name", () => {
-    expect(PWA_APP_NAME).toBe("Mishkat Cafe");
-    expect(PWA_SHORT_NAME).toBe("Mishkat");
+    expect(PWA_APP_NAME).toBe("MISHKAT CAFE");
+    expect(PWA_SHORT_NAME).toBe("MISHKAT CAFE");
     expect(PWA_ICONS.favicon).toBe("/favicon.ico");
-    expect(PWA_ICONS.icon192).toBe("/icon-192.png");
-    expect(PWA_ICONS.icon512).toBe("/icon-512.png");
+    expect(PWA_ICONS.icon192).toBe("/icons/app-192.png");
+    expect(PWA_ICONS.icon512).toBe("/icons/app-512.png");
     expect(PWA_START_URL).toBe("/");
-    const manifest = readFileSync(resolve(process.cwd(), "src/app/manifest.ts"), "utf8");
-    expect(manifest).toMatch(/display:\s*"standalone"/);
-    expect(manifest).toMatch(/PWA_APP_NAME/);
-    expect(manifest).toMatch(/PWA_ICONS\.icon192/);
-    expect(manifest).toMatch(/PWA_ICONS\.icon512/);
-    expect(manifest).toMatch(/purpose:\s*"maskable"/);
+    const manifest = buildPwaManifest("customer");
+    expect(manifest.display).toBe("standalone");
+    expect(manifest.name).toBe(PWA_APP_NAME);
+    expect(manifest.icons?.map((i) => i.src)).toEqual([PWA_ICONS.icon192, PWA_ICONS.icon512, PWA_ICONS.maskable512]);
+    expect(manifest.icons?.some((i) => i.purpose === "maskable")).toBe(true);
   });
 
   it("layout registers PWA manager without changing admin routes", () => {
     const layout = readFileSync(resolve(process.cwd(), "src/app/layout.tsx"), "utf8");
     expect(layout).toMatch(/PwaManager/);
-    expect(layout).toMatch(/appleWebApp/);
+    expect(layout).toContain('pwaAppMetadata("customer")');
   });
 });

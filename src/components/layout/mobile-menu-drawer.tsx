@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { ClipboardList, Heart, Home, Info, LayoutGrid, Phone, Star, Tag, X, type LucideIcon } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
+import { InstallAppLink } from "@/components/pwa/install-app-link";
 import { useLocale, useT } from "@/components/providers/locale-provider";
 import { useFavorites } from "@/hooks/useFavorites";
 import { useActiveOrderCount } from "@/lib/orders/my-order-views";
@@ -145,6 +146,15 @@ export function MobileMenuDrawer({ open, onClose }: { open: boolean; onClose: ()
                   <Phone className="h-5 w-5 shrink-0 text-turquoise" strokeWidth={1.75} />
                   <span className="flex-1">{t("nav.contact")}</span>
                 </Link>
+              </li>
+              {/* Hidden inside the installed app (the link renders nothing then). */}
+              <li>
+                <InstallAppLink
+                  variant="menu"
+                  onClick={onClose}
+                  className={cn(row, "text-dark-brown hover:bg-cream")}
+                  iconClassName="h-5 w-5 shrink-0 text-turquoise"
+                />
               </li>
             </ul>
             {/* The language is chosen from the round button in the header (not here any more). */}

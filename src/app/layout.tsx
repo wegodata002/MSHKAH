@@ -25,7 +25,7 @@ import { CheckoutFab } from "@/features/cart/checkout-fab";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { PwaManager } from "@/components/pwa/pwa-manager";
 import { BrandSplash } from "@/components/brand/brand-splash";
-import { PWA_APP_NAME, PWA_ICONS } from "@/lib/pwa/config";
+import { pwaAppMetadata } from "@/lib/pwa/metadata";
 import "./globals.css";
 
 const inter = Inter({
@@ -86,22 +86,10 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
   title: DEFAULT_SITE_TITLE,
   description: DEFAULT_SITE_DESCRIPTION,
-  applicationName: PWA_APP_NAME,
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "default",
-    title: PWA_APP_NAME,
-  },
+  // Name and icons of the installed app (iPhone reads these tags); admin and /staff override them.
+  ...pwaAppMetadata("customer"),
   formatDetection: {
     telephone: false,
-  },
-  icons: {
-    icon: [
-      { url: PWA_ICONS.favicon, sizes: "48x48" },
-      { url: PWA_ICONS.icon192, sizes: "192x192", type: "image/png" },
-      { url: PWA_ICONS.icon512, sizes: "512x512", type: "image/png" },
-    ],
-    apple: [{ url: PWA_ICONS.appleTouch, sizes: "180x180", type: "image/png" }],
   },
   openGraph: {
     title: DEFAULT_SITE_TITLE,
