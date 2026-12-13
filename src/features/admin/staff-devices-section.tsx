@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, Loader2, Pencil, QrCode, Tablet, Unplug, X } from "lucide-react";
+import { Check, Loader2, Pencil, QrCode, Tablet, Unplug, UserRound, X } from "lucide-react";
 import { useT } from "@/components/providers/locale-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { clientAdminFetch } from "@/lib/auth/client-admin-fetch";
 import type { StaffDeviceView } from "@/lib/staff/device";
 import { isActiveNow, sortDevicesByActivity } from "@/lib/staff/device-list";
+import { distinctOwners, sameOwner } from "@/lib/staff/device-owner";
 
 function dateTime(iso: string | null): string {
   if (!iso) return "—";
@@ -29,6 +30,8 @@ export function StaffDevicesSection() {
   /** "New QR": asks first — every device is disconnected and the printed QR stops working. */
   const [confirmQr, setConfirmQr] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  /** "Disconnect from all devices" of one worker: asks first. */
+  const [confirmOwner, setConfirmOwner] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const result = await clientAdminFetch<{ devices: StaffDeviceView[] }>("/api/admin/staff", { action: "devices" });
@@ -60,6 +63,21 @@ export function StaffDevicesSection() {
       await load();
     } else setError(t("admin.staff.error.generic"));
   };
+
+  const revokeOwner = async (ownerName: string) => {
+    setBusy(`owner:${ownerName}`);
+    setError(null);
+    setNotice(null);
+    const result = await clientAdminFetch<{ disconnected: number }>("/api/admin/staff", { action: "revoke-owner-devices", ownerName });
+    setBusy(null);
+    setConfirmOwner(null);
+    if (result.ok && result.data) {
+      setNotice(t("admin.devices.workerDisconnected").replace("{n}", String(result.data.disconnected)).replace("{name}", ownerName));
+      await load();
+    } else setError(t("admin.staff.error.generic"));
+  };
+
+  const owners = distinctOwners((devices ?? []).map((d) => d.ownerName));
 
   const rename = async () => {
     if (!editing) return;
@@ -118,6 +136,49 @@ export function StaffDevicesSection() {
         )}
       </div>
 
+      {/* By worker ("Whose phone is this?"): every phone of one worker at once. */}
+      {owners.length > 0 ? (
+        <div className="space-y-2 rounded-2xl border border-beige-dark/20 p-4 dark:border-white/10" data-devices-by-worker>
+          <div>
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-dark-brown">
+              <UserRound className="h-4 w-4 text-turquoise" />
+              {t("admin.devices.byWorker")}
+            </h3>
+            <p className="mt-0.5 text-xs text-coffee/60">{t("admin.devices.byWorkerHint")}</p>
+          </div>
+          <ul className="divide-y divide-beige-dark/15 dark:divide-white/10">
+            {owners.map((owner) => {
+              const count = (devices ?? []).filter((d) => sameOwner(d.ownerName, owner)).length;
+              return (
+                <li key={owner} className="flex flex-wrap items-center justify-between gap-2 py-2" data-devices-worker={owner}>
+                  <span className="text-sm text-dark-brown">
+                    <span className="font-semibold">{owner}</span>{" "}
+                    <span className="text-xs text-coffee/60">· {t("admin.devices.workerCount").replace("{n}", String(count))}</span>
+                  </span>
+                  {confirmOwner === owner ? (
+                    <span className="flex flex-wrap items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-sm text-red-800 dark:border-red-400/30 dark:bg-red-500/10 dark:text-red-200" role="alert">
+                      {t("admin.devices.signOutWorkerConfirm").replace("{name}", owner)}
+                      <Button type="button" size="sm" className="bg-red-700 text-white hover:bg-red-800" disabled={busy === `owner:${owner}`} onClick={() => void revokeOwner(owner)} data-devices-worker-confirm>
+                        {busy === `owner:${owner}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Unplug className="h-3.5 w-3.5" />}
+                        {t("admin.staff.confirmDisconnect")}
+                      </Button>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => setConfirmOwner(null)}>
+                        {t("admin.staff.cancel")}
+                      </Button>
+                    </span>
+                  ) : (
+                    <Button type="button" size="sm" variant="outline" className="border-red-200 text-red-700 dark:border-red-400/40 dark:text-red-300" onClick={() => setConfirmOwner(owner)} data-devices-worker-disconnect>
+                      <Unplug className="h-3.5 w-3.5" />
+                      {t("admin.staff.signOutAll")}
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
+
       {devices === null ? (
         <Loader2 className="h-5 w-5 animate-spin text-turquoise" />
       ) : devices.length > 0 ? (
@@ -153,6 +214,11 @@ export function StaffDevicesSection() {
                           {t("admin.devices.activeNow")}
                         </span>
                       )}
+                    </p>
+                    <p className="text-xs text-coffee/60" data-device-owner={device.ownerName ?? (device.ownerSet ? "shared" : "unknown")}>
+                      {device.ownerName
+                        ? t("admin.devices.ownerOf").replace("{name}", device.ownerName)
+                        : t(device.ownerSet ? "admin.devices.shared" : "admin.devices.ownerUnknown")}
                     </p>
                     <p className="text-xs text-coffee/60">
                       {t(device.source === "qr" ? "admin.devices.viaQr" : "admin.devices.viaCode")} ·{" "}

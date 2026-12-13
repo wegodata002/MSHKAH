@@ -1,3 +1,6 @@
+import { isPortalHost } from "@/lib/domains/host-routing";
+import type { PwaAppKind } from "@/lib/pwa/config";
+
 /**
  * "Download the app" decisions — plain functions (no React), so they can be tested.
  *
@@ -8,6 +11,16 @@
  */
 
 export type InstallPlatform = "ios" | "android" | "desktop";
+
+/**
+ * Which app this page installs: the admin (portal. or /admin), the staff screen (/staff: couriers,
+ * waiters, the cafe tablet), otherwise the store. Each has its own name, icon and manifest.
+ */
+export function installAppKind(input: { hostname: string; pathname: string }): PwaAppKind {
+  if (isPortalHost(input.hostname) || input.pathname === "/admin" || input.pathname.startsWith("/admin/")) return "admin";
+  if (input.pathname === "/staff" || input.pathname.startsWith("/staff/")) return "staff";
+  return "customer";
+}
 
 /** What the install window shows. */
 export type InstallMode = "prompt" | "ios" | "in-app" | "manual" | "installed";
@@ -22,6 +35,11 @@ export const INSTALL_STORAGE = {
   /** The browser said the app was installed (Android / computer; iPhone never tells). */
   installed: "mishkat-app-installed",
 } as const;
+
+/** "Installed" is kept per app (the store's key stays as it was). */
+export function installedStorageKey(kind: PwaAppKind): string {
+  return kind === "customer" ? INSTALL_STORAGE.installed : `${INSTALL_STORAGE.installed}-${kind}`;
+}
 
 export const INSTALL_BANNER_MIN_VISITS = 2;
 export const INSTALL_BANNER_SNOOZE_DAYS = 30;

@@ -1,7 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { INSTALL_STORAGE } from "@/lib/pwa/install";
+import { installAppKind, installedStorageKey } from "@/lib/pwa/install";
+import type { PwaAppKind } from "@/lib/pwa/config";
 
 /**
  * One shared install state for the banner, the menu / footer link and the window. The browser's
@@ -23,14 +24,29 @@ declare global {
 type InstallState = {
   /** The browser's install offer, kept until used (Android / computer). */
   deferred: BeforeInstallPromptEvent | null;
-  /** The browser said the app was installed (now or on an earlier visit). */
-  installed: boolean;
+  /**
+   * Per app, the browser said it was installed (now or on an earlier visit). Per app: the store and
+   * the staff screen share an address, and one being installed says nothing about the other.
+   */
+  installed: Record<PwaAppKind, boolean>;
   dialogOpen: boolean;
 };
 
-let state: InstallState = { deferred: null, installed: false, dialogOpen: false };
+const NONE_INSTALLED: Record<PwaAppKind, boolean> = { customer: false, admin: false, staff: false };
+let state: InstallState = { deferred: null, installed: NONE_INSTALLED, dialogOpen: false };
 const listeners = new Set<() => void>();
-const SERVER_STATE: InstallState = { deferred: null, installed: false, dialogOpen: false };
+const SERVER_STATE: InstallState = { deferred: null, installed: NONE_INSTALLED, dialogOpen: false };
+
+/** The app of the page open now (the browser's offer and "installed" are about that app). */
+function pageKind(): PwaAppKind {
+  return installAppKind({ hostname: window.location.hostname, pathname: window.location.pathname });
+}
+
+function markInstalled(kind: PwaAppKind, installed: boolean) {
+  if (installed) safeStorage()?.setItem(installedStorageKey(kind), "1");
+  else safeStorage()?.removeItem(installedStorageKey(kind));
+  return { ...state.installed, [kind]: installed };
+}
 
 function set(patch: Partial<InstallState>) {
   state = { ...state, ...patch };
@@ -46,17 +62,20 @@ function safeStorage(): Storage | null {
 }
 
 if (typeof window !== "undefined") {
-  state.installed = safeStorage()?.getItem(INSTALL_STORAGE.installed) === "1";
+  const stored = safeStorage();
+  state.installed = {
+    customer: stored?.getItem(installedStorageKey("customer")) === "1",
+    admin: stored?.getItem(installedStorageKey("admin")) === "1",
+    staff: stored?.getItem(installedStorageKey("staff")) === "1",
+  };
   window.addEventListener("beforeinstallprompt", (event) => {
     // Our own banner / button asks instead of the browser's bar at the bottom.
     event.preventDefault();
     // Offered again = not installed (anymore): an uninstalled app is offered again.
-    safeStorage()?.removeItem(INSTALL_STORAGE.installed);
-    set({ deferred: event, installed: false });
+    set({ deferred: event, installed: markInstalled(pageKind(), false) });
   });
   window.addEventListener("appinstalled", () => {
-    safeStorage()?.setItem(INSTALL_STORAGE.installed, "1");
-    set({ deferred: null, installed: true, dialogOpen: false });
+    set({ deferred: null, installed: markInstalled(pageKind(), true), dialogOpen: false });
   });
 }
 
@@ -87,8 +106,7 @@ export async function runInstallPrompt(): Promise<boolean> {
     await event.prompt();
     const choice = await event.userChoice;
     if (choice.outcome === "accepted") {
-      safeStorage()?.setItem(INSTALL_STORAGE.installed, "1");
-      set({ installed: true, dialogOpen: false });
+      set({ installed: markInstalled(pageKind(), true), dialogOpen: false });
     }
   } catch {
     return false;

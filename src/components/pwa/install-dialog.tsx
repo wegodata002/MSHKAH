@@ -9,7 +9,19 @@ import { useLocale, useT } from "@/components/providers/locale-provider";
 import { closeInstallDialog, runInstallPrompt, useInstallState } from "@/components/pwa/install-store";
 import { useInstallEnv } from "@/components/pwa/use-install-env";
 import { installMode, INSTALL_QUERY_PARAM } from "@/lib/pwa/install";
-import { PWA_APP_NAME, PWA_ICONS } from "@/lib/pwa/config";
+import { PWA_APPS, type PwaAppKind } from "@/lib/pwa/config";
+
+/** The window's intro and "already in the app" text per app. */
+const INTRO_KEY: Record<PwaAppKind, string> = {
+  customer: "pwa.app.dialogIntro",
+  admin: "pwa.app.dialogIntroAdmin",
+  staff: "pwa.app.dialogIntroStaff",
+};
+const INSTALLED_KEY: Record<PwaAppKind, string> = {
+  customer: "pwa.app.installedHint",
+  admin: "pwa.app.installedHintOther",
+  staff: "pwa.app.installedHintOther",
+};
 
 /** iOS's own blue, so the drawn buttons look like the ones on the phone. */
 const IOS_BLUE = "#0A84FF";
@@ -32,12 +44,14 @@ function IosStep({ n, title, hint, children }: { n: number; title: string; hint?
 }
 
 /**
- * "Download the app": Android / computer → the browser's install window (Install button);
+ * "Download the app" for one of the three apps (store, admin, staff screen): Android / computer → the browser's install window (Install button);
  * iPhone / iPad → three drawn steps; WhatsApp / Instagram browser → open in the browser + copy link;
  * no install offer from the browser → where to find it in the browser menu.
  */
-export function InstallDialog() {
+export function InstallDialog({ kind = "customer" }: { kind?: PwaAppKind }) {
   const t = useT();
+  const app = PWA_APPS[kind];
+  const withApp = (key: string) => t(key).replaceAll("{app}", app.name);
   const { dir } = useLocale();
   const { dialogOpen, deferred } = useInstallState();
   const env = useInstallEnv();
@@ -65,17 +79,18 @@ export function InstallDialog() {
         className="max-w-sm gap-5 overflow-y-auto border-beige-dark/25 text-start"
         style={{ backgroundColor: "var(--color-warm-white)" }}
         data-install-dialog={mode}
+        data-install-app={kind}
       >
         <div className="flex items-center gap-3 pe-8">
-          <Image src={PWA_ICONS.appleTouch} alt="" width={56} height={56} unoptimized priority className="h-14 w-14 shrink-0 rounded-[14px] shadow-soft" />
+          <Image src={app.icons.appleTouch} alt="" width={56} height={56} unoptimized priority className="h-14 w-14 shrink-0 rounded-[14px] shadow-soft" />
           <div className="min-w-0">
             <DialogTitle className="text-lg leading-snug">{title}</DialogTitle>
-            <p className="text-xs font-semibold tracking-wide text-coffee/60" dir="ltr">{PWA_APP_NAME}</p>
+            <p className="text-xs font-semibold tracking-wide text-coffee/60" dir="ltr">{app.name}</p>
           </div>
         </div>
 
         {mode === "installed" ? (
-          <DialogDescription className="text-coffee/75">{t("pwa.app.installedHint")}</DialogDescription>
+          <DialogDescription className="text-coffee/75">{withApp(INSTALLED_KEY[kind])}</DialogDescription>
         ) : mode === "in-app" ? (
           <>
             <DialogDescription className="text-coffee/75">{t("pwa.app.inAppHint")}</DialogDescription>
@@ -86,7 +101,7 @@ export function InstallDialog() {
           </>
         ) : (
           <>
-            <DialogDescription className="text-coffee/75">{t("pwa.app.dialogIntro")}</DialogDescription>
+            <DialogDescription className="text-coffee/75">{withApp(INTRO_KEY[kind])}</DialogDescription>
             {mode === "prompt" ? (
               <Button variant="turquoise" onClick={() => void runInstallPrompt()} data-install-run>
                 <Download className="h-4 w-4" />
@@ -103,7 +118,7 @@ export function InstallDialog() {
                   <SquarePlus className="h-5 w-5 shrink-0" strokeWidth={1.75} />
                 </IosStep>
                 <IosStep n={3} title={t("pwa.app.iosStep3")}>
-                  <span className="flex-1 text-sm font-semibold" dir="ltr">{PWA_APP_NAME}</span>
+                  <span className="flex-1 text-sm font-semibold" dir="ltr">{app.name}</span>
                   <span className="text-sm font-semibold" style={{ color: IOS_BLUE }}>{t("pwa.app.iosAddWord")}</span>
                 </IosStep>
               </ol>
@@ -115,9 +130,9 @@ export function InstallDialog() {
                 </li>
                 <li className="flex items-start gap-3">
                   <MonitorDown className="mt-0.5 h-5 w-5 shrink-0 text-turquoise" />
-                  <span>{t("pwa.app.manualDesktop")}</span>
+                  <span>{withApp("pwa.app.manualDesktop")}</span>
                 </li>
-                <li className="text-xs text-coffee/65">{t("pwa.app.manualInstalled")}</li>
+                <li className="text-xs text-coffee/65">{withApp("pwa.app.manualInstalled")}</li>
               </ul>
             )}
           </>

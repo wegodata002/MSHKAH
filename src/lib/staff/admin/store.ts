@@ -85,6 +85,26 @@ export async function updateStaff(
   });
 }
 
+/**
+ * "Sign out from all devices": every open login of this member ends at once (the next check on
+ * each phone finds an old version); the code stays the same, so they can sign in again with it.
+ */
+export async function signOutStaffEverywhere(db: Firestore, input: { id: string; actor: string }): Promise<StaffWriteResult> {
+  const ref = staffCol(db).doc(input.id);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return { ok: false as const, code: "NOT_FOUND" as const };
+    const current = snap.data() as StaffMemberDoc;
+    const patch: Partial<StaffMemberDoc> = {
+      sessionVersion: (current.sessionVersion ?? 1) + 1,
+      updatedAt: new Date().toISOString(),
+      updatedBy: input.actor,
+    };
+    tx.update(ref, patch);
+    return { ok: true as const, member: toStaffView(ref.id, { ...current, ...patch }) };
+  });
+}
+
 /** New code: replaces the old one and ends every open login of this member. */
 export async function setStaffPin(db: Firestore, input: { id: string; pin: string; actor: string }): Promise<StaffWriteResult> {
   const pinHash = hashPin(input.pin);

@@ -35,12 +35,13 @@ describe("personal code", () => {
 describe("staff login cookie (12 hours)", () => {
   const now = Date.parse("2026-11-26T08:00:00Z");
 
-  it("round-trips, expires after 12 hours", () => {
+  it("round-trips, lasts 90 days (renewed on use, see staff-stay-signed-in tests)", () => {
     const { value, maxAgeSeconds } = signStaffSession({ staffId: "StaffAbc123", sessionVersion: 3, now });
     expect(maxAgeSeconds).toBe(STAFF_SESSION_TTL_SECONDS);
-    expect(STAFF_SESSION_TTL_SECONDS).toBe(12 * 60 * 60);
-    expect(readStaffSession(value, now + 1000)).toEqual({ staffId: "StaffAbc123", sessionVersion: 3 });
-    expect(readStaffSession(value, now + 12 * 3600 * 1000 + 1)).toBeNull();
+    expect(STAFF_SESSION_TTL_SECONDS).toBe(90 * 24 * 60 * 60);
+    expect(readStaffSession(value, now + 1000)).toEqual({ staffId: "StaffAbc123", sessionVersion: 3, expiresAt: now + STAFF_SESSION_TTL_SECONDS * 1000 });
+    expect(readStaffSession(value, now + 12 * 3600 * 1000 + 1)).not.toBeNull();
+    expect(readStaffSession(value, now + STAFF_SESSION_TTL_SECONDS * 1000 + 1)).toBeNull();
   });
 
   it("rejects anything changed, and never passes as a club cookie or a tracking link", () => {
@@ -125,8 +126,8 @@ describe("sign-in with the code", () => {
   it("the screen sends its entrance and never names the other role", () => {
     const screen = readFileSync(resolve(process.cwd(), "src/features/staff/staff-screen.tsx"), "utf8");
     expect(screen).toContain("JSON.stringify({ pin: code, for: audience })");
-    expect(screen).toContain('audience === "courier" && data?.member?.role === "courier"');
-    expect(screen).toContain('audience === "waiter" && data?.device');
+    // Which screen: lib/staff/screen-choice.ts (tested in staff-stay-signed-in).
+    expect(screen).toContain("chooseStaffScreen({ forParam, memberRole: data?.member?.role ?? null, hasDevice: Boolean(data?.device) })");
     expect(screen).not.toMatch(/WRONG_ROLE|wrongRole/);
     const ui = readFileSync(resolve(process.cwd(), "src/data/ui-translations-seed.ts"), "utf8");
     expect(ui).not.toContain("staff.wrongRole");

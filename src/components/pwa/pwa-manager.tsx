@@ -9,7 +9,7 @@ import { isPortalHost, isMenuHost } from "@/lib/domains/host-routing";
 import { InstallDialog } from "@/components/pwa/install-dialog";
 import { startInstall } from "@/components/pwa/install-app-link";
 import { openInstallDialog, useInstallState } from "@/components/pwa/install-store";
-import { useInstallEnv } from "@/components/pwa/use-install-env";
+import { useInstallAppKind, useInstallEnv } from "@/components/pwa/use-install-env";
 import {
   INSTALL_QUERY_PARAM,
   INSTALL_STORAGE,
@@ -41,10 +41,13 @@ export function PwaManager() {
   const t = useT();
   const pathname = usePathname() ?? "/";
   const env = useInstallEnv();
+  const kind = useInstallAppKind();
   const { deferred, installed } = useInstallState();
   const [updateReady, setUpdateReady] = useState(false);
-  // The store's own address only (the admin and the menu screen install through the browser).
+  // The store's own address: the banner (store only). The install window: every address but the
+  // menu screen (the admin and the staff screen have their own "Download the app" buttons).
   const [storeHost, setStoreHost] = useState(false);
+  const [installHost, setInstallHost] = useState(false);
   const [visits, setVisits] = useState(0);
   const [dismissedAt, setDismissedAt] = useState<number | null>(null);
   const registrationRef = useRef<ServiceWorkerRegistration | null>(null);
@@ -53,6 +56,7 @@ export function PwaManager() {
     const host = window.location.hostname;
     const onStore = !isPortalHost(host) && !isMenuHost(host);
     setStoreHost(onStore);
+    setInstallHost(!isMenuHost(host));
     if (!onStore) return;
     setVisits(countVisit());
     setDismissedAt(readStoredNumber(storage("local")?.getItem(INSTALL_STORAGE.dismissedAt) ?? null));
@@ -60,13 +64,13 @@ export function PwaManager() {
 
   // ?install=1 (the "Download the app" QR): open the window, then drop the parameter.
   useEffect(() => {
-    if (!env.ready || !storeHost) return;
+    if (!env.ready || !installHost) return;
     const url = new URL(window.location.href);
     if (!url.searchParams.has(INSTALL_QUERY_PARAM)) return;
     url.searchParams.delete(INSTALL_QUERY_PARAM);
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
     openInstallDialog();
-  }, [env.ready, storeHost]);
+  }, [env.ready, installHost]);
 
   useEffect(() => {
     if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
@@ -141,10 +145,11 @@ export function PwaManager() {
 
   const showInstall =
     storeHost &&
+    kind === "customer" &&
     env.ready &&
     shouldShowInstallBanner({
       standalone: env.standalone,
-      installed,
+      installed: installed.customer,
       platform: env.platform,
       inAppBrowser: env.inAppBrowser,
       canPrompt: Boolean(deferred),
@@ -156,7 +161,7 @@ export function PwaManager() {
 
   return (
     <>
-      {storeHost ? <InstallDialog /> : null}
+      {installHost ? <InstallDialog kind={kind} /> : null}
       {updateReady || showInstall ? (
         <div data-pwa-install className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--mobile-bottom-nav-height)+env(safe-area-inset-bottom,0px)+0.75rem)] z-[95] flex justify-center px-4 print:hidden lg:bottom-6 max-lg:[body:has([data-cart-fab])_&]:bottom-[calc(var(--mobile-bottom-nav-height)+env(safe-area-inset-bottom,0px)+4.75rem)] lg:[body:has([data-cart-fab])_&]:bottom-24 [body:has([data-unsaved-bar])_&]:hidden">
           <div className="pointer-events-auto flex w-full max-w-md flex-col gap-2">

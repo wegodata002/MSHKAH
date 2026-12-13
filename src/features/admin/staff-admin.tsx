@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Bike, KeyRound, Loader2, Pencil, Plus, Shuffle, Trash2, UtensilsCrossed } from "lucide-react";
+import { Bike, KeyRound, Loader2, Pencil, Plus, Shuffle, Trash2, Unplug, UtensilsCrossed } from "lucide-react";
 import { useT } from "@/components/providers/locale-provider";
 import { BidiText } from "@/components/ui/bidi-text";
 import { Button } from "@/components/ui/button";
@@ -192,6 +192,23 @@ export function StaffAdmin() {
     setDeleting(member);
   };
 
+  // "Disconnect from all devices" (a courier): asks first; the code stays the same.
+  const [signingOut, setSigningOut] = useState<StaffMemberView | null>(null);
+  const [signOutBusy, setSignOutBusy] = useState(false);
+  const confirmSignOut = async () => {
+    if (!signingOut) return;
+    setSignOutBusy(true);
+    const result = await clientAdminFetch<{ member: StaffMemberView }>("/api/admin/staff", { action: "sign-out-everywhere", id: signingOut.id });
+    setSignOutBusy(false);
+    const member = signingOut;
+    setSigningOut(null);
+    setNotice(
+      result.ok
+        ? { text: t("admin.staff.signedOutAll").replace("{name}", member.name), tone: "ok" }
+        : { text: errorText(result.code), tone: "error" }
+    );
+  };
+
   const confirmDelete = async () => {
     if (!deleting) return;
     setDeleteBusy(true);
@@ -302,6 +319,10 @@ export function StaffAdmin() {
                     <KeyRound className="h-3.5 w-3.5" />
                     {t("admin.staff.changePin")}
                   </Button>
+                  <Button type="button" size="sm" variant="outline" onClick={() => setSigningOut(member)} data-staff-sign-out-all>
+                    <Unplug className="h-3.5 w-3.5" />
+                    {t("admin.staff.signOutAll")}
+                  </Button>
                   <Button type="button" size="sm" variant="outline" className="border-red-200 text-red-700" onClick={() => askDelete(member)} data-staff-delete>
                     <Trash2 className="h-3.5 w-3.5" />
                     {t("admin.staff.delete")}
@@ -383,6 +404,24 @@ export function StaffAdmin() {
           <Button type="button" disabled={saving} onClick={() => void submitDialog()} data-staff-save>
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             {t("admin.staff.save")}
+          </Button>
+        </AdminModalFooter>
+      </AdminModal>
+
+      <AdminModal open={!!signingOut} onOpenChange={(next) => !signOutBusy && !next && setSigningOut(null)} size="sm">
+        <AdminModalHeader onClose={() => setSigningOut(null)}>
+          <AdminModalTitle>{t("admin.staff.signOutAll")}</AdminModalTitle>
+        </AdminModalHeader>
+        <AdminModalBody data-staff-sign-out-dialog>
+          <p className="text-sm text-coffee/80">{signingOut ? t("admin.staff.signOutAllCourierConfirm").replace("{name}", signingOut.name) : ""}</p>
+        </AdminModalBody>
+        <AdminModalFooter>
+          <Button type="button" variant="outline" disabled={signOutBusy} onClick={() => setSigningOut(null)}>
+            {t("admin.staff.cancel")}
+          </Button>
+          <Button type="button" className="bg-red-600 text-white hover:bg-red-700" disabled={signOutBusy} onClick={() => void confirmSignOut()} data-staff-sign-out-confirm>
+            {signOutBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Unplug className="h-4 w-4" />}
+            {t("admin.staff.confirmDisconnect")}
           </Button>
         </AdminModalFooter>
       </AdminModal>

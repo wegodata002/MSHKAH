@@ -17,6 +17,26 @@ export function isStaffTestHost(hostname: string): boolean {
   return host.endsWith(".vercel.app") && host !== PRODUCTION_VERCEL_HOST;
 }
 
+/** The join secret's shape (24 random bytes, base64url): same as JOIN_KEY_PATTERN on the server. */
+const SCANNED_KEY = /^[A-Za-z0-9_-]{32}$/;
+
+/**
+ * "Scan the staff QR" inside the staff screen (the installed app on iPhone / iPad has its own
+ * sign-in, and the camera app would open Safari instead): the secret from a scanned staff join
+ * link (…/staff/join?k=…), or null for any other code (a table QR, the menu, a club card…).
+ */
+export function joinKeyFromScan(text: string): string | null {
+  try {
+    const url = new URL(text.trim());
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    if (url.pathname.replace(/\/+$/, "") !== "/staff/join") return null;
+    const key = url.searchParams.get("k") ?? "";
+    return SCANNED_KEY.test(key) ? key : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The same join link on the address this page is open at, only on a test address (above) — the
  * printed QR always points at the live store. Null on any live-store address, when this already is

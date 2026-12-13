@@ -8,6 +8,7 @@ import { AdminLoginForm } from "@/features/auth/admin-login-form";
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
+  usePathname: () => "/admin/login",
 }));
 vi.mock("@/hooks/useAdminPath", () => ({ useAdminPath: () => (path: string) => path }));
 vi.mock("@/components/providers/auth-provider", () => ({

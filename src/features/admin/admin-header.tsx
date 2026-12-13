@@ -24,6 +24,7 @@ import { useT } from "@/components/providers/locale-provider";
 import { getAdminPageTitleKey } from "./admin-nav-config";
 import { useAdminPath } from "@/hooks/useAdminPath";
 import { AdminSearch } from "./search/admin-search";
+import { InstallAppLink } from "@/components/pwa/install-app-link";
 
 interface AdminHeaderProps {
   onMenuClick?: () => void;
@@ -177,6 +178,14 @@ export function AdminHeader({ onMenuClick }: AdminHeaderProps) {
                   <User className="h-4 w-4" />
                   {t("admin.profile")}
                 </Link>
+                {/* Installs "MISHKAT Admin" (hidden inside the installed app). */}
+                <InstallAppLink
+                  variant="admin-menu"
+                  onClick={() => setProfileOpen(false)}
+                  className="flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm transition-colors hover:bg-beige/40 dark:hover:bg-white/5"
+                  iconClassName="h-4 w-4"
+                />
+
                 <button
                   onClick={async () => {
                     await logout();
