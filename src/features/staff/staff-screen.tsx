@@ -216,16 +216,19 @@ export function StaffScreen() {
 
   return (
     <div dir={dir} className="flex min-h-dvh flex-col bg-cream" data-staff>
-      <header className="flex items-center justify-between gap-3 px-4 pb-2 pt-[max(1rem,env(safe-area-inset-top))]">
-        <div className="flex min-w-0 items-center gap-3">
-          <AppLogo size="sm" href={null} className="h-10 w-auto" />
-          <span className="truncate font-display text-base font-bold text-dark-brown">{title}</span>
+      <header className="flex items-center justify-between gap-2 px-3 pb-2 pt-[max(1rem,env(safe-area-inset-top))] sm:gap-3 sm:px-4">
+        {/* Narrow phones: the title wraps to a second line instead of being cut ("شاشة الـ..."). */}
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+          <AppLogo size="sm" href={null} className="hidden h-9 w-auto shrink-0 min-[360px]:block sm:h-10" />
+          <span className="line-clamp-2 min-w-0 break-words py-1 font-display text-[15px] font-bold leading-snug text-dark-brown sm:text-base" data-staff-title>
+            {title}
+          </span>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1">
           {/* Installs "MISHKAT Staff" (hidden inside the app). On a phone: the icon only. */}
           <InstallAppLink
             variant="staff"
-            className="flex h-10 items-center gap-1.5 rounded-full border border-beige-dark/30 px-3 text-sm font-medium text-dark-brown hover:bg-beige/40"
+            className="flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-full border border-beige-dark/30 px-2.5 text-sm sm:px-3 font-medium text-dark-brown hover:bg-beige/40"
             iconClassName="h-4 w-4 shrink-0 text-turquoise"
             labelClassName="sr-only sm:not-sr-only"
           />
