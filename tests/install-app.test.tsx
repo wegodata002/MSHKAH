@@ -148,10 +148,10 @@ describe("three installable apps: name, icon, manifest", async () => {
   const { buildPwaManifest } = await import("@/lib/pwa/manifest");
   const { pwaAppMetadata } = await import("@/lib/pwa/metadata");
 
-  it("names: MISHKAT CAFE, MISHKAT Admin, MISHKAT צוות (no MSHKAH)", () => {
+  it("names: MISHKAT CAFE, MISHKAT Admin, MISHKAT Staff (no MSHKAH)", () => {
     expect(PWA_APPS.customer.name).toBe("MISHKAT CAFE");
     expect(PWA_APPS.admin.name).toBe("MISHKAT Admin");
-    expect(PWA_APPS.staff.name).toBe("MISHKAT צוות");
+    expect(PWA_APPS.staff.name).toBe("MISHKAT Staff");
     for (const app of Object.values(PWA_APPS)) expect(app.shortName.length).toBeLessThanOrEqual(13);
   });
 
@@ -161,7 +161,7 @@ describe("three installable apps: name, icon, manifest", async () => {
     expect(customer.start_url).toBe("/");
     expect(customer.display).toBe("standalone");
     const staff = buildPwaManifest("staff");
-    expect(staff).toMatchObject({ id: "/staff", start_url: "/staff", scope: "/staff", name: "MISHKAT צוות", display: "standalone" });
+    expect(staff).toMatchObject({ id: "/staff", start_url: "/staff", scope: "/staff", name: "MISHKAT Staff", display: "standalone" });
     const admin = buildPwaManifest("admin");
     expect(admin).toMatchObject({ name: "MISHKAT Admin", display: "standalone", start_url: "/" });
     // Each app its own icons, each with a maskable one for Android.
@@ -188,7 +188,7 @@ describe("three installable apps: name, icon, manifest", async () => {
     const { GET } = await import("@/app/staff/manifest.webmanifest/route");
     const res = GET();
     expect(res.headers.get("content-type")).toContain("application/manifest+json");
-    expect(await res.json()).toMatchObject({ name: "MISHKAT צוות", start_url: "/staff" });
+    expect(await res.json()).toMatchObject({ name: "MISHKAT Staff", start_url: "/staff" });
     expect(STAFF_MANIFEST_PATH).toBe("/staff/manifest.webmanifest");
   });
 
@@ -197,7 +197,7 @@ describe("three installable apps: name, icon, manifest", async () => {
     expect(customer.appleWebApp).toMatchObject({ capable: true, title: "MISHKAT CAFE" });
     expect(customer.manifest).toBe("/manifest.webmanifest");
     const staff = pwaAppMetadata("staff");
-    expect(staff.appleWebApp).toMatchObject({ title: "MISHKAT צוות" });
+    expect(staff.appleWebApp).toMatchObject({ title: "MISHKAT Staff" });
     expect(staff.manifest).toBe(STAFF_MANIFEST_PATH);
     expect(JSON.stringify(staff.icons)).toContain("/icons/staff-apple-180.png");
     const admin = pwaAppMetadata("admin");

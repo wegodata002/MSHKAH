@@ -91,8 +91,8 @@ export const PWA_APPS: Record<PwaAppKind, PwaAppSpec> = {
   },
   // On the store's own address, under /staff: its own id and scope, so it installs as a separate app.
   staff: {
-    name: "MISHKAT צוות",
-    shortName: "MISHKAT צוות",
+    name: "MISHKAT Staff",
+    shortName: "MISHKAT Staff",
     description: "MISHKAT CAFE — staff",
     id: "/staff",
     startUrl: "/staff",
