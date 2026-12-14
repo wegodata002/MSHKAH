@@ -21,6 +21,7 @@ import { loadPdfDraft, savePdfDraft } from "@/lib/pdf-menu/draft-storage";
 import {
   buildWizardPages,
   hiddenPartSet,
+  isOnPrintedMenu,
   selectedCategoriesWithProducts,
   syncPageOrder,
 } from "@/lib/pdf-menu/build-wizard-pages";
@@ -130,7 +131,7 @@ export function PdfMenuWizard() {
   const productCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const p of products) {
-      if (!p.available || !p.active) continue;
+      if (!isOnPrintedMenu(p)) continue;
       counts[p.categoryId] = (counts[p.categoryId] ?? 0) + 1;
     }
     return counts;
@@ -189,8 +190,7 @@ export function PdfMenuWizard() {
     return products.filter(
       (p) =>
         draft.selectedCategoryIds.includes(p.categoryId) &&
-        p.available &&
-        p.active &&
+        isOnPrintedMenu(p) &&
         !excluded.has(p.id)
     ).length;
   }, [products, draft.selectedCategoryIds, draft.excludedProductIds]);

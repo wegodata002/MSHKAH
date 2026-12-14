@@ -11,6 +11,7 @@ import type {
 } from "@/types/pdf-menu";
 import { DEFAULT_CATEGORY_SETTING, DEFAULT_COVER_SETTINGS, DEFAULT_FOOTER_SETTINGS, DEFAULT_QR_SETTINGS, MENU_FONT_SCALE } from "@/types/pdf-menu";
 import { getLocalizedName } from "@/lib/i18n/localized-content";
+import { isPublicMenuProduct } from "@/lib/menu/category-tree";
 import type { Locale } from "@/lib/i18n/types";
 import { packCategories, makeCoverPage } from "@/lib/pdf-menu/pagination-engine";
 import { getPageTemplate } from "@/lib/pdf-menu/page-templates";
@@ -62,6 +63,14 @@ function toView(product: Product, locale: Locale): PdfMenuProductView {
   };
 }
 
+/**
+ * On the printed menu: available now and on the public menu (not hidden, not a test product: the same
+ * check as the site's menu). The layout is unchanged.
+ */
+export function isOnPrintedMenu(product: Product): boolean {
+  return product.available && isPublicMenuProduct(product);
+}
+
 export function selectedCategoriesWithProducts(
   draft: PdfMenuDraft,
   categories: Category[],
@@ -75,7 +84,7 @@ export function selectedCategoriesWithProducts(
     const cat = catMap.get(id);
     if (!cat) return;
     const catProducts = products
-      .filter((p) => p.categoryId === id && p.available && p.active)
+      .filter((p) => p.categoryId === id && isOnPrintedMenu(p))
       .sort((a, b) => a.sortOrder - b.sortOrder)
       .filter((p) => !isProductExcluded(draft, p.id))
       .map((p) => toView(p, locale));

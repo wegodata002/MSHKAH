@@ -205,7 +205,7 @@ describe("wiring", () => {
     const form = read("src/features/staff/waiter-new-order.tsx");
     expect(form).toContain('fetch("/api/staff/tables/order"');
     expect(form).not.toMatch(/priceDelta:/);
-    expect(form).toContain("disabled={!p.available}");
+    expect(read("src/features/staff/staff-menu.tsx")).toContain("disabled={!p.available}");
   });
 
   it("who entered it shows in the admin", () => {
@@ -215,7 +215,7 @@ describe("wiring", () => {
 
   it("every new-order key exists in three languages", () => {
     const ui = read("src/data/ui-translations-seed.ts");
-    const src = read("src/features/staff/waiter-new-order.tsx") + read("src/features/staff/waiter-tables.tsx");
+    const src = read("src/features/staff/waiter-new-order.tsx") + read("src/features/staff/staff-menu.tsx") + read("src/features/staff/waiter-tables.tsx");
     const keys = [...new Set([...src.matchAll(/"(waiter\.(?:newOrder|createdBy)[a-zA-Z_.]*)"/g)].map((m) => m[1]!))];
     expect(keys.length).toBeGreaterThan(15);
     for (const key of keys) expect(ui.split(`"${key}":`).length - 1, key).toBe(3);

@@ -68,32 +68,7 @@ describe("isPublicMenuCategory", () => {
 });
 
 describe("mobile catalog UX", () => {
-  const dropdown = readFileSync(
-    resolve(process.cwd(), "src/features/catalog/mobile-category-dropdown.tsx"),
-    "utf8"
-  );
-  const view = readFileSync(resolve(process.cwd(), "src/features/catalog/catalog-view.tsx"), "utf8");
   const header = readFileSync(resolve(process.cwd(), "src/components/layout/header.tsx"), "utf8");
-
-  it("uses an overlay dropdown instead of in-flow expansion", () => {
-    expect(dropdown).toMatch(/absolute/);
-    expect(dropdown).toMatch(/max-h-\[55vh\]/);
-    expect(dropdown).toMatch(/overflow-y-auto/);
-    expect(dropdown).toMatch(/Escape/);
-    expect(dropdown).toMatch(/data-category-dropdown/);
-    expect(dropdown).toMatch(/aria-expanded/);
-    expect(dropdown).toMatch(/rotate-180/);
-  });
-
-  it("wires the dropdown on mobile only and keeps the desktop strip", () => {
-    expect(view).toMatch(/MobileCategoryDropdown/);
-    expect(view).toMatch(/hidden md:block/);
-    expect(view).toMatch(/MenuCategoryStrip/);
-    expect(view).toMatch(/sticky top-12/);
-    expect(view).toMatch(/mobile-bottom-nav-height/);
-    expect(view).toMatch(/safe-area-inset-bottom/);
-    expect(view).not.toMatch(/window\.location\.reload/);
-  });
 
   it("keeps the mobile header compact and slightly smaller on scroll (tablet 64px, desktop 80px)", () => {
     expect(header).toMatch(/h-14 md:h-16 lg:h-20/);

@@ -1,23 +1,24 @@
 "use client";
 
-import { SaleBadge, SalePrice } from "@/features/sales/sale-price-view";
 import { priceNow } from "@/lib/sales/sale-price";
 import { useMemo, useState } from "react";
-import { ArrowRight, Loader2, Minus, Plus, Search, Send, Trash2, X } from "lucide-react";
+import { ArrowRight, Loader2, Minus, Plus, Send, Trash2, X } from "lucide-react";
 import { useLocale, useT } from "@/components/providers/locale-provider";
 import { ProductBuilder } from "@/features/catalog/product-builder";
 import { useAllProducts, useCategories } from "@/hooks/useProducts";
 import { useProductBuilderConfig } from "@/hooks/useModifiers";
 import { getLocalizedName } from "@/lib/i18n/localized-content";
 import { tableDisplayName, type DineInTable } from "@/lib/fulfillment/settings";
-import { cn, formatPrice } from "@/lib/utils";
+import { formatPrice } from "@/lib/utils";
 import type { CartBundleLine, Product } from "@/types";
 import type { SelectedModifier } from "@/types/modifiers";
 import { Package } from "lucide-react";
 import { useActiveBundles } from "@/features/bundles/use-bundles";
 import { BundleSheet } from "@/features/bundles/bundle-sheet";
 import { priceCartBundle } from "@/lib/bundles/cart-bundle";
-import { bundleName, bundleSeparateRange, type Bundle } from "@/lib/bundles/bundle";
+import { bundleName, type Bundle } from "@/lib/bundles/bundle";
+import { offersPageBundles } from "@/lib/catalog/offers";
+import { StaffMenu } from "@/features/staff/staff-menu";
 import { CoffeeAtCheckout, useCoffeeAtCheckout } from "@/features/club/coffee-at-checkout";
 import { OrderClubMember, type OrderMember } from "@/features/staff/order-club-member";
 
@@ -112,8 +113,6 @@ export function WaiterNewOrder({
   const { locale } = useLocale();
   const { products, loading } = useAllProducts();
   const { categories } = useCategories();
-  const [query, setQuery] = useState("");
-  const [categoryId, setCategoryId] = useState<string>("all");
   const [picking, setPicking] = useState<Product | null>(null);
   const [lines, setLines] = useState<Line[]>([]);
   // Bundles (Admin → Sales → Bundles), chosen in the same window as on the site.
@@ -129,26 +128,10 @@ export function WaiterNewOrder({
   // Club member scanned for this order (club points and the coffee card when it is paid).
   const [member, setMember] = useState<OrderMember | null>(null);
 
-  const menu = useMemo(() => products.filter((p) => !p.hidden && !p.isTestProduct && p.active !== false), [products]);
-  const usedCategories = useMemo(() => {
-    const ids = new Set(menu.map((p) => p.categoryId));
-    return [...categories].filter((c) => ids.has(c.id)).sort((a, b) => a.sortOrder - b.sortOrder);
-  }, [categories, menu]);
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const order = new Map(usedCategories.map((c, i) => [c.id, i]));
-    return menu
-      .filter((p) => (categoryId === "all" ? true : p.categoryId === categoryId))
-      .filter((p) => !q || [p.name_he, p.name_ar, p.name_en].some((n) => (n || "").toLowerCase().includes(q)))
-      .sort((a, b) => (order.get(a.categoryId) ?? 99) - (order.get(b.categoryId) ?? 99) || a.sortOrder - b.sortOrder);
-  }, [categoryId, menu, query, usedCategories]);
-
   const byBundle = useMemo(() => new Map(bundles.map((b) => [b.id, b])), [bundles]);
   const pricedBundles = bundleLines.map((l) => ({ line: l, priced: priceCartBundle(byBundle.get(l.bundleId), l.picks, new Map(), Date.now()) }));
-  const orderableBundles = useMemo(
-    () => bundles.filter((b) => bundleSeparateRange(b, menu.map((p) => ({ id: p.id, categoryId: p.categoryId, priceNow: priceNow(p, Date.now()).price, orderable: p.available !== false }))) !== null),
-    [bundles, menu]
-  );
+  // The bundles the site shows now (every part has a product to order), by the same rule as the site.
+  const orderableBundles = useMemo(() => offersPageBundles(bundles, products, Date.now()).map((b) => b.bundle), [bundles, products]);
   const count = lines.reduce((sum, l) => sum + l.quantity, 0) + bundleLines.reduce((sum, l) => sum + l.quantity, 0);
   const total = money(lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0) + pricedBundles.reduce((sum, b) => sum + b.priced.unitPrice * b.line.quantity, 0));
   const empty = lines.length === 0 && bundleLines.length === 0;
@@ -377,86 +360,14 @@ export function WaiterNewOrder({
   return (
     <div data-new-order={table?.id ?? "pickup"} data-step="menu">
       {header}
-      <div className="relative mb-3">
-        <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-coffee/40" />
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t("waiter.newOrder.search")}
-          className="h-11 w-full rounded-xl border border-beige-dark/40 bg-warm-white ps-9 pe-3 text-base"
-          data-menu-search
-        />
-      </div>
-      <div className="-mx-1 mb-3 flex gap-2 overflow-x-auto px-1 pb-1" data-menu-categories>
-        {[{ id: "all", label: t("waiter.newOrder.all") }, ...usedCategories.map((c) => ({ id: c.id, label: getLocalizedName(c, locale) }))].map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            onClick={() => setCategoryId(c.id)}
-            aria-pressed={categoryId === c.id}
-            className={cn(
-              "h-9 shrink-0 whitespace-nowrap rounded-full border px-3 text-sm font-semibold",
-              categoryId === c.id ? "border-turquoise bg-turquoise text-warm-white" : "border-beige-dark/40 bg-warm-white text-coffee/70"
-            )}
-            data-menu-category={c.id}
-          >
-            {c.label}
-          </button>
-        ))}
-      </div>
-
-      {loading ? (
-        <div className="flex justify-center py-10">
-          <Loader2 className="h-7 w-7 animate-spin text-turquoise" />
-        </div>
-      ) : (
-        <>
-        {categoryId === "all" && !query.trim() && orderableBundles.length > 0 && (
-          <ul className="mb-2 grid grid-cols-2 gap-2 sm:grid-cols-3" data-menu-bundles>
-            {orderableBundles.map((b) => (
-              <li key={b.id}>
-                <button
-                  type="button"
-                  onClick={() => setPickingBundle(b)}
-                  className="flex h-full min-h-[4.5rem] w-full flex-col items-start justify-between rounded-2xl bg-[#FBE7E3] p-3 text-start shadow-soft"
-                  data-menu-bundle={b.id}
-                >
-                  <span className="flex items-center gap-1.5 text-sm font-semibold text-[#7A2214]">
-                    <Package className="h-4 w-4" />
-                    {bundleName(b, locale)}
-                  </span>
-                  <span className="mt-1 text-xs font-bold text-[#9A2B1A]">{formatPrice(b.price)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3" data-menu-products>
-          {shown.map((p) => (
-            <li key={p.id}>
-              <button
-                type="button"
-                disabled={!p.available}
-                onClick={() => setPicking(p)}
-                className="flex h-full min-h-[4.5rem] w-full flex-col items-start justify-between rounded-2xl bg-warm-white p-3 text-start shadow-soft disabled:opacity-45"
-                data-menu-product={p.id}
-                data-available={p.available ? "yes" : "no"}
-              >
-                <span className="line-clamp-2 text-sm font-semibold text-dark-brown">{getLocalizedName(p, locale)}</span>
-                {p.available ? (
-                  <span className="mt-1 flex flex-wrap items-center gap-1">
-                    <SalePrice product={p} size="sm" className="text-xs font-normal text-coffee/60" />
-                    <SaleBadge product={p} className="px-1.5 text-[10px] md:text-[10px]" />
-                  </span>
-                ) : (
-                  <span className="mt-1 text-xs text-coffee/60">{t("waiter.newOrder.unavailable")}</span>
-                )}
-              </button>
-            </li>
-          ))}
-        </ul>
-        </>
-      )}
+      <StaffMenu
+        products={products}
+        categories={categories}
+        bundles={orderableBundles}
+        loading={loading}
+        onPick={setPicking}
+        onPickBundle={setPickingBundle}
+      />
 
       {!empty && (
         <div className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] mt-4">
@@ -475,7 +386,7 @@ export function WaiterNewOrder({
       )}
 
       {picking && <ItemSheet product={picking} onAdd={addLine} onClose={() => setPicking(null)} />}
-      <BundleSheet bundle={pickingBundle} products={menu} open={!!pickingBundle} onOpenChange={(open) => !open && setPickingBundle(null)} onAdd={addBundleLine} />
+      <BundleSheet bundle={pickingBundle} products={products} open={!!pickingBundle} onOpenChange={(open) => !open && setPickingBundle(null)} onAdd={addBundleLine} />
     </div>
   );
 }

@@ -18,27 +18,6 @@ export function getRootCategories(categories: Category[]): Category[] {
     .sort((a, b) => a.sortOrder - b.sortOrder);
 }
 
-/**
- * Compact category preview: first N roots, always including the active
- * category (swapped into the last slot when it would otherwise be hidden).
- */
-export function getCollapsedVisibleCategories<T extends { id: string }>(
-  roots: T[],
-  selectedId: string | null,
-  limit: number
-): T[] {
-  if (limit <= 0) return [];
-  if (roots.length <= limit) return roots;
-
-  const head = roots.slice(0, limit);
-  if (!selectedId || head.some((c) => c.id === selectedId)) return head;
-
-  const selected = roots.find((c) => c.id === selectedId);
-  if (!selected) return head;
-
-  return [...head.slice(0, Math.max(0, limit - 1)), selected];
-}
-
 export function getSubcategories(categories: Category[], parentId: string): Category[] {
   return categories
     .filter((c) => c.parentId === parentId && c.active)
@@ -226,6 +205,23 @@ export function catalogSearchMatcher(products: readonly Product[], query: string
   if (!query.trim()) return { match: () => true, fuzzy: false };
   if (products.some((p) => matchesCatalogSearch(p, query))) return { match: (p) => matchesCatalogSearch(p, query), fuzzy: false };
   return { match: (p) => typoTextMatch(query, searchText(p)), fuzzy: true };
+}
+
+/** The menu's own order, no filter or sort chosen: how the site's menu opens. */
+export const PLAIN_MENU_FILTERS: Readonly<ProductFilters> = { sortBy: "menu", active: true };
+
+/**
+ * The menu exactly as the site's menu shows it with no filter (sections by the admin's categories,
+ * subcategories inside, hidden / test items left out), searched like the site. One function for the
+ * site's menu and the staff screen's new order, so the two always show the same menu.
+ */
+export function plainMenuSections(
+  products: Product[],
+  categories: Category[],
+  locale: Locale,
+  search = ""
+): CatalogSection[] {
+  return buildCatalogSections(products, categories, { ...PLAIN_MENU_FILTERS }, locale, search);
 }
 
 export interface CatalogSectionGroup {
