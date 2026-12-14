@@ -8,6 +8,7 @@ import type { Category, Product } from "@/types";
 import { getLocalizedName } from "@/lib/i18n/localized-content";
 import type { Locale } from "@/lib/i18n/types";
 import { formatMenuPrice } from "@/lib/pdf-menu/a4";
+import { isOnPrintedMenu } from "@/lib/pdf-menu/build-wizard-pages";
 import { SafeMenuImage } from "../safe-menu-image";
 import { fillText } from "./wizard-text";
 
@@ -36,7 +37,7 @@ export function StepProducts({
     const q = query.trim().toLowerCase();
     return selectedCategoryIds.map((id) => {
       const cat = categories.find((c) => c.id === id);
-      const items = products.filter((p) => p.categoryId === id && p.available && p.active).sort((a, b) => a.sortOrder - b.sortOrder);
+      const items = products.filter((p) => p.categoryId === id && isOnPrintedMenu(p)).sort((a, b) => a.sortOrder - b.sortOrder);
       const filtered = q
         ? items.filter((p) => getLocalizedName(p, locale).toLowerCase().includes(q))
         : items;

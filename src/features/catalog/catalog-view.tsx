@@ -21,7 +21,7 @@ import { useT, useLocale } from "@/components/providers/locale-provider";
 import { CATALOG_GRID_CLASS } from "@/features/catalog/catalog-grid";
 import { useSaleClock } from "@/features/sales/sale-price-view";
 import { BundlesSection } from "@/features/bundles/bundles-section";
-import { buildCatalogSections, catalogSearchMatcher, isPublicMenuProduct } from "@/lib/menu/category-tree";
+import { buildCatalogSections, catalogSearchMatcher, isPublicMenuProduct, PLAIN_MENU_FILTERS } from "@/lib/menu/category-tree";
 import { cn } from "@/lib/utils";
 import type { Product, ProductFilters } from "@/types";
 
@@ -37,7 +37,7 @@ export function CatalogView() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [filters, setFilters] = useState<ProductFilters>({ sortBy: "menu", active: true });
+  const [filters, setFilters] = useState<ProductFilters>({ ...PLAIN_MENU_FILTERS });
   const [activeId, setActiveId] = useState<string | null>(null);
   const stickyRef = useRef<HTMLDivElement>(null);
   const spyLockUntil = useRef(0);

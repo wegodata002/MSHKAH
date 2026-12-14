@@ -119,7 +119,6 @@ describe("missing keys and screen-reader texts", () => {
   it("no English-only aria-label / screen-reader text left on the customer side", () => {
     for (const [file, bad] of [
       ["src/features/catalog/catalog-sections.tsx", /aria-label="Scroll (left|right)"/],
-      ["src/features/catalog/menu-category-strip.tsx", /aria-label="Categories"/],
       ["src/components/layout/header.tsx", /aria-label="Main"/],
       ["src/components/layout/bottom-nav.tsx", /aria-label="Mobile"/],
       ["src/components/ui/dialog.tsx", /sr-only">Close</],

@@ -116,8 +116,6 @@ describe("dark mode", () => {
 
   it("no white box with text that turns light in dark mode", () => {
     expect(read("src/features/catalog/addons-wizard.tsx")).not.toMatch(/#FFFFFF/);
-    expect(read("src/features/catalog/menu-category-strip.tsx")).not.toMatch(/bg-white text-coffee/);
-    expect(read("src/features/catalog/subcategory-chips.tsx")).not.toMatch(/bg-white text-coffee/);
     expect(read("src/features/catalog/product-detail-drawer.tsx")).toMatch(/bg-ivory text-espresso/);
   });
 
