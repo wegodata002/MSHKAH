@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDeepLinkParams } from "@/hooks/useDeepLinkParams";
-import { BadgeCheck, ChefHat, ChevronLeft, ChevronRight, Inbox, PackageCheck, Search, Timer, Wallet, X } from "lucide-react";
+import { BadgeCheck, ChefHat, Inbox, PackageCheck, Timer, Wallet } from "lucide-react";
 import { BackLink } from "@/components/layout/back-link";
 import { useAdminPath } from "@/hooks/useAdminPath";
 import { useOrders } from "@/hooks/useOrders";
@@ -21,7 +21,6 @@ import { KitchenView } from "@/features/admin/orders/kitchen-view";
 import { AdminToastStack, createToast, type AdminToast } from "@/features/admin/components/admin-toast";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -46,10 +45,6 @@ import {
 
 /** Always shown in the revenue box; the waiter / courier lines only when they took money. */
 const MAIN_BUCKETS = new Set<PaymentBucket>(["counterCash", "counterCard", "online"]);
-import {
-  OPERATIONAL_FILTERS,
-  type OperationalOrderStatus,
-} from "@/lib/orders/status";
 import { formatDuration } from "@/lib/orders/format-age";
 import { kitchenTicketHtml, printKitchenTicket } from "@/lib/orders/kitchen-ticket";
 import { exportHtmlAsPdf } from "@/lib/export-pdf";
@@ -59,6 +54,7 @@ import { clientAdminFetch } from "@/lib/auth/client-admin-fetch";
 import { AdminPageHeader } from "./components/admin-page-header";
 import type { Order, OrderStatus } from "@/types";
 import { OrderNamesProvider } from "@/features/admin/orders/order-names";
+import { OrdersFilterBar, type StatusFilter } from "@/features/admin/orders/orders-filter-bar";
 import {
   countByKind,
   jerusalemToday,
@@ -66,12 +62,9 @@ import {
   matchesOrderDate,
   matchesOrderKind,
   matchesPaymentFilter,
-  normalizeRange,
   orderPaymentKind,
   paidDocsByOrder,
-  PAYMENT_STATE_FILTERS,
   orderDateBounds,
-  ORDER_KINDS,
   shiftDay,
   type OrderDateFilter,
   type OrderEnteredByFilter,
@@ -83,7 +76,6 @@ import {
 const ORDERS_PAGE_SIZE = 20;
 
 type OrdersTab = "active" | "history";
-type StatusFilter = OperationalOrderStatus | "all" | "overdue";
 
 const PERIODS: OrderStatsPeriod[] = ["today", "yesterday", "7d", "30d", "all"];
 
@@ -296,27 +288,6 @@ function OrdersAdminInner() {
     return effectiveOrders.filter((order) => isActiveOrder(order) && !matchesOrderDate(order, dateBounds)).length;
   }, [dateBounds, effectiveOrders, tab]);
 
-  const chooseDate = (kind: OrderDateFilter["kind"]) =>
-    setDateFilter((current) =>
-      kind === "range"
-        ? current.kind === "range"
-          ? current
-          : { kind: "range", from: today, to: "" }
-        : ({ kind } as OrderDateFilter)
-    );
-  const range = dateFilter.kind === "range" ? normalizeRange(dateFilter.from, dateFilter.to) : null;
-  /** ‹ › move the chosen day (or the whole range) one day back / forward, never past today. */
-  const shiftRange = (by: number) => {
-    if (!range) return;
-    if (by > 0 && range.to >= today) return;
-    setDateFilter({
-      kind: "range",
-      from: shiftDay(range.from, by),
-      to: range.to === range.from ? "" : shiftDay(range.to, by),
-    });
-  };
-  const shortDay = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
-  const rangeLabel = range ? (range.from === range.to ? shortDay(range.from) : `${shortDay(range.from)}–${shortDay(range.to)}`) : "";
 
   // "Show more": 20 orders at a time; any filter / search / tab change starts again from 20.
   const listKey = [tab, statusFilter, paymentFilter, typeFilter, enteredByFilter, JSON.stringify(dateFilter), search].join("|");
@@ -626,190 +597,22 @@ function OrdersAdminInner() {
         ))}
       </div>
 
-      <div className="mt-4 grid gap-3 rounded-2xl bg-warm-white p-3 shadow-soft sm:grid-cols-2 lg:grid-cols-6">
-        <div className="relative sm:col-span-2">
-          <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-coffee/40" />
-          <input
-            value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
-            placeholder={t("admin.orders.searchV2")}
-            className="h-10 w-full rounded-xl border border-beige-dark/30 bg-warm-white ps-10 pe-3 text-sm"
-          />
-        </div>
-        <Select value={dateFilter.kind} onValueChange={(value) => chooseDate(value as OrderDateFilter["kind"])}>
-          <SelectTrigger aria-label={t("admin.orders.filter.date")} data-orders-date>
-            <span className="flex min-w-0 items-center gap-1">
-              <span className="shrink-0 text-coffee/50">{t("admin.orders.filter.date")}:</span>
-              {range ? (
-                <span dir="ltr" className="truncate tabular-nums">{rangeLabel}</span>
-              ) : (
-                <SelectValue />
-              )}
-            </span>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="today">{t("admin.orders.today")}</SelectItem>
-            <SelectItem value="yesterday">{t("admin.orders.period.yesterday")}</SelectItem>
-            <SelectItem value="week">{t("admin.orders.lastWeek")}</SelectItem>
-            <SelectItem value="range">{t("admin.orders.date.pick")}</SelectItem>
-            <SelectItem value="all">{t("admin.orders.allDates")}</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as StatusFilter)}>
-          <SelectTrigger aria-label={t("admin.orders.filter.status")}>
-            <span className="flex min-w-0 items-center gap-1">
-              <span className="shrink-0 text-coffee/50">{t("admin.orders.filter.status")}:</span>
-              <SelectValue />
-            </span>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t("admin.status.all")}</SelectItem>
-            <SelectItem value="overdue">{t("admin.orders.overdue")}</SelectItem>
-            {OPERATIONAL_FILTERS.map((status) => (
-              <SelectItem key={status} value={status}>{t(`admin.status.${status}`)}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={paymentFilter} onValueChange={(value) => setPaymentFilter(value as OrderPaymentFilter)}>
-          <SelectTrigger aria-label={t("admin.orders.filter.payment")} data-orders-payment>
-            <span className="flex min-w-0 items-center gap-1">
-              <span className="shrink-0 text-coffee/50">{t("admin.orders.filter.payment")}:</span>
-              <SelectValue />
-            </span>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t("admin.orders.allPayments")}</SelectItem>
-            <SelectItem value="paid">{t("admin.orders.payFilter.paidAll")}</SelectItem>
-            {/* Where it was paid: the same lines as the revenue card. */}
-            <div role="separator" className="mx-2 my-1 h-px bg-beige-dark/20" />
-            {PAYMENT_BUCKETS.map((bucket) => (
-              <SelectItem key={bucket} value={bucket}>{t(`admin.orders.pay.${bucket}`)}</SelectItem>
-            ))}
-            <div role="separator" className="mx-2 my-1 h-px bg-beige-dark/20" />
-            {PAYMENT_STATE_FILTERS.map((state) => (
-              <SelectItem key={state} value={state}>{t(`admin.payment.${state}`)}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={enteredByFilter} onValueChange={(value) => setEnteredByFilter(value as OrderEnteredByFilter)}>
-          <SelectTrigger aria-label={t("admin.orders.filter.enteredBy")} data-orders-entered-by>
-            <span className="flex min-w-0 items-center gap-1">
-              <span className="shrink-0 text-coffee/50">{t("admin.orders.filter.enteredBy")}:</span>
-              <SelectValue />
-            </span>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t("admin.orders.enteredBy.all")}</SelectItem>
-            <SelectItem value="customer">{t("admin.orders.enteredBy.customer")}</SelectItem>
-            <SelectItem value="staff">{t("admin.orders.enteredBy.staff")}</SelectItem>
-          </SelectContent>
-        </Select>
-
-        {dateFilter.kind === "range" && (
-          <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-6" data-orders-range>
-            <label className="flex flex-col gap-1 text-xs text-coffee/60">
-              {t("admin.orders.date.from")}
-              <Input
-                type="date"
-                value={dateFilter.from}
-                max={today}
-                onChange={(event) => setDateFilter({ ...dateFilter, from: event.target.value })}
-                className="h-10 w-40"
-                data-orders-range-from
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-xs text-coffee/60">
-              {t("admin.orders.date.to")}
-              <Input
-                type="date"
-                value={dateFilter.to}
-                min={dateFilter.from || undefined}
-                max={today}
-                onChange={(event) => setDateFilter({ ...dateFilter, to: event.target.value })}
-                className="h-10 w-40"
-                data-orders-range-to
-              />
-            </label>
-            <div className="flex items-center gap-1">
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                className="h-10 w-10"
-                aria-label={t("admin.orders.date.prevDay")}
-                title={t("admin.orders.date.prevDay")}
-                disabled={!range}
-                onClick={() => shiftRange(-1)}
-              >
-                <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                className="h-10 w-10"
-                aria-label={t("admin.orders.date.nextDay")}
-                title={t("admin.orders.date.nextDay")}
-                disabled={!range || range.to >= today}
-                onClick={() => shiftRange(1)}
-              >
-                <ChevronRight className="h-4 w-4 rtl:rotate-180" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                className="h-10 gap-1 px-3 text-sm text-coffee/70"
-                onClick={() => setDateFilter({ kind: "today" })}
-                data-orders-range-clear
-              >
-                <X className="h-4 w-4" />
-                {t("admin.orders.date.clear")}
-              </Button>
-            </div>
-            <p className="basis-full text-[11px] text-coffee/45">{t("admin.orders.date.hint")}</p>
-          </div>
-        )}
-      </div>
-
-      {/* Where the orders came from: one chip per kind, with how many match the other filters. */}
-      <div
-        className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible"
-        role="group"
-        aria-label={t("admin.orders.filter.type")}
-        data-orders-kind-chips
-      >
-        {(["all", ...ORDER_KINDS] as const).map((kind) => (
-          <button
-            key={kind}
-            type="button"
-            aria-pressed={typeFilter === kind}
-            onClick={() => setTypeFilter(kind)}
-            data-orders-kind={kind}
-            className={cn(
-              "inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium transition",
-              typeFilter === kind
-                ? "border-turquoise bg-turquoise text-white"
-                : "border-beige-dark/30 bg-warm-white text-coffee/75 hover:border-turquoise/50"
-            )}
-          >
-            {t(`admin.orders.kind.${kind}`)}
-            <span
-              className={cn(
-                "min-w-[1.5rem] rounded-full px-1.5 text-center text-xs tabular-nums",
-                typeFilter === kind ? "bg-white/25 text-white" : "bg-beige/60 text-coffee/70"
-              )}
-            >
-              {loading ? "…" : kindCounts[kind]}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      {statusFilter !== "all" && (
-        <button className="mt-3 text-sm text-turquoise" onClick={() => setStatusFilter("all")}>
-          {statusFilter === "overdue" ? t("admin.orders.overdue") : t(`admin.status.${statusFilter}`)} ×
-        </button>
-      )}
+      <OrdersFilterBar
+        filters={{ date: dateFilter, status: statusFilter, payment: paymentFilter, enteredBy: enteredByFilter }}
+        onChange={(next) => {
+          setDateFilter(next.date);
+          setStatusFilter(next.status);
+          setPaymentFilter(next.payment);
+          setEnteredByFilter(next.enteredBy);
+        }}
+        searchInput={searchInput}
+        onSearchInput={setSearchInput}
+        typeFilter={typeFilter}
+        onTypeFilter={setTypeFilter}
+        kindCounts={kindCounts}
+        loading={loading}
+        today={today}
+      />
 
       {otherDatesActiveCount > 0 && (
         <button

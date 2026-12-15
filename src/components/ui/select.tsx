@@ -32,17 +32,21 @@ SelectTrigger.displayName = SelectPrimitive.Trigger.displayName;
 const SelectContent = React.forwardRef<
   React.ComponentRef<typeof SelectPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content>
->(({ className, children, position = "popper", ...props }, ref) => (
+>(({ className, children, position = "popper", collisionPadding = 12, ...props }, ref) => (
   <SelectPrimitive.Portal>
+    {/* Above dialogs and sheets; never taller than the room on screen (it opens upward when there is
+        more room above), the list scrolls inside; closes on a tap outside (Radix). */}
     <SelectPrimitive.Content
       ref={ref}
       className={cn(
-        "relative z-[1020] max-h-96 min-w-[8rem] overflow-hidden rounded-xl border border-beige-dark/30 bg-warm-white text-dark-brown shadow-elevated data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+        "relative z-[1020] min-w-[8rem] overflow-hidden rounded-xl border border-beige-dark/30 bg-warm-white text-dark-brown shadow-elevated ring-1 ring-black/5 dark:border-white/10 dark:ring-white/10 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
         position === "popper" &&
-          "data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1",
+          "max-h-[min(24rem,var(--radix-select-content-available-height))] data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1",
+        position !== "popper" && "max-h-96",
         className
       )}
       position={position}
+      collisionPadding={collisionPadding}
       {...props}
     >
       <SelectPrimitive.Viewport
@@ -66,12 +70,12 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex w-full cursor-pointer select-none items-center rounded-lg py-2 pl-8 pr-2 text-sm outline-none focus:bg-beige/60 data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "relative flex w-full cursor-pointer select-none items-center gap-2 rounded-lg py-2 ps-8 pe-2 text-sm outline-none focus:bg-beige/60 data-[state=checked]:font-semibold data-[disabled]:pointer-events-none data-[disabled]:opacity-50 dark:focus:bg-white/10",
       className
     )}
     {...props}
   >
-    <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
+    <span className="absolute start-2 flex h-3.5 w-3.5 items-center justify-center">
       <SelectPrimitive.ItemIndicator>
         <Check className="h-4 w-4 text-turquoise" />
       </SelectPrimitive.ItemIndicator>
@@ -81,8 +85,31 @@ const SelectItem = React.forwardRef<
 ));
 SelectItem.displayName = SelectPrimitive.Item.displayName;
 
+/** A small heading over a group of items (inside SelectGroup). */
+const SelectLabel = React.forwardRef<
+  React.ComponentRef<typeof SelectPrimitive.Label>,
+  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Label>
+>(({ className, ...props }, ref) => (
+  <SelectPrimitive.Label
+    ref={ref}
+    className={cn("px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-coffee/45", className)}
+    {...props}
+  />
+));
+SelectLabel.displayName = SelectPrimitive.Label.displayName;
+
+const SelectSeparator = React.forwardRef<
+  React.ComponentRef<typeof SelectPrimitive.Separator>,
+  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Separator>
+>(({ className, ...props }, ref) => (
+  <SelectPrimitive.Separator ref={ref} className={cn("-mx-1 my-1 h-px bg-beige-dark/20 dark:bg-white/10", className)} {...props} />
+));
+SelectSeparator.displayName = SelectPrimitive.Separator.displayName;
+
 export {
   Select,
+  SelectLabel,
+  SelectSeparator,
   SelectGroup,
   SelectValue,
   SelectTrigger,
