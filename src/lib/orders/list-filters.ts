@@ -1,5 +1,6 @@
 import type { Order } from "@/types";
 import { jerusalemDayBounds, jerusalemPeriodBounds, parseTimestamp } from "@/lib/orders/time";
+import { PAYMENT_BUCKETS, paymentBucket, type PaymentBucket, type VerifiedPayment } from "@/lib/orders/dashboard";
 
 /**
  * Admin → Orders list filters: the date (by when the order was placed, Israel time) and
@@ -108,4 +109,41 @@ export function countByKind(orders: Pick<Order, "orderType">[]): Record<OrderKin
   const counts: Record<OrderKindFilter, number> = { all: orders.length, dine_in: 0, pickup: 0, delivery: 0 };
   for (const order of orders) counts[orderKind(order)] += 1;
   return counts;
+}
+
+/**
+ * How an order was paid, the same split as the "Revenue · paid" card: where the money was taken
+ * (counter / site / waiter / courier, cash or card) once paid, otherwise its payment state.
+ * Reads only; the revenue calculation itself lives in lib/orders/dashboard.ts.
+ */
+export type OrderPaymentKind = PaymentBucket | "pending" | "failed" | "refunded";
+export type OrderPaymentFilter = OrderPaymentKind | "paid" | "all";
+export const PAYMENT_STATE_FILTERS = ["pending", "failed", "refunded"] as const;
+
+export function orderPaymentKind(
+  order: Pick<Order, "paymentStatus" | "paidVia" | "paymentMethod" | "paymentProvider">,
+  paidDocs: VerifiedPayment[] = []
+): OrderPaymentKind {
+  const status = order.paymentStatus ?? "pending";
+  if (status === "refunded" || status === "failed") return status;
+  if (status === "paid" || paidDocs.length > 0) return paymentBucket(order as Order, paidDocs);
+  return "pending";
+}
+
+export function matchesPaymentFilter(kind: OrderPaymentKind, filter: OrderPaymentFilter): boolean {
+  if (filter === "all") return true;
+  if (filter === "paid") return (PAYMENT_BUCKETS as readonly string[]).includes(kind);
+  return kind === filter;
+}
+
+/** Paid payment records by order id (to tell a card payment on the site, as the revenue card does). */
+export function paidDocsByOrder(payments: VerifiedPayment[] | null): Map<string, VerifiedPayment[]> {
+  const map = new Map<string, VerifiedPayment[]>();
+  for (const payment of payments ?? []) {
+    if (payment.status !== "paid") continue;
+    const list = map.get(payment.orderId);
+    if (list) list.push(payment);
+    else map.set(payment.orderId, [payment]);
+  }
+  return map;
 }

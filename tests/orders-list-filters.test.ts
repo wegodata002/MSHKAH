@@ -8,6 +8,9 @@ import {
   isDay,
   jerusalemBoundsOfDay,
   jerusalemToday,
+  matchesPaymentFilter,
+  orderPaymentKind,
+  paidDocsByOrder,
   matchesEnteredBy,
   matchesOrderDate,
   matchesOrderKind,
@@ -139,6 +142,44 @@ describe("where the order came from", () => {
   });
 });
 
+describe("how it was paid", () => {
+  type P = Parameters<typeof orderPaymentKind>[0];
+  const hyp: P = { paymentStatus: "paid", paymentMethod: "card", paymentProvider: "HYP" };
+  const waiterCash: P = { paymentStatus: "paid", paymentMethod: "cash", paidVia: "waiter_cash" };
+  const counterCard: P = { paymentStatus: "paid", paymentMethod: "cash", paidVia: "counter_card" };
+  const oldCashPaid: P = { paymentStatus: "paid", paymentMethod: "cash" };
+  const unpaid: P = { paymentStatus: "pending", paymentMethod: "cash" };
+
+  it("splits like the revenue card: site card, counter, waiter, courier; otherwise the payment state", () => {
+    expect(orderPaymentKind(hyp)).toBe("online");
+    expect(orderPaymentKind(waiterCash)).toBe("waiterCash");
+    expect(orderPaymentKind(counterCard)).toBe("counterCard");
+    expect(orderPaymentKind({ paymentStatus: "paid", paidVia: "courier_cash" })).toBe("courierCash");
+    expect(orderPaymentKind(oldCashPaid)).toBe("counterCash");
+    expect(orderPaymentKind(unpaid)).toBe("pending");
+    expect(orderPaymentKind({ paymentStatus: "failed", paymentProvider: "HYP" })).toBe("failed");
+    expect(orderPaymentKind({ ...hyp, paymentStatus: "refunded" })).toBe("refunded");
+  });
+
+  it("a verified site payment record counts as card on the site", () => {
+    const docs = paidDocsByOrder([
+      { orderId: "a", status: "paid", provider: "HYP" },
+      { orderId: "b", status: "failed", provider: "HYP" },
+    ]);
+    expect(orderPaymentKind({ paymentStatus: "pending" }, docs.get("a"))).toBe("online");
+    expect(orderPaymentKind({ paymentStatus: "pending" }, docs.get("b"))).toBe("pending");
+  });
+
+  it("the filter: all, paid (any method), one method, or a state", () => {
+    expect(matchesPaymentFilter("online", "all")).toBe(true);
+    expect(matchesPaymentFilter("online", "paid")).toBe(true);
+    expect(matchesPaymentFilter("pending", "paid")).toBe(false);
+    expect(matchesPaymentFilter("waiterCash", "waiterCash")).toBe(true);
+    expect(matchesPaymentFilter("waiterCash", "counterCash")).toBe(false);
+    expect(matchesPaymentFilter("pending", "pending")).toBe(true);
+  });
+});
+
 describe("orders page", () => {
   const page = readFileSync(resolve(__dirname, "../src/features/admin/orders-admin.tsx"), "utf8");
   const tr = readFileSync(resolve(__dirname, "../src/data/admin-translations.ts"), "utf8");
@@ -149,6 +190,9 @@ describe("orders page", () => {
     expect(page).toContain("data-orders-kind-chips");
     expect(page).toContain("data-orders-entered-by");
     expect(page).toContain("data-orders-range-from");
+    expect(page).toContain("data-orders-payment");
+    expect(page).toContain("PAYMENT_BUCKETS.map((bucket)");
+    expect(readFileSync(resolve(__dirname, "../src/features/admin/orders/order-card.tsx"), "utf8")).toContain("data-paid-with");
   });
 
   it("every new text is in Hebrew, Arabic and English", () => {
@@ -169,6 +213,8 @@ describe("orders page", () => {
       "admin.orders.kind.dine_in",
       "admin.orders.kind.pickup",
       "admin.orders.kind.delivery",
+      "admin.orders.payFilter.paidAll",
+      "admin.orders.paidWith",
     ]) {
       expect(tr.split(`"${key}":`).length - 1, key).toBe(3);
     }

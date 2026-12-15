@@ -31,7 +31,6 @@ import {
 } from "@/components/ui/select";
 import { displayPrice, cn } from "@/lib/utils";
 import {
-  effectivePaymentStatus,
   isActiveOrder,
   orderSearchText,
 } from "@/lib/orders/operations";
@@ -58,7 +57,7 @@ import { useT } from "@/components/providers/locale-provider";
 import { useAuthFetch } from "@/lib/auth/auth-fetch";
 import { clientAdminFetch } from "@/lib/auth/client-admin-fetch";
 import { AdminPageHeader } from "./components/admin-page-header";
-import type { Order, OrderStatus, PaymentStatus } from "@/types";
+import type { Order, OrderStatus } from "@/types";
 import { OrderNamesProvider } from "@/features/admin/orders/order-names";
 import {
   countByKind,
@@ -66,13 +65,19 @@ import {
   matchesEnteredBy,
   matchesOrderDate,
   matchesOrderKind,
+  matchesPaymentFilter,
   normalizeRange,
+  orderPaymentKind,
+  paidDocsByOrder,
+  PAYMENT_STATE_FILTERS,
   orderDateBounds,
   ORDER_KINDS,
   shiftDay,
   type OrderDateFilter,
   type OrderEnteredByFilter,
   type OrderKindFilter,
+  type OrderPaymentFilter,
+  type OrderPaymentKind,
 } from "@/lib/orders/list-filters";
 
 const ORDERS_PAGE_SIZE = 20;
@@ -105,7 +110,7 @@ function OrdersAdminInner() {
   const [paymentsError, setPaymentsError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [now, setNow] = useState(() => Date.now());
-  const [paymentFilter, setPaymentFilter] = useState<PaymentStatus | "all">("all");
+  const [paymentFilter, setPaymentFilter] = useState<OrderPaymentFilter>("all");
   const [typeFilter, setTypeFilter] = useState<OrderKindFilter>("all");
   const [enteredByFilter, setEnteredByFilter] = useState<OrderEnteredByFilter>("all");
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -258,16 +263,23 @@ function OrdersAdminInner() {
   const today = jerusalemToday(new Date(now));
   const dateBounds = useMemo(() => orderDateBounds(dateFilter, new Date(now)), [dateFilter, now]);
 
+  // How each order was paid (counter / site / waiter / courier, cash or card) or its payment state,
+  // the same split as the revenue card; shown on the card and used by the "Payment" filter.
+  const paymentKinds = useMemo(() => {
+    const docs = paidDocsByOrder(payments);
+    return new Map<string, OrderPaymentKind>(effectiveOrders.map((order) => [order.id, orderPaymentKind(order, docs.get(order.id))]));
+  }, [effectiveOrders, payments]);
+
   // Every filter but the type: the chips count from this list, then the type chip narrows it.
   const beforeType = useMemo(() => {
     return effectiveOrders
       .filter((order) => (tab === "active" ? isActiveOrder(order) : !isActiveOrder(order)))
       .filter((order) => matchesOrderDate(order, dateBounds))
       .filter((order) => matchesOperationalFilter(order, statusFilter))
-      .filter((order) => paymentFilter === "all" || effectivePaymentStatus(order) === paymentFilter)
+      .filter((order) => matchesPaymentFilter(paymentKinds.get(order.id) ?? "pending", paymentFilter))
       .filter((order) => matchesEnteredBy(order, enteredByFilter))
       .filter((order) => !search || orderSearchText(order).includes(search));
-  }, [dateBounds, effectiveOrders, enteredByFilter, paymentFilter, search, statusFilter, tab]);
+  }, [dateBounds, effectiveOrders, enteredByFilter, paymentFilter, paymentKinds, search, statusFilter, tab]);
   const kindCounts = useMemo(() => countByKind(beforeType), [beforeType]);
 
   const filtered = useMemo(
@@ -658,8 +670,8 @@ function OrdersAdminInner() {
             ))}
           </SelectContent>
         </Select>
-        <Select value={paymentFilter} onValueChange={(value) => setPaymentFilter(value as PaymentStatus | "all")}>
-          <SelectTrigger aria-label={t("admin.orders.filter.payment")}>
+        <Select value={paymentFilter} onValueChange={(value) => setPaymentFilter(value as OrderPaymentFilter)}>
+          <SelectTrigger aria-label={t("admin.orders.filter.payment")} data-orders-payment>
             <span className="flex min-w-0 items-center gap-1">
               <span className="shrink-0 text-coffee/50">{t("admin.orders.filter.payment")}:</span>
               <SelectValue />
@@ -667,8 +679,15 @@ function OrdersAdminInner() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">{t("admin.orders.allPayments")}</SelectItem>
-            {(["pending", "paid", "failed", "refunded"] as PaymentStatus[]).map((status) => (
-              <SelectItem key={status} value={status}>{t(`admin.payment.${status}`)}</SelectItem>
+            <SelectItem value="paid">{t("admin.orders.payFilter.paidAll")}</SelectItem>
+            {/* Where it was paid: the same lines as the revenue card. */}
+            <div role="separator" className="mx-2 my-1 h-px bg-beige-dark/20" />
+            {PAYMENT_BUCKETS.map((bucket) => (
+              <SelectItem key={bucket} value={bucket}>{t(`admin.orders.pay.${bucket}`)}</SelectItem>
+            ))}
+            <div role="separator" className="mx-2 my-1 h-px bg-beige-dark/20" />
+            {PAYMENT_STATE_FILTERS.map((state) => (
+              <SelectItem key={state} value={state}>{t(`admin.payment.${state}`)}</SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -854,6 +873,7 @@ function OrdersAdminInner() {
               }}
               onEditItem={(itemIndex) => setExtrasDialog({ order, itemIndex })}
               onPermanentDelete={user && isAdminRole(user.role) ? () => setDeleteOrder(order) : undefined}
+              paymentKind={paymentKinds.get(order.id)}
               isClubMember={(() => {
                 const email = order.customerEmail?.trim().toLowerCase();
                 if (!email) return false;
