@@ -216,6 +216,7 @@ export function mapOrder(doc: FirestoreDoc<FirestoreOrder>): Order {
     paidBy: doc.paidBy || undefined,
     servedBy: doc.servedBy || undefined,
     createdBy: doc.createdBy || undefined,
+    ...(doc.source === "waiter" ? { source: "waiter" as const } : {}),
     courierId: doc.courierId || undefined,
     courierName: doc.courierName || undefined,
     courierAssignedAt: doc.courierAssignedAt ? timestampToIso(doc.courierAssignedAt) : null,

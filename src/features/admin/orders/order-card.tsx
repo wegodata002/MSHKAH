@@ -28,6 +28,8 @@ import { formatDate, displayPrice, cn } from "@/lib/utils";
 import type { Order, OrderStatus } from "@/types";
 import { ClubMemberBadge } from "@/features/admin/club-member-badge";
 import { pointsHeldOnOrder } from "@/lib/loyalty/redemption";
+import { orderPaymentKind, type OrderPaymentKind } from "@/lib/orders/list-filters";
+import { PAYMENT_BUCKETS } from "@/lib/orders/dashboard";
 import { coffeeGiftNames } from "@/lib/loyalty/coffee-order";
 import { OrderCourierPicker, type CourierOption } from "@/features/admin/orders/order-courier-picker";
 import { useOrderNames } from "@/features/admin/orders/order-names";
@@ -124,6 +126,7 @@ export function OrderCard({
   courierSaving = false,
   onAssignCourier,
   isClubMember,
+  paymentKind,
 }: {
   order: Order;
   expanded: boolean;
@@ -149,6 +152,8 @@ export function OrderCard({
   courierSaving?: boolean;
   onAssignCourier?: (courierId: string | null) => void;
   isClubMember?: boolean;
+  /** How it was paid (as the revenue card splits it); worked out from the order when not given. */
+  paymentKind?: OrderPaymentKind;
 }) {
   const t = useT();
   const { locale } = useLocale();
@@ -164,6 +169,8 @@ export function OrderCard({
   const paymentLabelKey = paidByCard ? "admin.payment.paidCard" : `admin.payment.${paymentStatus}`;
   // A card payment that never finished keeps the customer's club points held until the order is cancelled.
   const heldPoints = pointsHeldOnOrder({ ...order, paymentStatus });
+  const paidWith = paymentKind ?? orderPaymentKind(order);
+  const paidBucket = (PAYMENT_BUCKETS as readonly string[]).includes(paidWith) ? paidWith : null;
 
   return (
     <article
@@ -203,6 +210,25 @@ export function OrderCard({
               >
                 <Wallet className="h-3 w-3" />
                 {t(paymentLabelKey)}
+              </span>
+            )}
+            {/* How it was paid, at a glance: "Paid · Card on the site", "Paid · Cash to waiters"… */}
+            {paidBucket && (
+              <span
+                className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300"
+                data-paid-with={paidBucket}
+              >
+                <Wallet className="h-3 w-3" />
+                {t("admin.orders.paidWith").replace("{method}", t(`admin.orders.pay.${paidBucket}`))}
+              </span>
+            )}
+            {paidWith === "refunded" && (
+              <span
+                className="inline-flex items-center gap-1 rounded-full bg-beige/60 px-1.5 py-0.5 text-[11px] font-semibold text-coffee/70 dark:bg-white/10 dark:text-white/70"
+                data-paid-with="refunded"
+              >
+                <Wallet className="h-3 w-3" />
+                {t("admin.payment.refunded")}
               </span>
             )}
             {heldPoints > 0 && (

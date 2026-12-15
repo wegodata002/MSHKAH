@@ -85,7 +85,8 @@ describe("wiring", () => {
     expect(tab).toContain("CLUB_MEMBERS_VIEW_KEY");
     const orders = read("src/features/admin/orders-admin.tsx");
     expect(orders).toContain('params.get("from") === "club"');
-    expect(orders).toContain('setDateFilter("all");');
+    expect(orders).toContain('setDateFilter({ kind: "all" });');
+    expect(orders).toContain('setEnteredByFilter("all");');
     expect(orders).toContain("setExpanded(order.id);");
     expect(orders).toContain('`${adminPath("club")}?tab=members`');
     expect(read("src/features/admin/club-admin.tsx")).toContain('get("tab") === "members"');

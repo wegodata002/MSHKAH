@@ -175,6 +175,8 @@ export interface Order {
   servedBy?: string;
   /** Entered by a waiter for the guest ("רנא" / "רנא · טאבלט בר"). */
   createdBy?: string;
+  /** "waiter" when staff entered it (waiter / counter screen); missing = the customer on the site. */
+  source?: "waiter";
   deliveredAt?: string | null;
   completedAt?: string | null;
   cancelledAt?: string | null;
