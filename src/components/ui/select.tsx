@@ -4,6 +4,10 @@ import * as React from "react";
 import * as SelectPrimitive from "@radix-ui/react-select";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { makeRoomBelow } from "@/lib/ui/room-below";
+
+/** The list's height cap (24rem), the same as max-h below. */
+const LIST_MAX_PX = 384;
 
 const Select = SelectPrimitive.Root;
 const SelectGroup = SelectPrimitive.Group;
@@ -32,12 +36,40 @@ SelectTrigger.displayName = SelectPrimitive.Trigger.displayName;
 const SelectContent = React.forwardRef<
   React.ComponentRef<typeof SelectPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content>
->(({ className, children, position = "popper", collisionPadding = 12, ...props }, ref) => (
+>(({ className, children, position = "popper", collisionPadding = 12, side, avoidCollisions, ...props }, ref) => {
+  // Always opens downward. Without room below, the page (or the box it scrolls in) scrolls up
+  // smoothly so the whole list fits; upward only when nothing can scroll (a fixed window at its end).
+  // The component stays mounted while closed; the list element itself mounts on every open, so the
+  // room check runs from its ref (once per open, after layout).
+  const [flip, setFlip] = React.useState(false);
+  const measure = position === "popper" && !side;
+  const setRefs = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      if (typeof ref === "function") ref(node);
+      else if (ref) ref.current = node;
+      if (!measure) return;
+      if (!node) {
+        setFlip(false);
+        return;
+      }
+      requestAnimationFrame(() => {
+        const viewport = node.querySelector("[data-radix-select-viewport]");
+        const trigger = node.id ? document.querySelector(`[aria-controls="${CSS.escape(node.id)}"]`) : null;
+        if (!viewport || !trigger || !node.isConnected) return;
+        const frame = node.offsetHeight - node.clientHeight + 8; // borders + the 4px gap
+        const plan = makeRoomBelow(trigger, Math.min(viewport.scrollHeight + frame, LIST_MAX_PX));
+        if (plan.flip) setFlip(true);
+      });
+    },
+    [ref, measure]
+  );
+
+  return (
   <SelectPrimitive.Portal>
-    {/* Above dialogs and sheets; never taller than the room on screen (it opens upward when there is
-        more room above), the list scrolls inside; closes on a tap outside (Radix). */}
+    {/* Above dialogs and sheets; never taller than the room on screen, the list scrolls inside;
+        closes on a tap outside (Radix). */}
     <SelectPrimitive.Content
-      ref={ref}
+      ref={setRefs}
       className={cn(
         "relative z-[1020] min-w-[8rem] overflow-hidden rounded-xl border border-beige-dark/30 bg-warm-white text-dark-brown shadow-elevated ring-1 ring-black/5 dark:border-white/10 dark:ring-white/10 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
         position === "popper" &&
@@ -47,6 +79,9 @@ const SelectContent = React.forwardRef<
       )}
       position={position}
       collisionPadding={collisionPadding}
+      side={side ?? (flip ? "top" : "bottom")}
+      avoidCollisions={avoidCollisions ?? position !== "popper"}
+      data-opens={flip ? "up" : "down"}
       {...props}
     >
       <SelectPrimitive.Viewport
@@ -60,7 +95,8 @@ const SelectContent = React.forwardRef<
       </SelectPrimitive.Viewport>
     </SelectPrimitive.Content>
   </SelectPrimitive.Portal>
-));
+  );
+});
 SelectContent.displayName = SelectPrimitive.Content.displayName;
 
 const SelectItem = React.forwardRef<
