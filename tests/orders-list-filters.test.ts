@@ -185,13 +185,15 @@ describe("orders page", () => {
   const tr = readFileSync(resolve(__dirname, "../src/data/admin-translations.ts"), "utf8");
 
   it("has yesterday and pick-a-date, the kind chips and the entered-by filter", () => {
-    expect(page).toContain(`<SelectItem value="yesterday">`);
-    expect(page).toContain(`<SelectItem value="range">`);
-    expect(page).toContain("data-orders-kind-chips");
-    expect(page).toContain("data-orders-entered-by");
-    expect(page).toContain("data-orders-range-from");
-    expect(page).toContain("data-orders-payment");
-    expect(page).toContain("PAYMENT_BUCKETS.map((bucket)");
+    const bar = readFileSync(resolve(__dirname, "../src/features/admin/orders/orders-filter-bar.tsx"), "utf8");
+    const picker = readFileSync(resolve(__dirname, "../src/features/admin/orders/order-date-picker.tsx"), "utf8");
+    expect(page).toContain("<OrdersFilterBar");
+    expect(bar).toContain("data-orders-kind-chips");
+    expect(bar).toContain("data-orders-entered-by");
+    expect(bar).toContain("data-orders-payment");
+    expect(bar).toContain("PAYMENT_BUCKETS");
+    expect(picker).toContain('"yesterday"');
+    expect(picker).toContain("data-orders-range-from");
     expect(readFileSync(resolve(__dirname, "../src/features/admin/orders/order-card.tsx"), "utf8")).toContain("data-paid-with");
   });
 

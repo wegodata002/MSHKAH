@@ -164,7 +164,7 @@ describe("where the table shows", () => {
     expect(card).toMatch(/data-table-chip/);
     expect(card).toMatch(/admin\.orders\.next\.readyDineIn/);
     expect(card).toMatch(/admin\.status\.served/);
-    expect(read("src/features/admin/orders-admin.tsx")).toContain("data-orders-kind-chips");
+    expect(read("src/features/admin/orders/orders-filter-bar.tsx")).toContain("data-orders-kind-chips");
     expect(read("src/lib/orders/list-filters.ts")).toMatch(/"dine_in", "pickup", "delivery"/);
     expect(read("src/features/admin/fulfillment-settings-card.tsx")).toMatch(/admin\.fulfillment\.dineIn\.renumberWarning/);
   });
