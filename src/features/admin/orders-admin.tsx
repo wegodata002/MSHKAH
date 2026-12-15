@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDeepLinkParams } from "@/hooks/useDeepLinkParams";
-import { BadgeCheck, ChefHat, Inbox, PackageCheck, Search, Timer, Wallet } from "lucide-react";
+import { BadgeCheck, ChefHat, ChevronLeft, ChevronRight, Inbox, PackageCheck, Search, Timer, Wallet, X } from "lucide-react";
 import { BackLink } from "@/components/layout/back-link";
 import { useAdminPath } from "@/hooks/useAdminPath";
 import { useOrders } from "@/hooks/useOrders";
@@ -21,6 +21,7 @@ import { KitchenView } from "@/features/admin/orders/kitchen-view";
 import { AdminToastStack, createToast, type AdminToast } from "@/features/admin/components/admin-toast";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -32,7 +33,6 @@ import { displayPrice, cn } from "@/lib/utils";
 import {
   effectivePaymentStatus,
   isActiveOrder,
-  isToday,
   orderSearchText,
 } from "@/lib/orders/operations";
 import {
@@ -60,11 +60,24 @@ import { clientAdminFetch } from "@/lib/auth/client-admin-fetch";
 import { AdminPageHeader } from "./components/admin-page-header";
 import type { Order, OrderStatus, PaymentStatus } from "@/types";
 import { OrderNamesProvider } from "@/features/admin/orders/order-names";
+import {
+  countByKind,
+  jerusalemToday,
+  matchesEnteredBy,
+  matchesOrderDate,
+  matchesOrderKind,
+  normalizeRange,
+  orderDateBounds,
+  ORDER_KINDS,
+  shiftDay,
+  type OrderDateFilter,
+  type OrderEnteredByFilter,
+  type OrderKindFilter,
+} from "@/lib/orders/list-filters";
 
 const ORDERS_PAGE_SIZE = 20;
 
 type OrdersTab = "active" | "history";
-type DateFilter = "today" | "week" | "all";
 type StatusFilter = OperationalOrderStatus | "all" | "overdue";
 
 const PERIODS: OrderStatsPeriod[] = ["today", "yesterday", "7d", "30d", "all"];
@@ -86,14 +99,15 @@ function OrdersAdminInner() {
   const [tab, setTab] = useState<OrdersTab>("active");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  const [dateFilter, setDateFilter] = useState<DateFilter>("today");
+  const [dateFilter, setDateFilter] = useState<OrderDateFilter>({ kind: "today" });
   const [statsPeriod, setStatsPeriod] = useState<OrderStatsPeriod>("today");
   const [payments, setPayments] = useState<VerifiedPayment[] | null>(null);
   const [paymentsError, setPaymentsError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [now, setNow] = useState(() => Date.now());
   const [paymentFilter, setPaymentFilter] = useState<PaymentStatus | "all">("all");
-  const [typeFilter, setTypeFilter] = useState<"pickup" | "delivery" | "dine_in" | "all">("all");
+  const [typeFilter, setTypeFilter] = useState<OrderKindFilter>("all");
+  const [enteredByFilter, setEnteredByFilter] = useState<OrderEnteredByFilter>("all");
   const [expanded, setExpanded] = useState<string | null>(null);
   const adminPath = useAdminPath();
   // Opened from a club member (Admin → Club → Members): ?order=<id>&from=club shows that order
@@ -229,44 +243,71 @@ function OrdersAdminInner() {
     if (!order) return;
     focusedOrder.current = true;
     setTab(isActiveOrder(order) ? "active" : "history");
-    setDateFilter("all");
+    setDateFilter({ kind: "all" });
     setStatusFilter("all");
     setPaymentFilter("all");
     setTypeFilter("all");
+    setEnteredByFilter("all");
     setSearchInput(order.orderNumber);
     setSearch(order.orderNumber.trim().toLocaleLowerCase());
     setExpanded(order.id);
     window.setTimeout(() => document.querySelector(`[data-admin-order="${CSS.escape(order.id)}"]`)?.scrollIntoView({ block: "center" }), 400);
   }, [focusOrderId, loading, orders]);
 
-  const filtered = useMemo(() => {
+  // Date bounds (Israel time, by when the order was placed); the day changes with `now`.
+  const today = jerusalemToday(new Date(now));
+  const dateBounds = useMemo(() => orderDateBounds(dateFilter, new Date(now)), [dateFilter, now]);
+
+  // Every filter but the type: the chips count from this list, then the type chip narrows it.
+  const beforeType = useMemo(() => {
     return effectiveOrders
       .filter((order) => (tab === "active" ? isActiveOrder(order) : !isActiveOrder(order)))
-      .filter((order) => {
-        if (dateFilter === "today") return isToday(order.createdAt);
-        if (dateFilter === "week") return now - new Date(order.createdAt).getTime() <= 7 * 86_400_000;
-        return true;
-      })
+      .filter((order) => matchesOrderDate(order, dateBounds))
       .filter((order) => matchesOperationalFilter(order, statusFilter))
       .filter((order) => paymentFilter === "all" || effectivePaymentStatus(order) === paymentFilter)
-      .filter((order) => typeFilter === "all" || order.orderType === typeFilter)
-      .filter((order) => !search || orderSearchText(order).includes(search))
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  }, [dateFilter, effectiveOrders, now, paymentFilter, search, statusFilter, tab, typeFilter]);
+      .filter((order) => matchesEnteredBy(order, enteredByFilter))
+      .filter((order) => !search || orderSearchText(order).includes(search));
+  }, [dateBounds, effectiveOrders, enteredByFilter, paymentFilter, search, statusFilter, tab]);
+  const kindCounts = useMemo(() => countByKind(beforeType), [beforeType]);
 
-  const olderActiveCount = useMemo(() => {
-    if (tab !== "active" || dateFilter === "all") return 0;
-    return effectiveOrders.filter(
-      (order) =>
-        isActiveOrder(order) &&
-        (dateFilter === "today"
-          ? !isToday(order.createdAt)
-          : now - new Date(order.createdAt).getTime() > 7 * 86_400_000)
-    ).length;
-  }, [dateFilter, effectiveOrders, now, tab]);
+  const filtered = useMemo(
+    () =>
+      beforeType
+        .filter((order) => matchesOrderKind(order, typeFilter))
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
+    [beforeType, typeFilter]
+  );
+
+  /** Active orders outside the chosen dates (so none is forgotten). */
+  const otherDatesActiveCount = useMemo(() => {
+    if (tab !== "active" || !dateBounds) return 0;
+    return effectiveOrders.filter((order) => isActiveOrder(order) && !matchesOrderDate(order, dateBounds)).length;
+  }, [dateBounds, effectiveOrders, tab]);
+
+  const chooseDate = (kind: OrderDateFilter["kind"]) =>
+    setDateFilter((current) =>
+      kind === "range"
+        ? current.kind === "range"
+          ? current
+          : { kind: "range", from: today, to: "" }
+        : ({ kind } as OrderDateFilter)
+    );
+  const range = dateFilter.kind === "range" ? normalizeRange(dateFilter.from, dateFilter.to) : null;
+  /** ‹ › move the chosen day (or the whole range) one day back / forward, never past today. */
+  const shiftRange = (by: number) => {
+    if (!range) return;
+    if (by > 0 && range.to >= today) return;
+    setDateFilter({
+      kind: "range",
+      from: shiftDay(range.from, by),
+      to: range.to === range.from ? "" : shiftDay(range.to, by),
+    });
+  };
+  const shortDay = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
+  const rangeLabel = range ? (range.from === range.to ? shortDay(range.from) : `${shortDay(range.from)}–${shortDay(range.to)}`) : "";
 
   // "Show more": 20 orders at a time; any filter / search / tab change starts again from 20.
-  const listKey = [tab, statusFilter, paymentFilter, typeFilter, dateFilter, search].join("|");
+  const listKey = [tab, statusFilter, paymentFilter, typeFilter, enteredByFilter, JSON.stringify(dateFilter), search].join("|");
   const [visible, setVisible] = useState({ key: listKey, count: ORDERS_PAGE_SIZE });
   const visibleCount = visible.key === listKey ? visible.count : ORDERS_PAGE_SIZE;
   const shownOrders = filtered.slice(0, visibleCount);
@@ -459,7 +500,17 @@ function OrdersAdminInner() {
               setTab(key === "delivered" ? "history" : "active");
               // Stage cards are live counts of all active orders; only "delivered" follows the period.
               setDateFilter(
-                key !== "delivered" ? "all" : statsPeriod === "today" ? "today" : statsPeriod === "7d" ? "week" : "all"
+                key !== "delivered"
+                  ? { kind: "all" }
+                  : statsPeriod === "today"
+                    ? { kind: "today" }
+                    : statsPeriod === "yesterday"
+                      ? { kind: "yesterday" }
+                      : statsPeriod === "7d"
+                        ? { kind: "week" }
+                        : statsPeriod === "30d"
+                          ? { kind: "range", from: shiftDay(today, -29), to: today }
+                          : { kind: "all" }
               );
               setStatusFilter(key);
             }}
@@ -536,7 +587,7 @@ function OrdersAdminInner() {
           className="mt-3 text-sm font-medium text-amber-800"
           onClick={() => {
             setTab("active");
-            setDateFilter("all");
+            setDateFilter({ kind: "all" });
             setStatusFilter("overdue");
           }}
         >
@@ -573,16 +624,22 @@ function OrdersAdminInner() {
             className="h-10 w-full rounded-xl border border-beige-dark/30 bg-warm-white ps-10 pe-3 text-sm"
           />
         </div>
-        <Select value={dateFilter} onValueChange={(value) => setDateFilter(value as DateFilter)}>
-          <SelectTrigger aria-label={t("admin.orders.filter.date")}>
+        <Select value={dateFilter.kind} onValueChange={(value) => chooseDate(value as OrderDateFilter["kind"])}>
+          <SelectTrigger aria-label={t("admin.orders.filter.date")} data-orders-date>
             <span className="flex min-w-0 items-center gap-1">
               <span className="shrink-0 text-coffee/50">{t("admin.orders.filter.date")}:</span>
-              <SelectValue />
+              {range ? (
+                <span dir="ltr" className="truncate tabular-nums">{rangeLabel}</span>
+              ) : (
+                <SelectValue />
+              )}
             </span>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="today">{t("admin.orders.today")}</SelectItem>
+            <SelectItem value="yesterday">{t("admin.orders.period.yesterday")}</SelectItem>
             <SelectItem value="week">{t("admin.orders.lastWeek")}</SelectItem>
+            <SelectItem value="range">{t("admin.orders.date.pick")}</SelectItem>
             <SelectItem value="all">{t("admin.orders.allDates")}</SelectItem>
           </SelectContent>
         </Select>
@@ -615,20 +672,118 @@ function OrdersAdminInner() {
             ))}
           </SelectContent>
         </Select>
-        <Select value={typeFilter} onValueChange={(value) => setTypeFilter(value as typeof typeFilter)}>
-          <SelectTrigger aria-label={t("admin.orders.filter.type")}>
+        <Select value={enteredByFilter} onValueChange={(value) => setEnteredByFilter(value as OrderEnteredByFilter)}>
+          <SelectTrigger aria-label={t("admin.orders.filter.enteredBy")} data-orders-entered-by>
             <span className="flex min-w-0 items-center gap-1">
-              <span className="shrink-0 text-coffee/50">{t("admin.orders.filter.type")}:</span>
+              <span className="shrink-0 text-coffee/50">{t("admin.orders.filter.enteredBy")}:</span>
               <SelectValue />
             </span>
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{t("admin.orders.allTypes")}</SelectItem>
-            <SelectItem value="pickup">{t("admin.orders.type.pickup")}</SelectItem>
-            <SelectItem value="delivery">{t("admin.orders.type.delivery")}</SelectItem>
-            <SelectItem value="dine_in">{t("admin.orders.type.dine_in")}</SelectItem>
+            <SelectItem value="all">{t("admin.orders.enteredBy.all")}</SelectItem>
+            <SelectItem value="customer">{t("admin.orders.enteredBy.customer")}</SelectItem>
+            <SelectItem value="staff">{t("admin.orders.enteredBy.staff")}</SelectItem>
           </SelectContent>
         </Select>
+
+        {dateFilter.kind === "range" && (
+          <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-6" data-orders-range>
+            <label className="flex flex-col gap-1 text-xs text-coffee/60">
+              {t("admin.orders.date.from")}
+              <Input
+                type="date"
+                value={dateFilter.from}
+                max={today}
+                onChange={(event) => setDateFilter({ ...dateFilter, from: event.target.value })}
+                className="h-10 w-40"
+                data-orders-range-from
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-coffee/60">
+              {t("admin.orders.date.to")}
+              <Input
+                type="date"
+                value={dateFilter.to}
+                min={dateFilter.from || undefined}
+                max={today}
+                onChange={(event) => setDateFilter({ ...dateFilter, to: event.target.value })}
+                className="h-10 w-40"
+                data-orders-range-to
+              />
+            </label>
+            <div className="flex items-center gap-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-10 w-10"
+                aria-label={t("admin.orders.date.prevDay")}
+                title={t("admin.orders.date.prevDay")}
+                disabled={!range}
+                onClick={() => shiftRange(-1)}
+              >
+                <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-10 w-10"
+                aria-label={t("admin.orders.date.nextDay")}
+                title={t("admin.orders.date.nextDay")}
+                disabled={!range || range.to >= today}
+                onClick={() => shiftRange(1)}
+              >
+                <ChevronRight className="h-4 w-4 rtl:rotate-180" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-10 gap-1 px-3 text-sm text-coffee/70"
+                onClick={() => setDateFilter({ kind: "today" })}
+                data-orders-range-clear
+              >
+                <X className="h-4 w-4" />
+                {t("admin.orders.date.clear")}
+              </Button>
+            </div>
+            <p className="basis-full text-[11px] text-coffee/45">{t("admin.orders.date.hint")}</p>
+          </div>
+        )}
+      </div>
+
+      {/* Where the orders came from: one chip per kind, with how many match the other filters. */}
+      <div
+        className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible"
+        role="group"
+        aria-label={t("admin.orders.filter.type")}
+        data-orders-kind-chips
+      >
+        {(["all", ...ORDER_KINDS] as const).map((kind) => (
+          <button
+            key={kind}
+            type="button"
+            aria-pressed={typeFilter === kind}
+            onClick={() => setTypeFilter(kind)}
+            data-orders-kind={kind}
+            className={cn(
+              "inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium transition",
+              typeFilter === kind
+                ? "border-turquoise bg-turquoise text-white"
+                : "border-beige-dark/30 bg-warm-white text-coffee/75 hover:border-turquoise/50"
+            )}
+          >
+            {t(`admin.orders.kind.${kind}`)}
+            <span
+              className={cn(
+                "min-w-[1.5rem] rounded-full px-1.5 text-center text-xs tabular-nums",
+                typeFilter === kind ? "bg-white/25 text-white" : "bg-beige/60 text-coffee/70"
+              )}
+            >
+              {loading ? "…" : kindCounts[kind]}
+            </span>
+          </button>
+        ))}
       </div>
 
       {statusFilter !== "all" && (
@@ -637,13 +792,16 @@ function OrdersAdminInner() {
         </button>
       )}
 
-      {olderActiveCount > 0 && (
+      {otherDatesActiveCount > 0 && (
         <button
           type="button"
           className="mt-3 block rounded-lg bg-amber-50 px-3 py-2 text-start text-sm font-medium text-amber-800"
-          onClick={() => setDateFilter("all")}
+          onClick={() => setDateFilter({ kind: "all" })}
         >
-          {t("admin.orders.olderActive").replace("{count}", String(olderActiveCount))}
+          {t(dateFilter.kind === "today" || dateFilter.kind === "week" ? "admin.orders.olderActive" : "admin.orders.otherDatesActive").replace(
+            "{count}",
+            String(otherDatesActiveCount)
+          )}
         </button>
       )}
 
