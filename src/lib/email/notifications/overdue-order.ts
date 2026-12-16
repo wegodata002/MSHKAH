@@ -1,5 +1,6 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebase/admin";
+import { isAwaitingSitePayment } from "@/lib/orders/payment-state";
 import { COLLECTIONS } from "@/lib/firebase/collections";
 import { getAdminNotificationEmail, getPortalAdminOrderUrl } from "@/lib/email/config";
 import { sendOverdueOrderEmail } from "@/lib/email/send";
@@ -134,6 +135,8 @@ export async function checkOverdueOrderAlerts(options?: { dryRun?: boolean }) {
   for (const doc of snap.docs) {
     const order = mapOrder({ id: doc.id, ...(doc.data() as FirestoreOrder) });
     if (isTestOrder(order)) continue;
+    // A site card order still waiting for the customer to pay is not late work (it is kept apart).
+    if (isAwaitingSitePayment(order)) continue;
     const status = operationalStatusOf(order);
     if (shouldSendCriticalEmail(order)) {
       const key = criticalAlertKey(status);

@@ -173,6 +173,8 @@ export interface Order {
   paidBy?: string;
   /** A card (site) order the staff were paid for at the counter / table instead. */
   paidInsteadOfCard?: boolean;
+  /** A site card order not paid yet that someone chose to prepare anyway (logged in paymentLog). */
+  preparedUnpaid?: boolean;
   /** Who did what with the payment, and when (oldest first). */
   paymentLog?: import("@/lib/orders/payment-state").PaymentLogEntry[];
   /** The site card payment went through after the order was paid at the counter: refund it in HYP. */

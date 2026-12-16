@@ -4,6 +4,7 @@ import { toIsoTimestamp } from "@/lib/dates/normalize";
 import { localParts, localToDate } from "@/lib/fulfillment/availability";
 import { awardLoyaltyPointsForOrder } from "@/lib/loyalty/order-hook";
 import { paymentLogWrite } from "@/lib/orders/admin/payment-log";
+import { enqueueNewOrderPrintJob } from "@/lib/print-jobs/jobs";
 import {
   decidePickup,
   sortStaffOrders,
@@ -71,9 +72,16 @@ export async function actOnPickup(
     const decision = decidePickup(toInput(snap.id, snap.data() ?? {}), input.action, input.actor, input.paidWith);
     if (!decision.ok) return decision;
     tx.update(ref, { ...toWrite(decision.patch), ...(decision.log ? paymentLogWrite(decision.log) : {}) });
-    return { ok: true as const, paid: decision.paid };
+    return { ok: true as const, paid: decision.paid, print: decision.print === true };
   });
   if (!result.ok) return result;
   if (result.paid) await awardLoyaltyPointsForOrder(input.orderId, db).catch(() => undefined);
+  // A site card order prints when the card payment goes through; paid at the counter / prepared
+  // anyway instead, it prints now (once: the job id is unique per order).
+  if (result.print) {
+    await enqueueNewOrderPrintJob(input.orderId, { ignoreAutoPrintGate: true }).catch((error) =>
+      console.error("[staff/orders] print failed:", error instanceof Error ? error.message : error)
+    );
+  }
   return { ok: true };
 }

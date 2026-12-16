@@ -468,6 +468,23 @@ export function markOrderCashPaid(id: string, paidBy: string): Promise<ServiceRe
 }
 
 /** "Delivered without payment": only a log entry (who / when); the order stays unpaid. */
+/**
+ * "Prepare anyway" on a site card order not paid yet: marked so it joins the work, and logged with
+ * who and when. Moving its status is a separate step (the caller does it next).
+ */
+export async function markOrderPreparedUnpaid(order: Pick<Order, "id" | "total">, by: string): Promise<ServiceResult<void>> {
+  try {
+    await updateDoc(doc(getDb(), COLLECTIONS.orders, order.id), {
+      preparedUnpaid: true,
+      paymentLog: arrayUnion({ action: "prepare_unpaid", by: by.trim() || "admin", amount: Number(order.total) || 0, at: Timestamp.now() }),
+    });
+    return success(undefined);
+  } catch (error) {
+    console.error("[markOrderPreparedUnpaid] failed:", error);
+    return failure(new ServiceError("Payment log failed", ORDER_SAVE_FAILED_CODE));
+  }
+}
+
 export async function logDeliveredUnpaid(order: Pick<Order, "id" | "total">, by: string): Promise<ServiceResult<void>> {
   try {
     await updateDoc(doc(getDb(), COLLECTIONS.orders, order.id), {

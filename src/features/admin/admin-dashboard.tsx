@@ -50,7 +50,8 @@ import { subscribeToPaymentFacts } from "@/services/orderService";
 import type { VerifiedPayment } from "@/lib/orders/dashboard";
 import { dashboardSales, paidMonthSales, salesByDay } from "@/lib/orders/sales-summary";
 import { ordersQuery, type OrdersLink } from "@/lib/orders/orders-link";
-import { isUnpaidOrder } from "@/lib/orders/payment-state";
+import { isAwaitingSitePayment, isUnpaidOrder } from "@/lib/orders/payment-state";
+import { PAY_COPY, PAY_TONE, payLocale, payStateOf } from "@/lib/orders/payment-label";
 import { adminKpiLine } from "./components/admin-styles";
 import { cn } from "@/lib/utils";
 import type { OrderStatus } from "@/types";
@@ -106,7 +107,8 @@ export function AdminDashboard() {
 
     return {
       sales,
-      activeOrders: orders.filter((o) => isActiveOrder(o)).length,
+      // The work: a site card order the customer has not paid yet is not counted (kept apart).
+      activeOrders: orders.filter((o) => isActiveOrder(o) && !isAwaitingSitePayment(o)).length,
       chartData,
       popularProducts: popularProducts.length ? popularProducts : [{ name: "—", count: 0 }],
       topCategories: topCategories.length ? topCategories : [{ name: "—", count: 0 }],
@@ -241,6 +243,7 @@ export function AdminDashboard() {
           ) : (
             orders.slice(0, 8).map((order) => {
               const unpaid = isUnpaidOrder(order);
+              const siteCard = unpaid && payStateOf(order).kind === "siteCard";
               return (
                 <Link
                   key={order.id}
@@ -256,10 +259,10 @@ export function AdminDashboard() {
                       {order.orderNumber}
                       {unpaid && (
                         <span
-                          data-unpaid-badge
-                          className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-400/15 dark:text-amber-300"
+                          data-unpaid-badge={siteCard ? "siteCard" : "unpaid"}
+                          className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold", PAY_TONE[siteCard ? "siteCard" : "unpaid"])}
                         >
-                          {t("admin.dashboard.notPaidBadge")}
+                          {siteCard ? PAY_COPY[payLocale(locale)].siteCardShort : t("admin.dashboard.notPaidBadge")}
                         </span>
                       )}
                     </p>

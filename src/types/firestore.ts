@@ -159,6 +159,8 @@ export interface FirestoreOrder {
   coffeeGift?: import("@/lib/loyalty/coffee-order").OrderCoffeeGift;
   paidVia?: "cash_counter" | "counter_card" | "courier_cash" | "courier_card" | "waiter_cash" | "waiter_card";
   paidInsteadOfCard?: boolean;
+  /** A site card order not paid yet that someone chose to prepare anyway. */
+  preparedUnpaid?: boolean;
   /** { action, at (Timestamp), by, via?, amount? } — see lib/orders/payment-state. */
   paymentLog?: unknown[];
   duplicateCardPayment?: { paymentId: string; transactionId?: string; amount: number; at: unknown };
