@@ -118,14 +118,20 @@ describe("waiter: Served", () => {
 
 describe("waiter: Paid", () => {
   it("cash and card at the table, with who", () => {
-    expect(decidePaid(order(), "cash", "רנא")).toEqual({ ok: true, paid: true, patch: { paymentStatus: "paid", paidAt: "now", paidBy: "רנא", paidVia: "waiter_cash" } });
+    expect(decidePaid(order(), "cash", "רנא")).toEqual({
+      ok: true,
+      paid: true,
+      patch: { paymentStatus: "paid", paidAt: "now", paidBy: "רנא", paidVia: "waiter_cash" },
+      log: { action: "paid", by: "רנא", via: "waiter_cash", amount: expect.any(Number) },
+    });
     const card = decidePaid(order({ status: toStoredOrderStatus("delivered") }), "card", "רנא");
     expect(card.ok && card.patch.paidVia).toBe("waiter_card");
   });
 
   it("refuses already paid, paid online, cancelled and non-table orders", () => {
     expect(decidePaid(order({ paymentStatus: "paid" }), "cash", "x")).toEqual({ ok: false, code: "ALREADY_PAID" });
-    expect(decidePaid(order({ paymentMethod: "card", paymentProvider: "HYP" }), "cash", "x")).toEqual({ ok: false, code: "PAID_ONLINE" });
+    // A card order not paid on the site can be paid at the table instead (flagged, logged).
+    expect(decidePaid(order({ paymentMethod: "card", paymentProvider: "HYP" }), "cash", "x")).toMatchObject({ ok: true, patch: { paidInsteadOfCard: true } });
     expect(decidePaid(order({ status: "cancelled" }), "cash", "x")).toEqual({ ok: false, code: "CANCELLED" });
     expect(decidePaid(order({ orderType: "pickup" }), "cash", "x")).toEqual({ ok: false, code: "NOT_TABLE_ORDER" });
   });

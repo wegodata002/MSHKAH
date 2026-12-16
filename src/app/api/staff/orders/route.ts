@@ -27,16 +27,20 @@ export async function GET(request: NextRequest) {
 }
 
 /**
- * POST { action: "ready" | "picked_up", orderId } or { action: "paid", orderId, paidWith: "cash" | "card" }
+ * POST { action: "ready", orderId }, { action: "picked_up", orderId, paidWith?: "cash" | "card" | "none" }
+ * (an unpaid order: how it was settled at hand-over) or { action: "paid", orderId, paidWith: "cash" | "card" }
  * — pickup orders only (delivery stays view only). Recorded under the device's name.
  */
 export async function POST(request: NextRequest) {
   const body = (await request.json().catch(() => null)) as { action?: unknown; orderId?: unknown; paidWith?: unknown } | null;
   const action = body?.action;
+  const paidWith = body?.paidWith;
   const valid =
     typeof body?.orderId === "string" &&
     ID.test(body.orderId) &&
-    (action === "ready" || action === "picked_up" || (action === "paid" && (body?.paidWith === "cash" || body?.paidWith === "card")));
+    (action === "ready" ||
+      (action === "picked_up" && (paidWith === undefined || paidWith === "cash" || paidWith === "card" || paidWith === "none")) ||
+      (action === "paid" && (paidWith === "cash" || paidWith === "card")));
   try {
     const db = getAdminDb();
     const ctx = await readWaiterContext(db, request);
@@ -46,7 +50,7 @@ export async function POST(request: NextRequest) {
       orderId: body!.orderId as string,
       action: action as "ready" | "picked_up" | "paid",
       actor: actorFor(ctx),
-      paidWith: body?.paidWith === "card" ? "card" : "cash",
+      paidWith: paidWith === "card" || paidWith === "cash" || paidWith === "none" ? paidWith : undefined,
     });
     return NextResponse.json(result, { status: result.ok ? 200 : 409, headers: NO_STORE });
   } catch (error) {

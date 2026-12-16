@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Package,
@@ -9,7 +9,6 @@ import {
   TrendingUp,
   Calendar,
   Star,
-  Activity,
   Layers,
   Camera,
 } from "lucide-react";
@@ -30,7 +29,7 @@ import { useOrders } from "@/hooks/useOrders";
 import { useAllCategories } from "@/hooks/useProducts";
 import { displayPrice } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useT } from "@/components/providers/locale-provider";
+import { useLocale, useT } from "@/components/providers/locale-provider";
 import { useLocalizedName } from "@/lib/i18n/use-localized-name";
 import { useAuth } from "@/components/providers/auth-provider";
 import { canManageUsers } from "@/lib/auth/roles";
@@ -44,18 +43,10 @@ import { DashboardReportsWidget } from "@/features/admin/reports/dashboard-repor
 import { FinanceDashboardWidget } from "@/features/admin/finance-dashboard-widget";
 import { BreakEvenDashboardWidget } from "@/features/admin/breakeven/breakeven-widget";
 import { isActiveOrder } from "@/lib/orders/status";
-import { isJerusalemToday } from "@/lib/orders/time";
+import { subscribeToPaymentFacts } from "@/services/orderService";
+import type { VerifiedPayment } from "@/lib/orders/dashboard";
+import { dashboardSales, paidMonthSales, salesByDay, type MoneyCount } from "@/lib/orders/sales-summary";
 import type { OrderStatus } from "@/types";
-
-function isToday(iso: string) {
-  return isJerusalemToday(iso);
-}
-
-function isThisMonth(iso: string) {
-  const d = new Date(iso);
-  const now = new Date();
-  return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-}
 
 
 export function AdminDashboard() {
@@ -71,81 +62,74 @@ export function AdminDashboard() {
 
   const loading = productsLoading || customersLoading || ordersLoading || categoriesLoading;
 
+  // Payment records (refunds, card payments): the same source as Admin → Orders "Revenue · paid".
+  const [payments, setPayments] = useState<VerifiedPayment[]>([]);
+  useEffect(() => subscribeToPaymentFacts(setPayments, () => setPayments([])), []);
+
+  const { locale } = useLocale();
   const metrics = useMemo(() => {
-    const delivered = orders.filter((o) => o.status === "delivered");
-    const todayOrders = orders.filter((o) => isToday(o.createdAt));
-    const monthOrders = orders.filter((o) => isThisMonth(o.createdAt));
-    const activeOrders = orders.filter((o) => isActiveOrder(o));
-    const todaySales = todayOrders.reduce((s, o) => s + o.total, 0);
-    const monthSales = monthOrders.reduce((s, o) => s + o.total, 0);
-    const totalRevenue = delivered.reduce((s, o) => s + o.total, 0);
-
-    const last7Days = Array.from({ length: 7 }, (_, i) => {
-      const d = new Date();
-      d.setDate(d.getDate() - (6 - i));
-      const label = d.toLocaleDateString("he-IL", { weekday: "short" });
-      const dayOrders = orders.filter(
-        (o) => new Date(o.createdAt).toDateString() === d.toDateString()
-      );
-      return {
-        day: label,
-        sales: dayOrders.reduce((s, o) => s + o.total, 0),
-        orders: dayOrders.length,
-      };
+    const now = new Date();
+    const sales = dashboardSales(orders, payments, now);
+    const dayFormat = new Intl.DateTimeFormat(locale === "ar" ? "ar-u-nu-latn" : locale === "en" ? "en-GB" : "he-IL", {
+      weekday: "short",
+      timeZone: "UTC",
     });
-
-    const popularProducts = products
-      .filter((p) => p.isPopular)
-      .slice(0, 6)
-      .map((p) => ({
-        name: nameOf(p).slice(0, 14),
-        count: 1,
-      }));
-
-    const topCategories = categories.slice(0, 6).map((c) => ({
-      name: nameOf(c).slice(0, 14),
-      count: products.filter((p) => p.categoryId === c.id).length,
+    const chartData = salesByDay(orders, payments, now).map((point) => ({
+      day: dayFormat.format(new Date(`${point.day}T12:00:00Z`)),
+      sales: point.sales,
+      orders: point.orders,
     }));
 
+    // What sold this month, from paid orders (by quantity).
+    const month = paidMonthSales(orders, payments, products, now);
+    const productById = new Map(products.map((p) => [p.id, p]));
+    const categoryById = new Map(categories.map((c) => [c.id, c]));
+    const popularProducts = month.products.slice(0, 6).map((row) => {
+      const product = productById.get(row.productId);
+      return { name: (product ? nameOf(product) : row.name).slice(0, 14), count: row.quantity };
+    });
+    const topCategories = month.categories.slice(0, 6).flatMap((row) => {
+      const category = categoryById.get(row.categoryId);
+      return category ? [{ name: nameOf(category).slice(0, 14), count: row.quantity }] : [];
+    });
+
     return {
-      todaySales,
-      monthSales,
-      totalRevenue,
-      todayOrders: todayOrders.length,
-      activeOrders: activeOrders.length,
-      chartData: last7Days,
+      sales,
+      activeOrders: orders.filter((o) => isActiveOrder(o)).length,
+      chartData,
       popularProducts: popularProducts.length ? popularProducts : [{ name: "—", count: 0 }],
       topCategories: topCategories.length ? topCategories : [{ name: "—", count: 0 }],
     };
-  }, [orders, products, categories, nameOf]);
+  }, [orders, payments, products, categories, nameOf, locale]);
+
+  const unpaidHint = (value: MoneyCount) =>
+    t("admin.dashboard.unpaidLine").replace("{amount}", displayPrice(value.amount)).replace("{count}", String(value.count));
 
   const statusLabel = (status: OrderStatus) => t(`admin.status.${status}`);
 
   const statsCards = [
     {
-      label: t("admin.totalRevenue"),
-      value: displayPrice(metrics.totalRevenue),
-      icon: Activity,
+      // Revenue = this month, paid only (by when it was paid); the unpaid part apart.
+      label: t("admin.dashboard.monthRevenuePaid"),
+      value: displayPrice(metrics.sales.month.amount),
+      icon: TrendingUp,
       colorClass: "text-[#8A6327] dark:text-gold",
       bgClass: "bg-gold/10",
+      hint: unpaidHint(metrics.sales.unpaidMonth),
+      hintClass: metrics.sales.unpaidMonth.count > 0 ? "text-amber-700 dark:text-amber-300" : undefined,
     },
     {
-      label: t("admin.dashboard.todaySales"),
-      value: displayPrice(metrics.todaySales),
+      label: t("admin.dashboard.todaySalesPaid"),
+      value: displayPrice(metrics.sales.today.amount),
       icon: Calendar,
       colorClass: "text-turquoise",
       bgClass: "bg-turquoise/10",
-    },
-    {
-      label: t("admin.dashboard.monthSales"),
-      value: displayPrice(metrics.monthSales),
-      icon: TrendingUp,
-      colorClass: "text-coffee",
-      bgClass: "bg-coffee/10",
+      hint: unpaidHint(metrics.sales.unpaidToday),
+      hintClass: metrics.sales.unpaidToday.count > 0 ? "text-amber-700 dark:text-amber-300" : undefined,
     },
     {
       label: t("admin.dashboard.ordersToday"),
-      value: metrics.todayOrders,
+      value: metrics.sales.ordersToday,
       icon: ClipboardList,
       colorClass: "text-turquoise",
       bgClass: "bg-turquoise/10",
@@ -185,7 +169,7 @@ export function AdminDashboard() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-7 md:gap-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6 md:gap-4">
         {statsCards.map((card, i) => (
           <AdminKpiCard key={card.label} {...card} loading={loading} index={i} />
         ))}

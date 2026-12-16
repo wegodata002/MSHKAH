@@ -5,7 +5,8 @@ import {
   operationalStatusOf,
   type OperationalOrderStatus,
 } from "@/lib/orders/status";
-import { isInJerusalemPeriod, minutesBetween, type OrderStatsPeriod } from "@/lib/orders/time";
+import { jerusalemPeriodBounds, minutesBetween, parseTimestamp, type OrderStatsPeriod } from "@/lib/orders/time";
+import { isCardMethod, isUnpaidOrder } from "@/lib/orders/payment-state";
 import { isOverdueOrder } from "@/lib/orders/overdue";
 
 export type { OrderStatsPeriod };
@@ -33,10 +34,13 @@ export type OrderDashboardStats = {
   cardRevenue: number | null;
   /** The same revenue by where it was taken (sums to todayRevenue). Null when payments have not loaded. */
   paymentBreakdown: Record<PaymentBucket, number> | null;
-  /** Total of orders still waiting for a cash payment (created in the period). */
+  /** Total of every order not paid yet (cash to collect + card payments not finished), created in the period. */
   pendingRevenue: number;
   /** Number of orders behind pendingRevenue. */
   pendingCount: number;
+  /** pendingRevenue split: cash / pay at pickup, and card (site) payments that were not finished. */
+  pendingCash: { amount: number; count: number };
+  pendingCard: { amount: number; count: number };
   averagePrepMinutes: number | null;
 };
 
@@ -49,12 +53,17 @@ function uniqueOrders(orders: Order[]): Order[] {
   });
 }
 
-function during(
-  value: string | null | undefined,
-  period: OrderStatsPeriod,
-  now: Date
-): boolean {
-  return isInJerusalemPeriod(value, period, now);
+/** Israel-time bounds (end exclusive); null = every date. */
+export type StatsBounds = { start: Date; end: Date } | null;
+
+export function periodBounds(period: OrderStatsPeriod, now = new Date()): StatsBounds {
+  return period === "all" ? null : jerusalemPeriodBounds(period, now);
+}
+
+export function within(value: string | null | undefined, bounds: StatsBounds): boolean {
+  if (!bounds) return true;
+  const ms = parseTimestamp(value);
+  return ms != null && ms >= bounds.start.getTime() && ms < bounds.end.getTime();
 }
 
 function isCardOrder(order: Order, payments: VerifiedPayment[]): boolean {
@@ -85,28 +94,42 @@ function roundMoney(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-function revenueForOrder(
+/**
+ * The money an order brought in, by the payment rule shared by every revenue number in the admin:
+ * paid (or a paid payment record), not cancelled, not a test, net of refunds, at the time it was paid.
+ * Null when it brought nothing in.
+ */
+export function paidRevenue(
   order: Order,
-  payments: VerifiedPayment[],
-  period: OrderStatsPeriod,
-  now: Date
-): { cash: number; card: number; bucket?: PaymentBucket } | null {
-  if (isTestOrder(order) || operationalStatusOf(order) === "cancelled") return { cash: 0, card: 0 };
+  payments: VerifiedPayment[]
+): { net: number; paidAt: string; bucket: PaymentBucket } | null {
+  if (isTestOrder(order) || operationalStatusOf(order) === "cancelled") return null;
   const related = payments.filter((payment) => payment.orderId === order.id);
   const paidDocs = related.filter((payment) => payment.status === "paid");
   const status = order.paymentStatus ?? "pending";
   const verified = status === "paid" || status === "refunded" || paidDocs.length > 0;
-  if (!verified || (status === "pending" && paidDocs.length === 0)) return { cash: 0, card: 0 };
+  if (!verified || (status === "pending" && paidDocs.length === 0)) return null;
   const paidAt =
     order.paidAt ||
     paidDocs.find((payment) => payment.paidAt)?.paidAt ||
     (status === "paid" ? order.createdAt : null);
-  if (!paidAt || !during(paidAt, period, now)) return { cash: 0, card: 0 };
+  if (!paidAt) return null;
   const refunded = related.reduce((sum, payment) => sum + (Number(payment.refundAmount) || 0), 0);
   const base = status === "refunded" ? 0 : Number(order.total) || Number(paidDocs[0]?.amount) || 0;
   const net = roundMoney(Math.max(0, base - refunded));
-  const bucket = paymentBucket(order, paidDocs);
-  return CASH_BUCKETS.has(bucket) ? { cash: net, card: 0, bucket } : { cash: 0, card: net, bucket };
+  return { net, paidAt, bucket: paymentBucket(order, paidDocs) };
+}
+
+export function revenueForOrder(
+  order: Order,
+  payments: VerifiedPayment[],
+  bounds: StatsBounds
+): { cash: number; card: number; bucket?: PaymentBucket } | null {
+  const paid = paidRevenue(order, payments);
+  if (!paid || !within(paid.paidAt, bounds)) return { cash: 0, card: 0 };
+  return CASH_BUCKETS.has(paid.bucket)
+    ? { cash: paid.net, card: 0, bucket: paid.bucket }
+    : { cash: 0, card: paid.net, bucket: paid.bucket };
 }
 
 /**
@@ -140,26 +163,37 @@ function emptyBreakdown(): Record<PaymentBucket, number> {
 export function computeOrderDashboard(
   orders: Order[],
   now = new Date(),
-  options?: { period?: OrderStatsPeriod; payments?: VerifiedPayment[] | null }
+  options?: {
+    period?: OrderStatsPeriod;
+    /**
+     * The list's own date (Admin → Orders): every card counts orders placed in it (the stage cards
+     * too, so a card shows what its list shows). Revenue counts by payment time in it. Overrides period.
+     */
+    bounds?: StatsBounds;
+    payments?: VerifiedPayment[] | null;
+  }
 ): OrderDashboardStats {
-  const period = options?.period ?? "today";
+  const listMode = options?.bounds !== undefined;
+  const bounds: StatsBounds = listMode ? (options?.bounds ?? null) : periodBounds(options?.period ?? "today", now);
   const payments = options?.payments === undefined ? [] : options.payments;
   const business = uniqueOrders(orders).filter((order) => !isTestOrder(order));
   const open = (order: Order) => operationalStatusOf(order) !== "cancelled";
 
   // Live operational counters: how many orders are in each active stage right now.
   // They do not depend on the selected period, so they always match the list a card filters to.
+  // With the list's date: only orders placed in it.
   const countCurrent = (status: OperationalOrderStatus) =>
-    business.filter((order) => operationalStatusOf(order) === status).length;
+    business.filter((order) => operationalStatusOf(order) === status && (!listMode || within(order.createdAt, bounds))).length;
   const received = countCurrent("received");
   const preparing = countCurrent("preparing");
   const ready = countCurrent("ready");
 
   const deliveredToday = business.filter((order) => {
     if (operationalStatusOf(order) !== "delivered") return false;
+    if (listMode) return within(order.createdAt, bounds);
     const at = order.deliveredAt || order.completedAt;
-    if (at) return during(at, period, now);
-    return period === "all";
+    if (at) return within(at, bounds);
+    return bounds === null;
   }).length;
 
   const overdue = business.filter((order) => isActiveOrder(order) && isOverdueOrder(order, now.getTime())).length;
@@ -170,7 +204,7 @@ export function computeOrderDashboard(
   const paymentBreakdown = paymentsKnown ? emptyBreakdown() : null;
   if (paymentsKnown && cashRevenue != null && cardRevenue != null && paymentBreakdown) {
     for (const order of business) {
-      const part = revenueForOrder(order, payments, period, now);
+      const part = revenueForOrder(order, payments, bounds);
       if (!part) continue;
       cashRevenue = roundMoney(cashRevenue + part.cash);
       cardRevenue = roundMoney(cardRevenue + part.card);
@@ -178,17 +212,20 @@ export function computeOrderDashboard(
     }
   }
 
+  // Every order not paid yet: cash to collect, and card payments on the site that were not finished.
+  const paidOnRecord = new Set((payments ?? []).filter((p) => p.status === "paid").map((p) => p.orderId));
   const pendingOrders = business.filter(
-    (order) => isAwaitingCashPayment(order) && during(order.createdAt, period, now)
+    (order) => isUnpaidOrder(order) && !paidOnRecord.has(order.id) && within(order.createdAt, bounds)
   );
-  const pendingRevenue = roundMoney(
-    pendingOrders.reduce((sum, order) => sum + (Number(order.total) || 0), 0)
-  );
+  const sumOf = (list: Order[]) => roundMoney(list.reduce((sum, order) => sum + (Number(order.total) || 0), 0));
+  const pendingCardOrders = pendingOrders.filter((order) => isCardMethod(order));
+  const pendingCashOrders = pendingOrders.filter((order) => !isCardMethod(order));
+  const pendingRevenue = sumOf(pendingOrders);
 
   const prepDurations = business.flatMap((order) => {
     if (!open(order)) return [];
     const minutes = minutesBetween(order.preparationStartedAt, order.readyAt);
-    if (minutes == null || !order.readyAt || !during(order.readyAt, period, now)) return [];
+    if (minutes == null || !order.readyAt || !within(order.readyAt, bounds)) return [];
     return [minutes];
   });
   const averagePrepMinutes =
@@ -209,6 +246,8 @@ export function computeOrderDashboard(
     paymentBreakdown,
     pendingRevenue,
     pendingCount: pendingOrders.length,
+    pendingCash: { amount: sumOf(pendingCashOrders), count: pendingCashOrders.length },
+    pendingCard: { amount: sumOf(pendingCardOrders), count: pendingCardOrders.length },
     averagePrepMinutes,
   };
 }

@@ -158,6 +158,10 @@ export interface FirestoreOrder {
   /** Coffee card: the free cups (one item per cup). */
   coffeeGift?: import("@/lib/loyalty/coffee-order").OrderCoffeeGift;
   paidVia?: "cash_counter" | "counter_card" | "courier_cash" | "courier_card" | "waiter_cash" | "waiter_card";
+  paidInsteadOfCard?: boolean;
+  /** { action, at (Timestamp), by, via?, amount? } — see lib/orders/payment-state. */
+  paymentLog?: unknown[];
+  duplicateCardPayment?: { paymentId: string; transactionId?: string; amount: number; at: unknown };
   /** Dine-in: who marked it served ("רנא" or "רנא · טאבלט בר"). */
   servedBy?: string;
   /** Entered by a waiter for the guest. */

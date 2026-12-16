@@ -43,5 +43,7 @@ export type PaymentDecision =
   | { action: "already_processed"; outcome: "paid" | "failed" | "cancelled" }
   | { action: "reject"; reason: string }
   | { action: "mark_paid" }
+  /** The card payment went through, but the order was already paid at the counter / table / courier. */
+  | { action: "mark_duplicate" }
   | { action: "mark_failed" }
   | { action: "mark_cancelled" };

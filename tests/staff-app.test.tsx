@@ -77,7 +77,8 @@ describe("today's orders as the staff see them", () => {
     expect(a({ stage: "preparing", paid: true })).toEqual(["ready"]);
     expect(a({ stage: "ready" })).toEqual(["picked_up", "paid"]);
     expect(a({ stage: "done" })).toEqual(["paid"]);
-    expect(a({ stage: "ready", awaitingOnlinePayment: true })).toEqual(["picked_up"]);
+    // fix/dashboard-revenue: a card payment not finished on the site can be paid at the counter instead.
+    expect(a({ stage: "ready", awaitingOnlinePayment: true })).toEqual(["picked_up", "paid"]);
     expect(a({ stage: "cancelled" })).toEqual([]);
     for (const stage of ["new", "preparing", "ready", "out", "done"] as const) expect(a({ type: "delivery", stage })).toEqual([]);
   });
@@ -88,7 +89,7 @@ describe("today's orders as the staff see them", () => {
     expect(lib.toStaffOrder(pickup({ paymentStatus: "paid", paymentProvider: "HYP", paymentMethod: "card" }))!.paidWith).toBe("online");
     const waiting = lib.toStaffOrder(pickup({ paymentProvider: "HYP", paymentMethod: "card" }))!;
     expect(waiting.awaitingOnlinePayment).toBe(true);
-    expect(waiting.actions).not.toContain("paid");
+    expect(waiting.actions).toContain("paid"); // "paid at the counter instead of card"
   });
 
   it("filters and counts: by type within the stage, by stage within the type", () => {
@@ -147,7 +148,8 @@ describe("pickup actions (server decides)", () => {
     expect(lib.decidePickup({ ...pickup(), orderType: "dine_in" }, "paid", "x")).toEqual({ ok: false, code: "NOT_PICKUP_ORDER" });
     expect(lib.decidePickup(pickup({ status: "cancelled" }), "paid", "x")).toEqual({ ok: false, code: "CANCELLED" });
     expect(lib.decidePickup(pickup({ paymentStatus: "paid" }), "paid", "x")).toEqual({ ok: false, code: "ALREADY_PAID" });
-    expect(lib.decidePickup(pickup({ paymentProvider: "HYP" }), "paid", "x")).toEqual({ ok: false, code: "PAID_ONLINE" });
+    // A card order not paid on the site: paid at the counter instead (flagged), no longer refused.
+    expect(lib.decidePickup(pickup({ paymentProvider: "HYP" }), "paid", "x")).toMatchObject({ ok: true, patch: { paidInsteadOfCard: true } });
   });
 });
 
@@ -219,7 +221,8 @@ describe("server: today's orders and pickup actions", () => {
   it("the route: a joined device only (staff QR cookie), pickup actions only, delivery never changed", () => {
     const route = read("src/app/api/staff/orders/route.ts");
     expect(route.match(/readWaiterContext\(db, request\)/g)).toHaveLength(2);
-    expect(route).toContain('action === "ready" || action === "picked_up" || (action === "paid" && (body?.paidWith === "cash" || body?.paidWith === "card"))');
+    expect(route).toContain('(action === "picked_up" && (paidWith === undefined || paidWith === "cash" || paidWith === "card" || paidWith === "none"))');
+    expect(route).toContain('(action === "paid" && (paidWith === "cash" || paidWith === "card"))');
     expect(route).toContain("actor: actorFor(ctx)");
     const code = route.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
     expect(code).not.toMatch(/delivery|courier|cancel|price/i);

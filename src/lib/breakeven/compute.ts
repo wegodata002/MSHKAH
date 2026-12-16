@@ -64,9 +64,17 @@ export function isCountableSale(order: Order): boolean {
   return true;
 }
 
+/**
+ * Break-even sales: the same rule as every revenue number in the admin (Admin → Orders "Revenue ·
+ * paid"): paid orders only, not cancelled, not test, on the day they were paid (Israel time).
+ */
+export function isPaidSale(order: Order): boolean {
+  return isCountableSale(order) && order.paymentStatus === "paid";
+}
+
 export function salesInRange(orders: Order[], from: string, to: string) {
   const rows = orders.filter((order) => {
-    if (!isCountableSale(order)) return false;
+    if (!isPaidSale(order)) return false;
     const day = orderBusinessDate(order);
     return Boolean(day && day >= from && day <= to);
   });
@@ -160,8 +168,10 @@ export function approvedPeriodSales(input: {
     (sum, order) => sum + order.items.reduce((inner, item) => inner + (Number(item.quantity) || 0), 0),
     0
   );
+  // Card fees: paid by card (site, or the counter / waiter / courier terminal); a card order paid
+  // in cash at the counter instead is cash.
   const websiteCard = websiteRows
-    .filter((order) => isCardPaymentLabel(order.paymentMethod))
+    .filter((order) => (order.paidVia ? order.paidVia.endsWith("_card") : isCardPaymentLabel(order.paymentMethod)))
     .reduce((sum, order) => sum + (Number(order.total) || 0), 0);
 
   const entries = (input.financeEntries ?? []).filter((entry) => {

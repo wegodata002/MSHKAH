@@ -57,7 +57,7 @@ export function isJerusalemToday(value: string | Date | null | undefined, now = 
   return date.getTime() >= today.start.getTime() && date.getTime() < today.end.getTime();
 }
 
-export type OrderStatsPeriod = "today" | "yesterday" | "7d" | "30d" | "all";
+export type OrderStatsPeriod = "today" | "yesterday" | "7d" | "30d" | "month" | "all";
 
 export function jerusalemPeriodBounds(
   period: Exclude<OrderStatsPeriod, "all">,
@@ -68,6 +68,12 @@ export function jerusalemPeriodBounds(
   if (period === "yesterday") {
     const yesterday = jerusalemDayBounds(new Date(today.start.getTime() - 60_000));
     return { start: yesterday.start, end: yesterday.end };
+  }
+  if (period === "month") {
+    // From the 1st of this month (Israel time) to the end of today.
+    const parts = today.day.split("-").map(Number);
+    const first = jerusalemDayBounds(new Date(Date.UTC(parts[0]!, parts[1]! - 1, 1, 12)));
+    return { start: first.start, end: today.end };
   }
   const days = period === "7d" ? 7 : 30;
   const shifted = jerusalemDayBounds(new Date(today.start.getTime() - (days - 1) * 86_400_000));

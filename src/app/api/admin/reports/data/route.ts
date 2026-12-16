@@ -27,6 +27,7 @@ import {
 import { reportOrientation } from "@/lib/reports/pdf/filename";
 import type { ExceptionKind, ReportFilters, ReportScope, ReportType, StockCount } from "@/lib/reports/types";
 import { computeBreakEven, monthBounds } from "@/lib/breakeven/compute";
+import { readPeriodOrders } from "@/lib/breakeven/admin/period-orders";
 import { DEFAULT_BREAK_EVEN_SETTINGS, type BreakEvenFixedCost, type BreakEvenSettings, type BreakEvenVariableCost } from "@/lib/breakeven/types";
 import type { DishRecipe } from "@/lib/costing/types";
 import type { Order } from "@/types";
@@ -156,12 +157,13 @@ async function loadBreakEven(
   const month = monthBounds();
   const from = filters.from || month.from;
   const to = filters.to || month.to;
-  const [fixedSnap, variableSnap, settingsSnap, recipesSnap, ordersSnap] = await Promise.all([
+  const [fixedSnap, variableSnap, settingsSnap, recipesSnap, orderDocs] = await Promise.all([
     db.collection(COLLECTIONS.breakEvenFixedCosts).limit(400).get(),
     db.collection(COLLECTIONS.breakEvenVariableCosts).limit(400).get(),
     db.collection(COLLECTIONS.breakEvenSettings).doc("default").get(),
     db.collection(COLLECTIONS.dishRecipes).limit(800).get(),
-    db.collection(COLLECTIONS.orders).limit(2000).get(),
+    // Every order of the period (paid or placed in it), in pages.
+    readPeriodOrders(db, from, to),
   ]);
   const settingsData = settingsSnap.data() ?? {};
   const settings: BreakEvenSettings = {
@@ -173,7 +175,7 @@ async function loadBreakEven(
   const fixed = fixedSnap.docs.map((doc) => ({ id: doc.id, ...doc.data() }) as BreakEvenFixedCost);
   const variable = variableSnap.docs.map((doc) => ({ id: doc.id, ...doc.data() }) as BreakEvenVariableCost);
   const recipes = recipesSnap.docs.map((doc) => ({ id: doc.id, ...doc.data() }) as DishRecipe);
-  const orders = ordersSnap.docs.map((doc) => {
+  const orders = orderDocs.map((doc) => {
     const data = doc.data();
     return {
       id: doc.id,
@@ -184,6 +186,8 @@ async function loadBreakEven(
       items: Array.isArray(data.items) ? data.items : [],
       total: Number(data.total ?? 0),
       paymentStatus: data.paymentStatus,
+      paymentMethod: data.paymentMethod,
+      paidVia: data.paidVia,
       isTestOrder: data.isTestOrder === true,
       createdAt: data.createdAt?.toDate?.()?.toISOString?.() ?? String(data.createdAt ?? ""),
       paidAt: data.paidAt?.toDate?.()?.toISOString?.() ?? data.paidAt ?? null,

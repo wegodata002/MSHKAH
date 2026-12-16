@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
-import { ArrowRight, Banknote, Check, CreditCard, Loader2, Plus } from "lucide-react";
+import { ArrowRight, Banknote, Check, CircleSlash, CreditCard, Loader2, Plus } from "lucide-react";
 import { useLocale, useT } from "@/components/providers/locale-provider";
 import { formatPrice, cn } from "@/lib/utils";
 import { tableAreaName, tableDisplayName, tablesByArea, type DineInTable, type TableArea } from "@/lib/fulfillment/settings";
@@ -38,29 +38,41 @@ function timeOf(iso: string | null): string {
   return iso ? new Date(iso).toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Jerusalem" }) : "";
 }
 
-export function PaySheet({
+export function PaySheet<W extends PaidWith | "none" = PaidWith>({
   title,
+  note,
   amount,
   busy,
+  allowNone,
   onConfirm,
   onCancel,
 }: {
   title: string;
+  /** A line under the title (e.g. "the card payment on the site was not finished"). */
+  note?: string;
   amount: number;
   busy: boolean;
-  onConfirm: (paidWith: PaidWith) => void;
+  /** A third choice: handed over without payment (picked up while unpaid). */
+  allowNone?: boolean;
+  onConfirm: (paidWith: W) => void;
   onCancel: () => void;
 }) {
   const t = useT();
-  const [paidWith, setPaidWith] = useState<PaidWith>("cash");
+  const [paidWith, setPaidWith] = useState<PaidWith | "none">("cash");
+  const choices: (PaidWith | "none")[] = allowNone ? ["cash", "card", "none"] : ["cash", "card"];
   return (
     <div className="fixed inset-0 z-[120] flex items-end justify-center bg-dark-brown/40 sm:items-center" role="dialog" aria-modal="true" data-pay-sheet>
       <div className="w-full max-w-md rounded-t-3xl bg-warm-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-premium sm:rounded-3xl">
         <p className="font-display text-lg font-bold text-dark-brown">
           {title} · {formatPrice(amount)}
         </p>
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          {(["cash", "card"] as const).map((value) => (
+        {note && (
+          <p className="mt-1 text-sm text-orange-800 dark:text-orange-300" data-pay-note>
+            {note}
+          </p>
+        )}
+        <div className={cn("mt-4 grid gap-3", allowNone ? "grid-cols-3" : "grid-cols-2")}>
+          {choices.map((value) => (
             <button
               key={value}
               type="button"
@@ -72,20 +84,20 @@ export function PaySheet({
                 paidWith === value ? "border-turquoise bg-turquoise/10 text-turquoise" : "border-beige-dark/40 text-coffee/70"
               )}
             >
-              {value === "cash" ? <Banknote className="h-5 w-5" /> : <CreditCard className="h-5 w-5" />}
-              {t(`courier.method.${value}`)}
+              {value === "cash" ? <Banknote className="h-5 w-5" /> : value === "card" ? <CreditCard className="h-5 w-5" /> : <CircleSlash className="h-5 w-5" />}
+              {value === "none" ? t("staffApp.pay.none") : t(`courier.method.${value}`)}
             </button>
           ))}
         </div>
         <button
           type="button"
           disabled={busy}
-          onClick={() => onConfirm(paidWith)}
+          onClick={() => onConfirm(paidWith as W)}
           className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-turquoise font-bold text-warm-white disabled:opacity-50"
           data-confirm-paid
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-          {t(`waiter.confirmPaid.${paidWith}`)}
+          {paidWith === "none" ? t("staffApp.pay.confirmNone") : t(`waiter.confirmPaid.${paidWith}`)}
         </button>
         <button type="button" onClick={onCancel} className="mt-2 h-10 w-full text-sm text-coffee/60">
           {t("courier.cancel")}

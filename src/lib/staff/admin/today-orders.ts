@@ -3,12 +3,13 @@ import { COLLECTIONS } from "@/lib/firebase/collections";
 import { toIsoTimestamp } from "@/lib/dates/normalize";
 import { localParts, localToDate } from "@/lib/fulfillment/availability";
 import { awardLoyaltyPointsForOrder } from "@/lib/loyalty/order-hook";
-import type { PaidWith } from "@/lib/waiter/tables";
+import { paymentLogWrite } from "@/lib/orders/admin/payment-log";
 import {
   decidePickup,
   sortStaffOrders,
   toStaffOrder,
   type PickupAction,
+  type PickupPayment,
   type StaffOrder,
   type StaffOrderInput,
   type StaffPatch,
@@ -61,7 +62,7 @@ export type StaffActionResult = { ok: true } | { ok: false; code: string };
 /** "Ready" / "Picked up" / "Paid" on one pickup order, in a transaction. Club points follow a payment. */
 export async function actOnPickup(
   db: Firestore,
-  input: { orderId: string; action: PickupAction; actor: string; paidWith?: PaidWith }
+  input: { orderId: string; action: PickupAction; actor: string; paidWith?: PickupPayment }
 ): Promise<StaffActionResult> {
   const ref = db.collection(COLLECTIONS.orders).doc(input.orderId);
   const result = await db.runTransaction(async (tx) => {
@@ -69,7 +70,7 @@ export async function actOnPickup(
     if (!snap.exists) return { ok: false as const, code: "ORDER_NOT_FOUND" };
     const decision = decidePickup(toInput(snap.id, snap.data() ?? {}), input.action, input.actor, input.paidWith);
     if (!decision.ok) return decision;
-    tx.update(ref, toWrite(decision.patch));
+    tx.update(ref, { ...toWrite(decision.patch), ...(decision.log ? paymentLogWrite(decision.log) : {}) });
     return { ok: true as const, paid: decision.paid };
   });
   if (!result.ok) return result;

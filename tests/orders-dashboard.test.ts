@@ -170,11 +170,17 @@ describe("dashboard counters", () => {
     const test = order({ id: "cash-test", status: "pending", paymentMethod: "cash", isTestOrder: true, createdAt: "2026-10-07T09:00:00+03:00" });
     const all = [delivered, preparing, yesterday, cardPending, cancelled, test];
 
+    // Every unpaid order counts: cash to collect (42 + 18) and the card payment not finished (50).
     const stats = computeOrderDashboard(all, now, { payments: [] });
     expect(stats.todayRevenue).toBe(0);
-    expect(stats.pendingRevenue).toBe(60);
-    expect(stats.pendingCount).toBe(2);
-    expect(computeOrderDashboard(all, now, { period: "7d", payments: [] }).pendingRevenue).toBe(90);
+    expect(stats.pendingRevenue).toBe(110);
+    expect(stats.pendingCount).toBe(3);
+    expect(stats.pendingCash).toEqual({ amount: 60, count: 2 });
+    expect(stats.pendingCard).toEqual({ amount: 50, count: 1 });
+    expect(computeOrderDashboard(all, now, { period: "7d", payments: [] }).pendingRevenue).toBe(140);
+    // A card order with a paid payment record is not "waiting".
+    const recorded = computeOrderDashboard(all, now, { payments: [{ orderId: "card-pending", status: "paid", amount: 50 }] });
+    expect(recorded.pendingCard).toEqual({ amount: 0, count: 0 });
 
     expect(isAwaitingCashPayment(delivered)).toBe(true);
     expect(isAwaitingCashPayment(cardPending)).toBe(false);
