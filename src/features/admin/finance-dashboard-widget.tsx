@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Wallet } from "lucide-react";
 import { AdminCard } from "@/features/admin/components/admin-card";
+import { KpiTile } from "@/features/admin/components/admin-kpi-card";
 import { useT } from "@/components/providers/locale-provider";
 import { useAdminPath } from "@/hooks/useAdminPath";
 import { displayIls } from "@/lib/costing/money";
@@ -32,30 +33,24 @@ export function FinanceDashboardWidget() {
       }
     >
       <div className="grid gap-3 sm:grid-cols-3">
-        <Link href={href} className="rounded-xl bg-beige/40 px-3 py-2">
-          <p className="text-xs text-coffee/55">{t("admin.finance.dashTitle")}</p>
-          <p className="text-lg font-semibold">{displayIls(stats.net)}</p>
-        </Link>
-        <Link href={href} className="rounded-xl bg-beige/40 px-3 py-2">
-          <p className="text-xs text-coffee/55">{t("admin.finance.dashVat")}</p>
-          <p className="text-lg font-semibold">{displayIls(stats.vat)}</p>
-        </Link>
-        <Link href={href} className="rounded-xl bg-beige/40 px-3 py-2">
-          <p className="text-xs text-coffee/55">{t("admin.finance.dashGross")}</p>
-          <p className="text-lg font-semibold">{displayIls(stats.gross)}</p>
-        </Link>
-        <Link href={href} className="rounded-xl bg-beige/40 px-3 py-2">
-          <p className="text-xs text-coffee/55">{t("admin.finance.dashCount")}</p>
-          <p className="text-lg font-semibold">{stats.count}</p>
-        </Link>
-        <Link href={`${href}&view=review`} className="rounded-xl bg-beige/40 px-3 py-2">
-          <p className="text-xs text-coffee/55">{t("admin.finance.dashReview")}</p>
-          <p className="text-lg font-semibold">{stats.pendingReview}</p>
-        </Link>
-        <Link href={`${href}&view=pending-stock`} className="rounded-xl bg-beige/40 px-3 py-2">
-          <p className="text-xs text-coffee/55">{t("admin.finance.dashPendingStock")}</p>
-          <p className="text-lg font-semibold">{stats.pendingStock}</p>
-        </Link>
+        <KpiTile data-tile="net" href={href} label={t("admin.finance.dashNet")} value={displayIls(stats.net)} />
+        <KpiTile data-tile="vat" href={href} label={t("admin.finance.dashVat")} value={displayIls(stats.vat)} />
+        <KpiTile data-tile="gross" href={href} label={t("admin.finance.dashGross")} value={displayIls(stats.gross)} />
+        <KpiTile data-tile="count" href={href} label={t("admin.finance.dashCount")} value={stats.count} />
+        <KpiTile
+          data-tile="review"
+          href={`${href}&view=review`}
+          label={t("admin.finance.dashReview")}
+          value={stats.pendingReview}
+          valueClass={stats.pendingReview > 0 ? "text-amber-700 dark:text-amber-300" : undefined}
+        />
+        <KpiTile
+          data-tile="pending-stock"
+          href={`${href}&view=pending-stock`}
+          label={t("admin.finance.dashPendingStock")}
+          value={stats.pendingStock}
+          valueClass={stats.pendingStock > 0 ? "text-sky-700 dark:text-sky-300" : undefined}
+        />
       </div>
     </AdminCard>
   );

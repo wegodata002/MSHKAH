@@ -32,6 +32,7 @@ import { OPERATIONAL_FILTERS, type OperationalOrderStatus } from "@/lib/orders/s
 import {
   ORDER_KINDS,
   PAYMENT_STATE_FILTERS,
+  UNPAID_FILTERS,
   type OrderDateFilter,
   type OrderEnteredByFilter,
   type OrderKindFilter,
@@ -71,14 +72,16 @@ const statusKey = (value: StatusFilter) =>
 const PAYMENT_GROUPS: { key: string; items: readonly OrderPaymentFilter[] }[] = [
   { key: "admin.orders.payGroup.general", items: ["all", "paid"] },
   { key: "admin.orders.payGroup.byMethod", items: PAYMENT_BUCKETS },
-  { key: "admin.orders.payGroup.state", items: PAYMENT_STATE_FILTERS },
+  { key: "admin.orders.payGroup.state", items: [...UNPAID_FILTERS, ...PAYMENT_STATE_FILTERS] },
 ];
 const paymentKey = (value: OrderPaymentFilter) =>
   value === "all"
     ? "admin.orders.allPayments"
     : value === "paid"
       ? "admin.orders.payFilter.paidAll"
-      : (PAYMENT_STATE_FILTERS as readonly string[]).includes(value)
+      : (UNPAID_FILTERS as readonly string[]).includes(value)
+        ? `admin.orders.payFilter.${value}`
+        : (PAYMENT_STATE_FILTERS as readonly string[]).includes(value)
         ? `admin.payment.${value}`
         : `admin.orders.pay.${value}`;
 /** Cash = note, card = card, on the site = globe. */
@@ -86,7 +89,7 @@ export function paymentIcon(value: OrderPaymentFilter): Icon {
   if (value === "all") return Layers;
   if (value === "paid") return CheckCircle2;
   if (value === "online") return Globe;
-  if (value === "pending") return Clock;
+  if (value === "pending" || value === "unpaid") return Clock;
   if (value === "failed") return XCircle;
   if (value === "refunded") return Undo2;
   return value.endsWith("Card") ? CreditCard : Banknote;

@@ -375,6 +375,12 @@ export function DishPricingPanel({
             setTab("pricing");
             setDiagnosticFilter(diagnostic);
           }}
+          onOpenAll={() => {
+            setTab("pricing");
+            setDiagnosticFilter(null);
+            setQuickFilter("all");
+            setStateFilter("all");
+          }}
         />
       )}
     </div>
@@ -741,6 +747,8 @@ function ControlTabBody(props: {
   diagnosticsCount: ReturnType<typeof dishDiagnosticsCount>;
   activeDiagnostic: DishDiagnostic | null;
   onDiagnosticClick: (diagnostic: DishDiagnostic) => void;
+  /** The "dishes" / "priced" cards: the pricing table with no filter. */
+  onOpenAll: () => void;
 }) {
   const t = useT();
   const { summary, diagnosticsCount } = props;
@@ -748,21 +756,27 @@ function ControlTabBody(props: {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <AdminKpiCard label={t("admin.dishPricing.kpi.total")} value={summary.total} icon={Tag} index={0} />
-        <AdminKpiCard label={t("admin.dishPricing.kpi.priced")} value={summary.priced} icon={CheckCircle2} index={1} />
+        <AdminKpiCard data-kpi="total" label={t("admin.dishPricing.kpi.total")} value={summary.total} icon={Tag} index={0} onClick={props.onOpenAll} />
+        <AdminKpiCard data-kpi="priced" label={t("admin.dishPricing.kpi.priced")} value={summary.priced} icon={CheckCircle2} index={1} onClick={props.onOpenAll} />
         <AdminKpiCard
+          data-kpi="missing-cost"
           label={t("admin.dishPricing.kpi.missingCost")}
           value={summary.missingCost}
           icon={ShieldAlert}
-          colorClass="text-rose-600"
+          colorClass="text-rose-600 dark:text-rose-400"
           index={2}
+          active={props.activeDiagnostic === "missing_cost"}
+          onClick={() => props.onDiagnosticClick("missing_cost")}
         />
         <AdminKpiCard
+          data-kpi="imported-unverified"
           label={t("admin.dishPricing.kpi.importedUnverified")}
           value={summary.importedUnverified}
           icon={AlertTriangle}
-          colorClass="text-amber-600"
+          colorClass="text-amber-600 dark:text-amber-400"
           index={3}
+          active={props.activeDiagnostic === "imported_unverified"}
+          onClick={() => props.onDiagnosticClick("imported_unverified")}
         />
       </div>
 
@@ -790,10 +804,13 @@ function ControlTabBody(props: {
           index={2}
         />
         <AdminKpiCard
+          data-kpi="hidden"
           label={t("admin.dishPricing.kpi.hidden")}
           value={summary.hidden}
           icon={EyeOff}
           index={3}
+          active={props.activeDiagnostic === "hidden"}
+          onClick={() => props.onDiagnosticClick("hidden")}
         />
       </div>
 

@@ -2,6 +2,9 @@
 
 import { giftLabel } from "@/lib/loyalty/gift";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useDeepLinkParams } from "@/hooks/useDeepLinkParams";
+import { KpiChevron } from "@/features/admin/components/admin-kpi-card";
+import { adminKpiCardActive, adminKpiCardClickable, adminFilterChip } from "@/features/admin/components/admin-styles";
 import Link from "next/link";
 import { ChevronLeft, Coffee, Loader2, Search, Sparkles, X } from "lucide-react";
 import { useLocale, useT } from "@/components/providers/locale-provider";
@@ -18,7 +21,12 @@ import type { AdminMemberCounts, AdminMemberOrder, AdminMemberRow, AdminMemberSt
 import type { LoyaltyCouponView } from "@/lib/loyalty/coupons";
 import type { LoyaltyLedgerEntry } from "@/lib/loyalty/types";
 
-type Filter = "all" | "active" | "suspended";
+type Filter = "all" | "active" | "suspended" | "thisMonth";
+const FILTERS: readonly Filter[] = ["all", "active", "suspended", "thisMonth"];
+
+/** "YYYY-MM" in Israel (the "joined this month" card counts by the Israeli month, like the server). */
+const israelMonthKey = (date: Date) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem", year: "numeric", month: "2-digit" }).format(date).slice(0, 7);
 type Sort = "newest" | "points";
 type Detail = { orders: AdminMemberOrder[]; history: LoyaltyLedgerEntry[]; coupons: LoyaltyCouponView[] };
 
@@ -72,13 +80,25 @@ export function ClubMembersTab({ tabs }: { tabs: ReactNode }) {
   const [shown, setShown] = useState(PAGE);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const restoredScroll = useRef(false);
+  // From a link: ?filter=active|suspended|thisMonth&sort=newest|points (read once, then taken out).
+  const viewLink = useDeepLinkParams(["filter", "sort"]);
+  useEffect(() => {
+    if (!viewLink) return;
+    if (viewLink.filter && (FILTERS as readonly string[]).includes(viewLink.filter)) setFilter(viewLink.filter as Filter);
+    if (viewLink.sort === "newest" || viewLink.sort === "points") setSort(viewLink.sort);
+  }, [viewLink]);
+  /** A counter card: shows those members; a second click shows everyone again. */
+  const toggleFilter = (next: Filter) => {
+    setFilter((current) => (current === next ? "all" : next));
+    setShown(PAGE);
+  };
 
   // Restore the place left when an order was opened from here.
   useEffect(() => {
     saved.current = readView();
     const v = saved.current;
     if (typeof v.query === "string") setQuery(v.query);
-    if (v.filter === "active" || v.filter === "suspended" || v.filter === "all") setFilter(v.filter);
+    if (v.filter && (FILTERS as readonly string[]).includes(v.filter)) setFilter(v.filter as Filter);
     if (v.sort === "points" || v.sort === "newest") setSort(v.sort);
     if (typeof v.shown === "number" && v.shown >= PAGE) setShown(v.shown);
     if (typeof v.selectedId === "string") setSelectedId(v.selectedId);
@@ -113,8 +133,15 @@ export function ClubMembersTab({ tabs }: { tabs: ReactNode }) {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLocaleLowerCase();
+    const month = israelMonthKey(new Date());
     return (members ?? [])
-      .filter((m) => filter === "all" || m.status === filter)
+      .filter((m) =>
+        filter === "all"
+          ? true
+          : filter === "thisMonth"
+            ? Boolean(m.joinedAt) && israelMonthKey(new Date(m.joinedAt as string)) === month
+            : m.status === filter
+      )
       .filter((m) => !q || m.name.toLocaleLowerCase().includes(q) || m.email.toLocaleLowerCase().includes(q))
       .sort((a, b) => (sort === "points" ? b.balancePoints - a.balancePoints || String(b.joinedAt).localeCompare(String(a.joinedAt)) : String(b.joinedAt ?? "").localeCompare(String(a.joinedAt ?? ""))));
   }, [members, query, filter, sort]);
@@ -168,14 +195,33 @@ export function ClubMembersTab({ tabs }: { tabs: ReactNode }) {
 
       {counts && (
         <div className="grid grid-cols-2 gap-3 sm:max-w-md" data-club-counters>
-          <div className="rounded-2xl bg-warm-white p-4 shadow-soft dark:bg-white/5">
-            <p className="text-2xl font-bold text-dark-brown" data-count-total>{counts.total}</p>
-            <p className="text-xs text-coffee/60">{t("admin.clubMembers.total")}</p>
-          </div>
-          <div className="rounded-2xl bg-warm-white p-4 shadow-soft dark:bg-white/5">
-            <p className="text-2xl font-bold text-turquoise" data-count-month>+{counts.joinedThisMonth}</p>
-            <p className="text-xs text-coffee/60">{t("admin.clubMembers.thisMonth")}</p>
-          </div>
+          <button
+            type="button"
+            onClick={() => toggleFilter("all")}
+            aria-pressed={filter === "all"}
+            data-clickable="yes"
+            className={cn(adminKpiCardClickable, "!p-4 text-start", filter === "all" && adminKpiCardActive)}
+          >
+            <span className="flex items-start justify-between gap-2">
+              <span className="text-2xl font-bold text-dark-brown" data-count-total>{counts.total}</span>
+              <KpiChevron />
+            </span>
+            <span className="block text-xs text-coffee/60">{t("admin.clubMembers.total")}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => toggleFilter("thisMonth")}
+            aria-pressed={filter === "thisMonth"}
+            data-clickable="yes"
+            data-members-card="thisMonth"
+            className={cn(adminKpiCardClickable, "!p-4 text-start", filter === "thisMonth" && adminKpiCardActive)}
+          >
+            <span className="flex items-start justify-between gap-2">
+              <span className="text-2xl font-bold text-turquoise dark:text-teal-300" data-count-month>+{counts.joinedThisMonth}</span>
+              <KpiChevron />
+            </span>
+            <span className="block text-xs text-coffee/60">{t("admin.clubMembers.thisMonth")}</span>
+          </button>
           {counts.incomplete > 0 && (
             <p className="col-span-2 text-xs text-coffee/55" data-count-incomplete>
               {t("admin.clubMembers.incomplete").replace("{n}", String(counts.incomplete))}
@@ -208,7 +254,7 @@ export function ClubMembersTab({ tabs }: { tabs: ReactNode }) {
                 setFilter(f);
                 setShown(PAGE);
               }}
-              className={cn("h-9 rounded-full border px-3 text-sm font-semibold", filter === f ? "border-turquoise bg-turquoise text-ivory" : "border-beige-dark/40 bg-warm-white text-coffee/70")}
+              className={adminFilterChip(filter === f)}
               data-members-filter={f}
             >
               {t(`admin.clubMembers.filter.${f}`)}

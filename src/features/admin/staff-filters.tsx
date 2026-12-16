@@ -3,6 +3,7 @@
 import { Search } from "lucide-react";
 import { useT } from "@/components/providers/locale-provider";
 import { cn } from "@/lib/utils";
+import { adminFilterChip } from "@/features/admin/components/admin-styles";
 import type { StaffFilter, staffCounts } from "@/lib/staff/filter";
 
 function Chip({ on, label, count, onClick, data }: { on: boolean; label: string; count?: number; onClick: () => void; data: Record<string, string> }) {
@@ -11,14 +12,11 @@ function Chip({ on, label, count, onClick, data }: { on: boolean; label: string;
       type="button"
       onClick={onClick}
       aria-pressed={on}
-      className={cn(
-        "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm font-semibold",
-        on ? "border-turquoise bg-turquoise text-ivory" : "border-beige-dark/40 bg-warm-white text-coffee/70 dark:bg-white/5"
-      )}
+      className={adminFilterChip(on)}
       {...data}
     >
       {label}
-      {count !== undefined && <span className={cn("text-xs", on ? "text-warm-white/80" : "text-coffee/45")}>{count}</span>}
+      {count !== undefined && <span className={cn("text-xs", on ? "text-warm-white/80" : "text-coffee/45 dark:text-white/45")}>{count}</span>}
     </button>
   );
 }

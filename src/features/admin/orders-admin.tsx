@@ -45,6 +45,9 @@ import { useT } from "@/components/providers/locale-provider";
 import { useAuthFetch } from "@/lib/auth/auth-fetch";
 import { clientAdminFetch } from "@/lib/auth/client-admin-fetch";
 import { AdminPageHeader } from "./components/admin-page-header";
+import { KpiChevron } from "./components/admin-kpi-card";
+import { adminKpiCard, adminKpiCardActive, adminKpiCardClickable, adminKpiLine, adminKpiLineActive } from "./components/admin-styles";
+import { ORDERS_LINK_KEYS, readOrdersLink, type OrdersTab } from "@/lib/orders/orders-link";
 import type { Order, OrderStatus } from "@/types";
 import { OrderNamesProvider } from "@/features/admin/orders/order-names";
 import { OrdersFilterBar, type StatusFilter } from "@/features/admin/orders/orders-filter-bar";
@@ -67,7 +70,6 @@ import {
 
 const ORDERS_PAGE_SIZE = 20;
 
-type OrdersTab = "active" | "history";
 
 
 export function OrdersAdmin() {
@@ -128,6 +130,29 @@ function OrdersAdminInner() {
   useEffect(() => {
     if (deepLink?.q) setSearchInput(deepLink.q);
   }, [deepLink]);
+
+  // From a card / line / chart day elsewhere in the admin: ?tab=&status=&payment=&date=&from=&to=&type=
+  // (read once, then taken out of the address).
+  const filterLink = useDeepLinkParams(ORDERS_LINK_KEYS);
+  useEffect(() => {
+    if (!filterLink || Object.keys(filterLink).length === 0) return;
+    const link = readOrdersLink(filterLink, jerusalemToday());
+    if (link.tab) setTab(link.tab);
+    if (link.status) setStatusFilter(link.status);
+    if (link.payment) setPaymentFilter(link.payment);
+    if (link.date) setDateFilter(link.date);
+    if (link.type) setTypeFilter(link.type);
+  }, [filterLink]);
+
+  /** A revenue / payment line: shows those orders (every tab); a second click clears it. */
+  const togglePayment = (value: OrderPaymentFilter) => {
+    if (paymentFilter === value) {
+      setPaymentFilter("all");
+      return;
+    }
+    setPaymentFilter(value);
+    setTab("all");
+  };
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(searchInput.trim().toLocaleLowerCase()), 275);
@@ -257,10 +282,10 @@ function OrdersAdminInner() {
   // Every filter but the type: the chips count from this list, then the type chip narrows it.
   const beforeType = useMemo(() => {
     return effectiveOrders
-      .filter((order) => (tab === "active" ? isActiveOrder(order) : !isActiveOrder(order)))
+      .filter((order) => (tab === "all" ? true : tab === "active" ? isActiveOrder(order) : !isActiveOrder(order)))
       .filter((order) => matchesOrderDate(order, dateBounds))
       .filter((order) => matchesOperationalFilter(order, statusFilter))
-      .filter((order) => matchesPaymentFilter(paymentKinds.get(order.id) ?? "pending", paymentFilter))
+      .filter((order) => matchesPaymentFilter(paymentKinds.get(order.id) ?? "pending", paymentFilter, order))
       .filter((order) => matchesEnteredBy(order, enteredByFilter))
       .filter((order) => !search || orderSearchText(order).includes(search));
   }, [dateBounds, effectiveOrders, enteredByFilter, paymentFilter, paymentKinds, search, statusFilter, tab]);
@@ -435,82 +460,131 @@ function OrdersAdminInner() {
         <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{t("admin.orders.paymentsError")}</p>
       )}
 
-      <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" data-orders-kpis>
         {kpis.map(({ key, icon: Icon, value, hint }) => (
           <button
             key={key}
             type="button"
+            data-kpi={key}
+            aria-pressed={statusFilter === key}
             onClick={() => {
-              // The cards count from the list's date: keep it, only the tab and the stage change.
+              // A second click on the selected card clears it. The cards count from the list's
+              // date: keep it, only the tab and the stage change.
+              if (statusFilter === key) {
+                setStatusFilter("all");
+                return;
+              }
               setTab(key === "delivered" ? "history" : "active");
               setStatusFilter(key);
             }}
-            className={cn(
-              "min-w-0 rounded-2xl border bg-warm-white p-4 text-start shadow-soft transition hover:border-turquoise/40 dark:bg-white/5",
-              statusFilter === key ? "border-turquoise" : "border-beige-dark/15 dark:border-white/10"
-            )}
+            className={cn(adminKpiCardClickable, "p-4 md:p-4", statusFilter === key && adminKpiCardActive)}
           >
-            <Icon className="mb-2 h-4 w-4 text-turquoise" />
-            <p className="text-2xl font-bold text-dark-brown">{loading && orders.length === 0 ? <Skeleton className="h-8 w-16" /> : value}</p>
-            <p className="text-sm text-coffee/55">{t(`admin.status.${key}`)}</p>
-            <p className="mt-1 text-[11px] leading-4 text-coffee/40">{hint}</p>
-            <p className="mt-1 text-[11px] text-coffee/35">{periodLabel}</p>
+            <span className="mb-2 flex items-center justify-between">
+              <Icon className="h-4 w-4 text-turquoise" />
+              <KpiChevron />
+            </span>
+            <span className="block text-2xl font-bold text-dark-brown">{loading && orders.length === 0 ? <Skeleton className="h-8 w-16" /> : value}</span>
+            <span className="block text-sm text-coffee/55">{t(`admin.status.${key}`)}</span>
+            <span className="mt-1 block text-[11px] leading-4 text-coffee/40">{hint}</span>
+            <span className="mt-1 block text-[11px] text-coffee/35">{periodLabel}</span>
           </button>
         ))}
-        <div className="min-w-0 rounded-2xl border border-beige-dark/15 bg-warm-white p-4 shadow-soft dark:border-white/10 dark:bg-white/5">
-          <Wallet className="mb-2 h-4 w-4 text-turquoise" />
-          <p className="text-xl font-bold text-turquoise">
-            {loading && orders.length === 0 ? <Skeleton className="h-7 w-20" /> : stats.todayRevenue == null ? "—" : displayPrice(stats.todayRevenue)}
-          </p>
-          <p className="text-sm text-coffee/55">
-            {dateFilter.kind === "today" ? t("admin.orders.todayRevenue") : t("admin.orders.periodRevenue")} · {t("admin.orders.revenue.paid")}
-          </p>
-          {stats.cashRevenue != null && stats.cardRevenue != null && (
-            <p className="mt-1 text-[11px] leading-4 text-coffee/50">
-              {t("admin.orders.cashCard").replace("{cash}", displayPrice(stats.cashRevenue)).replace("{card}", displayPrice(stats.cardRevenue))}
-            </p>
-          )}
+        {/* Revenue: the title opens "paid", each line its own payment method, "awaiting payment" the unpaid ones. */}
+        <div className={cn(adminKpiCard, "p-4 md:p-4", paymentFilter !== "all" && adminKpiCardActive)} data-kpi="revenue">
+          <button
+            type="button"
+            onClick={() => togglePayment("paid")}
+            aria-pressed={paymentFilter === "paid"}
+            className={cn(adminKpiLine, "-m-1 w-[calc(100%+0.5rem)] p-1", paymentFilter === "paid" && adminKpiLineActive)}
+            data-kpi-line="paid"
+          >
+            <span className="mb-2 flex items-center justify-between">
+              <Wallet className="h-4 w-4 text-turquoise" />
+              <KpiChevron />
+            </span>
+            <span className="block text-xl font-bold text-turquoise">
+              {loading && orders.length === 0 ? <Skeleton className="h-7 w-20" /> : stats.todayRevenue == null ? "—" : displayPrice(stats.todayRevenue)}
+            </span>
+            <span className="block text-sm text-coffee/55">
+              {dateFilter.kind === "today" ? t("admin.orders.todayRevenue") : t("admin.orders.periodRevenue")} · {t("admin.orders.revenue.paid")}
+            </span>
+            {stats.cashRevenue != null && stats.cardRevenue != null && (
+              <span className="mt-1 block text-[11px] leading-4 text-coffee/50">
+                {t("admin.orders.cashCard").replace("{cash}", displayPrice(stats.cashRevenue)).replace("{card}", displayPrice(stats.cardRevenue))}
+              </span>
+            )}
+          </button>
           {/* Where the money was taken: the counter's three lines always, waiters / couriers when they took any. */}
           {stats.paymentBreakdown && (
-            <dl className="mt-2 space-y-0.5 border-t border-beige-dark/15 pt-2 text-[12px] leading-5" data-payment-breakdown>
+            <ul className="mt-2 space-y-0.5 border-t border-beige-dark/15 pt-2 text-[12px] leading-5 dark:border-white/10" data-payment-breakdown>
               {PAYMENT_BUCKETS.filter((bucket) => MAIN_BUCKETS.has(bucket) || (stats.paymentBreakdown?.[bucket] ?? 0) > 0).map((bucket) => (
-                <div key={bucket} className="flex items-baseline justify-between gap-2" data-payment-bucket={bucket}>
-                  <dt className="text-coffee/65">{t(`admin.orders.pay.${bucket}`)}</dt>
-                  <dd className="font-semibold tabular-nums text-dark-brown">{displayPrice(stats.paymentBreakdown?.[bucket] ?? 0)}</dd>
-                </div>
+                <li key={bucket}>
+                  <button
+                    type="button"
+                    onClick={() => togglePayment(bucket)}
+                    aria-pressed={paymentFilter === bucket}
+                    className={cn(adminKpiLine, "flex w-full items-baseline justify-between gap-2 px-1", paymentFilter === bucket && adminKpiLineActive)}
+                    data-payment-bucket={bucket}
+                  >
+                    <span className="text-coffee/65">{t(`admin.orders.pay.${bucket}`)}</span>
+                    <span className="font-semibold tabular-nums text-dark-brown">{displayPrice(stats.paymentBreakdown?.[bucket] ?? 0)}</span>
+                  </button>
+                </li>
               ))}
-            </dl>
+            </ul>
           )}
           <p className="mt-1 text-[11px] leading-4 text-coffee/40">{t("admin.orders.kpi.revenueHint")}</p>
           {!statsUnavailable && !(loading && orders.length === 0) && (
             <div
               className={cn(
-                "mt-2 rounded-lg px-2 py-1 text-xs font-medium",
+                "mt-2 rounded-lg px-1 py-1 text-xs font-medium",
                 stats.pendingCount > 0
                   ? "bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200"
                   : "bg-beige/40 text-coffee/50 dark:bg-white/5"
               )}
               data-pending-payment
             >
-              <p>
-                {t("admin.orders.revenue.pending")
-                  .replace("{amount}", displayPrice(stats.pendingRevenue))
-                  .replace("{count}", String(stats.pendingCount))}
-              </p>
+              <button
+                type="button"
+                onClick={() => togglePayment("unpaid")}
+                aria-pressed={paymentFilter === "unpaid"}
+                className={cn(adminKpiLine, "flex w-full items-center justify-between gap-1 px-1", paymentFilter === "unpaid" && adminKpiLineActive)}
+                data-kpi-line="unpaid"
+              >
+                <span>
+                  {t("admin.orders.revenue.pending")
+                    .replace("{amount}", displayPrice(stats.pendingRevenue))
+                    .replace("{count}", String(stats.pendingCount))}
+                </span>
+                <KpiChevron />
+              </button>
               {stats.pendingCount > 0 && (
-                <p className="mt-0.5 text-[11px] font-normal" data-pending-split>
-                  {t("admin.orders.revenue.pendingSplit")
-                    .replace("{cash}", displayPrice(stats.pendingCash.amount))
-                    .replace("{cashCount}", String(stats.pendingCash.count))
-                    .replace("{card}", displayPrice(stats.pendingCard.amount))
-                    .replace("{cardCount}", String(stats.pendingCard.count))}
-                </p>
+                <div className="mt-0.5 flex flex-wrap gap-x-2 text-[11px] font-normal" data-pending-split>
+                  {(["unpaidCash", "unpaidCard"] as const).map((value) => {
+                    const part = value === "unpaidCash" ? stats.pendingCash : stats.pendingCard;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => togglePayment(value)}
+                        aria-pressed={paymentFilter === value}
+                        className={cn(adminKpiLine, "px-1 underline-offset-2 hover:underline", paymentFilter === value && adminKpiLineActive)}
+                        data-kpi-line={value}
+                      >
+                        {t(value === "unpaidCash" ? "admin.orders.revenue.pendingCash" : "admin.orders.revenue.pendingCard")
+                          .replace("{amount}", displayPrice(part.amount))
+                          .replace("{count}", String(part.count))}
+                      </button>
+                    );
+                  })}
+                </div>
               )}
             </div>
           )}
           <p className="mt-1 text-[11px] text-coffee/35">{periodLabel}</p>
         </div>
-        <div className="min-w-0 rounded-2xl border border-beige-dark/15 bg-warm-white p-4 shadow-soft dark:border-white/10 dark:bg-white/5">
+        {/* Average preparation time: information only (no link, no hover). */}
+        <div className={cn(adminKpiCard, "p-4 md:p-4")} data-kpi="prep" data-clickable="no">
           <Timer className="mb-2 h-4 w-4 text-turquoise" />
           <p className="text-xl font-bold text-coffee">
             {loading && orders.length === 0 ? (
@@ -529,19 +603,29 @@ function OrdersAdminInner() {
       {stats.overdue > 0 && !statsUnavailable && (
         <button
           type="button"
-          className="mt-3 text-sm font-medium text-amber-800"
+          aria-pressed={statusFilter === "overdue"}
+          className={cn(
+            "mt-3 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm font-medium text-amber-800 transition hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-500/15",
+            statusFilter === "overdue" && "bg-amber-50 ring-1 ring-amber-400/60 dark:bg-amber-500/15"
+          )}
+          data-kpi="overdue"
           onClick={() => {
+            if (statusFilter === "overdue") {
+              setStatusFilter("all");
+              return;
+            }
             setTab("active");
             setDateFilter({ kind: "all" });
             setStatusFilter("overdue");
           }}
         >
           {t("admin.orders.overdue")}: {stats.overdue}
+          <KpiChevron />
         </button>
       )}
 
-      <div className="mt-5 flex gap-2 border-b border-beige-dark/20">
-        {(["active", "history"] as const).map((value) => (
+      <div className="mt-5 flex gap-2 border-b border-beige-dark/20 dark:border-white/10">
+        {(["active", "history", "all"] as const).map((value) => (
           <button
             key={value}
             type="button"

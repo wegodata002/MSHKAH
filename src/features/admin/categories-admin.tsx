@@ -3,6 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDeepLinkParams } from "@/hooks/useDeepLinkParams";
 import Image from "next/image";
+import Link from "next/link";
+import { useAdminPath } from "@/hooks/useAdminPath";
+import { KpiChevron } from "./components/admin-kpi-card";
 import { motion } from "framer-motion";
 import { Plus, Pencil, Trash2, Loader2, Eye, ListOrdered, Languages } from "lucide-react";
 import { FixNamesDialog, saveFixPatches } from "./translations/fix-names-dialog";
@@ -67,6 +70,7 @@ export function CategoriesAdmin() {
   const [error, setError] = useState<string | null>(null);
   const [ordered, setOrdered] = useState<Category[]>([]);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const adminPath = useAdminPath();
 
   const sorted = useMemo(
     () => [...categories].sort((a, b) => a.sortOrder - b.sortOrder),
@@ -514,6 +518,19 @@ export function CategoriesAdmin() {
         <AdminModalBody>
           {productsOf && <CategoryProductsPanel categoryId={productsOf.id} products={allProducts} categories={categories} onEdit={setEditingProduct} />}
         </AdminModalBody>
+        {productsOf && (
+          <AdminModalFooter>
+            {/* The same products in the full Products list (filters, bulk actions, export). */}
+            <Link
+              href={`${adminPath("products")}?category=${encodeURIComponent(productsOf.id)}`}
+              className="group inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-turquoise hover:bg-turquoise/10 dark:text-teal-300 dark:hover:bg-teal-300/10"
+              data-category-products-link={productsOf.id}
+            >
+              {t("admin.catProducts.openInProducts")}
+              <KpiChevron className="text-turquoise dark:text-teal-300" />
+            </Link>
+          </AdminModalFooter>
+        )}
       </AdminModal>
       <ProductFormDialog
         open={!!editingProduct}

@@ -11,7 +11,8 @@ import { canViewCosting } from "@/lib/auth/roles";
 import { AdminCard } from "@/features/admin/components/admin-card";
 import { formatReportIls } from "@/lib/reports/format";
 import type { ReportPayload } from "@/lib/reports/types";
-import { adminCard } from "@/features/admin/components/admin-styles";
+import { adminKpiCardClickable } from "@/features/admin/components/admin-styles";
+import { KpiChevron } from "@/features/admin/components/admin-kpi-card";
 
 export function DashboardReportsWidget() {
   const t = useT();
@@ -54,8 +55,11 @@ export function DashboardReportsWidget() {
         ].map((item) => {
           const Icon = item.icon;
           return (
-            <Link key={item.type} href={href(item.type)} className={adminCard + " !p-3 text-sm"}>
-              <Icon className="mb-2 h-4 w-4 text-turquoise" />
+            <Link key={item.type} href={href(item.type)} className={adminKpiCardClickable + " !p-3 text-sm"} data-report={item.type}>
+              <span className="mb-2 flex items-start justify-between gap-2">
+                <Icon className="h-4 w-4 text-turquoise dark:text-teal-300" />
+                <KpiChevron />
+              </span>
               {item.label}
             </Link>
           );
@@ -63,10 +67,10 @@ export function DashboardReportsWidget() {
       </div>
       <div className="mt-4 text-sm">
         {exceptions.length === 0 ? (
-          <p className="text-emerald-700">{t("admin.reports.stockOk")}</p>
+          <p className="text-emerald-700 dark:text-emerald-300">{t("admin.reports.stockOk")}</p>
         ) : (
           <div className="space-y-1">
-            <p className="text-amber-800">⚠ {t("admin.reports.alert.need").replace("{count}", String(exceptions.length))}</p>
+            <p className="text-amber-800 dark:text-amber-300">⚠ {t("admin.reports.alert.need").replace("{count}", String(exceptions.length))}</p>
             <p className="text-coffee/55">
               {t("admin.reports.kpi.purchases")}: {formatReportIls(data?.kpis.monthPurchases ?? null)}
             </p>

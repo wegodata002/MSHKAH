@@ -18,11 +18,11 @@ import { useT } from "@/components/providers/locale-provider";
 import { useAuthFetch } from "@/lib/auth/auth-fetch";
 import { canViewCosting } from "@/lib/auth/roles";
 import { AdminPageHeader } from "@/features/admin/components/admin-page-header";
-import { AdminKpiCard } from "@/features/admin/components/admin-kpi-card";
+import { AdminKpiCard, KpiChevron } from "@/features/admin/components/admin-kpi-card";
 import { AdminCard } from "@/features/admin/components/admin-card";
-import { adminCard } from "@/features/admin/components/admin-styles";
+import { adminKpiCardClickable } from "@/features/admin/components/admin-styles";
 import { formatReportDate, formatReportDateTime, formatReportIls } from "@/lib/reports/format";
-import type { ReportFilters, ReportPayload, ReportType } from "@/lib/reports/types";
+import type { ExceptionKind, ReportFilters, ReportPayload, ReportType } from "@/lib/reports/types";
 import { ReportViewer } from "@/features/admin/reports/report-viewer";
 import { ReportPdfActions } from "@/features/admin/reports/pdf/report-preview-modal";
 import { cn } from "@/lib/utils";
@@ -37,13 +37,16 @@ const CARDS: { type: ReportType; icon: typeof Package; descKey: string }[] = [
   { type: "breakeven", icon: Target, descKey: "admin.reports.card.breakeven" },
 ];
 
-export function ReportsAdmin({ initialType }: { initialType?: ReportType } = {}) {
+export function ReportsAdmin({
+  initialType,
+  initialStatus,
+}: { initialType?: ReportType; initialStatus?: ExceptionKind } = {}) {
   const t = useT();
   const { user, loading: authLoading } = useAuth();
   const authFetch = useAuthFetch();
   const [home, setHome] = useState<ReportPayload | null>(null);
   const [viewer, setViewer] = useState<ReportPayload | null>(null);
-  const [filters, setFilters] = useState<ReportFilters>({});
+  const [filters, setFilters] = useState<ReportFilters>(() => (initialStatus ? { status: initialStatus } : {}));
   const [activeType, setActiveType] = useState<ReportType | null>(initialType ?? null);
   const [loading, setLoading] = useState(true);
 
@@ -92,9 +95,9 @@ export function ReportsAdmin({ initialType }: { initialType?: ReportType } = {})
   useEffect(() => {
     if (initialType && user && canViewCosting(user.role)) {
       setActiveType(initialType);
-      void load(initialType);
+      void load(initialType, initialStatus && initialType === "exceptions" ? { status: initialStatus } : {});
     }
-  }, [initialType, user, load]);
+  }, [initialType, initialStatus, user, load]);
 
   if (authLoading) return null;
   if (!user || !canViewCosting(user.role)) {
@@ -129,17 +132,26 @@ export function ReportsAdmin({ initialType }: { initialType?: ReportType } = {})
   const noSupplier = exceptions.filter((row) => row.kind === "no-supplier").length;
   const gaps = exceptions.filter((row) => row.kind === "count-gap").length;
 
+  /** Opens a report (a card, a number on top); `status` narrows the exceptions report to one kind. */
+  const openReport = (type: ReportType, status?: ExceptionKind) => {
+    const next: ReportFilters = { ...filters, status: status ?? "all" };
+    setFilters(next);
+    setActiveType(type);
+    void load(type, next);
+  };
+
   return (
     <div className="space-y-6">
       <AdminPageHeader title={t("admin.reports.title")} subtitle={t("admin.reports.subtitle")} />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <AdminKpiCard label={t("admin.reports.kpi.items")} value={kpis?.itemCount ?? "—"} icon={Package} loading={loading} />
-        <AdminKpiCard label={t("admin.reports.kpi.value")} value={formatReportIls(kpis?.stockValue ?? null)} icon={ShoppingCart} loading={loading} />
-        <AdminKpiCard label={t("admin.reports.kpi.below")} value={kpis?.belowMinCount ?? "—"} icon={AlertTriangle} colorClass="text-red-700" bgClass="bg-red-50" loading={loading} />
-        <AdminKpiCard label={t("admin.reports.kpi.noSupplier")} value={kpis?.missingSupplierCount ?? "—"} icon={Truck} colorClass="text-amber-700" bgClass="bg-amber-50" loading={loading} />
-        <AdminKpiCard label={t("admin.reports.kpi.purchases")} value={formatReportIls(kpis?.monthPurchases ?? null)} icon={FileSpreadsheet} loading={loading} />
-        <AdminKpiCard label={t("admin.reports.kpi.consumption")} value={formatReportIls(kpis?.monthConsumption ?? null)} icon={ClipboardList} loading={loading} />
+        <AdminKpiCard data-kpi="items" label={t("admin.reports.kpi.items")} value={kpis?.itemCount ?? "—"} icon={Package} loading={loading} onClick={() => openReport("inventory")} />
+        <AdminKpiCard data-kpi="value" label={t("admin.reports.kpi.value")} value={formatReportIls(kpis?.stockValue ?? null)} icon={ShoppingCart} loading={loading} onClick={() => openReport("inventory")} />
+        {/* Below minimum = "below-min" and "out" together: the whole exceptions report (they come first). */}
+        <AdminKpiCard data-kpi="below" label={t("admin.reports.kpi.below")} value={kpis?.belowMinCount ?? "—"} icon={AlertTriangle} colorClass="text-red-700 dark:text-red-300" bgClass="bg-red-50 dark:bg-red-500/10" loading={loading} onClick={() => openReport("exceptions")} />
+        <AdminKpiCard data-kpi="no-supplier" label={t("admin.reports.kpi.noSupplier")} value={kpis?.missingSupplierCount ?? "—"} icon={Truck} colorClass="text-amber-700 dark:text-amber-300" bgClass="bg-amber-50 dark:bg-amber-500/10" loading={loading} onClick={() => openReport("exceptions", "no-supplier")} />
+        <AdminKpiCard data-kpi="purchases" label={t("admin.reports.kpi.purchases")} value={formatReportIls(kpis?.monthPurchases ?? null)} icon={FileSpreadsheet} loading={loading} onClick={() => openReport("purchases")} />
+        <AdminKpiCard data-kpi="consumption" label={t("admin.reports.kpi.consumption")} value={formatReportIls(kpis?.monthConsumption ?? null)} icon={ClipboardList} loading={loading} onClick={() => openReport("count-consumption")} />
       </div>
 
       <div>
@@ -149,11 +161,22 @@ export function ReportsAdmin({ initialType }: { initialType?: ReportType } = {})
             const last = home?.runs?.find((run) => run.type === card.type);
             const Icon = card.icon;
             return (
-              <div key={card.type} className={cn(adminCard, "flex flex-col")}>
+              <div
+                key={card.type}
+                data-report={card.type}
+                data-clickable="yes"
+                className={cn(adminKpiCardClickable, "flex flex-col")}
+                // The whole card opens the report; its own buttons (PDF, open) keep their own action.
+                onClick={(event) => {
+                  if ((event.target as HTMLElement).closest("button, a, input, select")) return;
+                  openReport(card.type);
+                }}
+              >
                 <div className="mb-3 flex items-start justify-between">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-turquoise/10 text-turquoise">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-turquoise/10 text-turquoise dark:text-teal-300">
                     <Icon className="h-5 w-5" />
                   </div>
+                  <KpiChevron />
                 </div>
                 <p className="font-semibold text-dark-brown">{t(`admin.reports.type.${card.type}`)}</p>
                 <p className="mt-1 flex-1 text-sm text-coffee/55">{t(card.descKey)}</p>
@@ -170,10 +193,7 @@ export function ReportsAdmin({ initialType }: { initialType?: ReportType } = {})
                     className="w-full"
                     type="button"
                     variant="ghost"
-                    onClick={() => {
-                      setActiveType(card.type);
-                      void load(card.type);
-                    }}
+                    onClick={() => openReport(card.type)}
                   >
                     {t("admin.reports.open")}
                   </Button>
@@ -189,16 +209,25 @@ export function ReportsAdmin({ initialType }: { initialType?: ReportType } = {})
           <p className="text-sm text-emerald-700">{t("admin.reports.stockOk")}</p>
         ) : (
           <div className="space-y-2 text-sm">
-            {below > 0 && <p>🔴 {below} {t("admin.reports.alert.below")}</p>}
-            {noSupplier > 0 && <p>🟡 {noSupplier} {t("admin.reports.alert.noSupplier")}</p>}
-            {gaps > 0 && <p>🟠 {gaps} {t("admin.reports.alert.gaps")}</p>}
+            {below > 0 && (
+              <button type="button" className="block text-start hover:underline" onClick={() => openReport("exceptions")}>
+                🔴 {below} {t("admin.reports.alert.below")}
+              </button>
+            )}
+            {noSupplier > 0 && (
+              <button type="button" className="block text-start hover:underline" onClick={() => openReport("exceptions", "no-supplier")}>
+                🟡 {noSupplier} {t("admin.reports.alert.noSupplier")}
+              </button>
+            )}
+            {gaps > 0 && (
+              <button type="button" className="block text-start hover:underline" onClick={() => openReport("exceptions", "count-gap")}>
+                🟠 {gaps} {t("admin.reports.alert.gaps")}
+              </button>
+            )}
             <Button
               type="button"
               variant="outline"
-              onClick={() => {
-                setActiveType("exceptions");
-                void load("exceptions");
-              }}
+              onClick={() => openReport("exceptions")}
             >
               {t("admin.reports.openExceptions")}
             </Button>
