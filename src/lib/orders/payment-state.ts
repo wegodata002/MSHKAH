@@ -28,6 +28,17 @@ export function isUnpaidCardOrder(
   return isUnpaidOrder(order) && isCardMethod(order);
 }
 
+/**
+ * A site card order whose payment is not done yet and that nobody started: the customer may still be
+ * on the card page. It stays out of the staff's work (active lists, kitchen, counts) until it is paid
+ * (it then prints and joins the active orders by itself) or someone chooses "prepare anyway".
+ */
+export function isAwaitingSitePayment(
+  order: Pick<Order, "paymentStatus" | "status" | "isTestOrder" | "paymentMethod" | "paymentProvider" | "preparedUnpaid">
+): boolean {
+  return isUnpaidCardOrder(order) && operationalStatusOf(order) === "received" && order.preparedUnpaid !== true;
+}
+
 /** How the staff were paid at the counter / table. */
 export type CounterPaidWith = "cash" | "card";
 
@@ -39,7 +50,9 @@ export type PaymentLogAction =
   /** Marked delivered without payment. */
   | "delivered_unpaid"
   /** The site card payment went through after the order was already paid at the counter. */
-  | "duplicate_card";
+  | "duplicate_card"
+  /** A site card order not paid yet, prepared anyway (who and when). */
+  | "prepare_unpaid";
 
 export type PaymentLogEntry = {
   action: PaymentLogAction;
@@ -51,7 +64,7 @@ export type PaymentLogEntry = {
   amount?: number;
 };
 
-export const PAYMENT_LOG_ACTIONS: readonly PaymentLogAction[] = ["paid", "paid_instead_of_card", "delivered_unpaid", "duplicate_card"];
+export const PAYMENT_LOG_ACTIONS: readonly PaymentLogAction[] = ["paid", "paid_instead_of_card", "delivered_unpaid", "duplicate_card", "prepare_unpaid"];
 
 /** Stored log entries as the app reads them (bad rows skipped, oldest first). */
 export function readPaymentLog(value: unknown, toIso: (v: unknown) => string | null): PaymentLogEntry[] {
@@ -88,4 +101,25 @@ export function counterPaymentLog(
     via,
     amount: Number(order.total) || 0,
   };
+}
+
+/**
+ * A site card order (stored fields) that became work without the card payment: paid at the counter
+ * instead, or prepared anyway. It never printed (site card orders print when the card goes through),
+ * so it prints now. Not cancelled, not a test.
+ */
+export function shouldPrintSiteCardNow(order: {
+  paymentMethod?: unknown;
+  paymentProvider?: unknown;
+  paymentStatus?: unknown;
+  paidInsteadOfCard?: unknown;
+  preparedUnpaid?: unknown;
+  status?: unknown;
+  isTestOrder?: unknown;
+}): boolean {
+  if (order.isTestOrder === true || operationalStatusOf({ status: order.status as Order["status"] }) === "cancelled") return false;
+  const card = isCardMethod({ paymentMethod: typeof order.paymentMethod === "string" ? order.paymentMethod : undefined, paymentProvider: typeof order.paymentProvider === "string" ? order.paymentProvider : undefined });
+  if (!card) return false;
+  if (order.paymentStatus === "paid") return order.paidInsteadOfCard === true;
+  return order.preparedUnpaid === true;
 }

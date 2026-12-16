@@ -1,6 +1,8 @@
 "use client";
 
 import { AlertTriangle, Banknote, Bike, UtensilsCrossed, ChevronDown, Clock, Copy, CreditCard, FileText, Layers, Loader2, Printer, Wallet } from "lucide-react";
+import { PaymentStateBadge } from "@/components/orders/payment-state-badge";
+import { payStateOf } from "@/lib/orders/payment-label";
 import { parseLocationLink } from "@/lib/fulfillment/location-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,7 +32,7 @@ import { ClubMemberBadge } from "@/features/admin/club-member-badge";
 import { pointsHeldOnOrder } from "@/lib/loyalty/redemption";
 import { isCardMethod, type CounterPaidWith } from "@/lib/orders/payment-state";
 import { orderPaymentKind, type OrderPaymentKind } from "@/lib/orders/list-filters";
-import { PAYMENT_BUCKETS } from "@/lib/orders/dashboard";
+import { PAYMENT_BUCKETS, type PaymentBucket } from "@/lib/orders/dashboard";
 import { coffeeGiftNames } from "@/lib/loyalty/coffee-order";
 import { OrderCourierPicker, type CourierOption } from "@/features/admin/orders/order-courier-picker";
 import { useOrderNames } from "@/features/admin/orders/order-names";
@@ -164,14 +166,13 @@ export function OrderCard({
   const stageMs = stageAgeMs(order, now);
   const delay = overdueLevel(order, now);
   const paymentStatus = effectivePaymentStatus(order);
-  const paidByCard =
-    paymentStatus === "paid" &&
-    (order.paymentProvider === "HYP" || (order.paymentMethod || "").toLowerCase() === "card");
-  const paymentLabelKey = paidByCard ? "admin.payment.paidCard" : `admin.payment.${paymentStatus}`;
   // A card payment that never finished keeps the customer's club points held until the order is cancelled.
   const heldPoints = pointsHeldOnOrder({ ...order, paymentStatus });
   const paidWith = paymentKind ?? orderPaymentKind(order);
-  const paidBucket = (PAYMENT_BUCKETS as readonly string[]).includes(paidWith) ? paidWith : null;
+  const paidBucket = (PAYMENT_BUCKETS as readonly string[]).includes(paidWith) ? (paidWith as PaymentBucket) : null;
+  // Same words and colours as the staff screen and the receipt (lib/orders/payment-label).
+  const payState = payStateOf({ ...order, paymentStatus });
+  const unpaidState = !paidBucket && (payState.kind === "unpaid" || payState.kind === "siteCard") ? payState : null;
 
   return (
     <article
@@ -180,7 +181,8 @@ export function OrderCard({
         "rounded-2xl border border-beige-dark/15 border-s-4 bg-warm-white p-3 shadow-soft dark:border-white/10 dark:bg-white/5",
         STATUS_BORDER[status],
         delay === "warning" && "ring-2 ring-amber-400/50",
-        delay === "critical" && "ring-2 ring-red-400/60"
+        delay === "critical" && "ring-2 ring-red-400/60",
+        unpaidState?.kind === "siteCard" && "ring-2 ring-red-500 dark:ring-red-400"
       )}
     >
       <div className="flex items-start justify-between gap-3">
@@ -202,19 +204,8 @@ export function OrderCard({
                 {t(delay === "critical" ? "admin.orders.critical" : "admin.orders.warning")}
               </span>
             )}
-            {(paymentStatus === "pending" || paymentStatus === "failed") && (
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-semibold",
-                  paymentStatus === "failed"
-                    ? "bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300"
-                    : "bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200"
-                )}
-              >
-                <Wallet className="h-3 w-3" />
-                {t(paymentLabelKey)}
-              </span>
-            )}
+            {/* Not paid: orange "Not paid — collect ₪X", or red "Card on the site — not paid, don't prepare". */}
+            {unpaidState && <PaymentStateBadge state={unpaidState} total={order.total} size={unpaidState.kind === "siteCard" ? "md" : "sm"} />}
             {order.duplicateCardPayment && (
               <span
                 className="inline-flex items-center gap-1 rounded-full bg-red-50 px-1.5 py-0.5 text-[11px] font-semibold text-red-700 dark:bg-red-500/15 dark:text-red-300"
@@ -226,12 +217,8 @@ export function OrderCard({
             )}
             {/* How it was paid, at a glance: "Paid · Card on the site", "Paid · Cash to waiters"… */}
             {paidBucket && (
-              <span
-                className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300"
-                data-paid-with={paidBucket}
-              >
-                <Wallet className="h-3 w-3" />
-                {t("admin.orders.paidWith").replace("{method}", t(`admin.orders.pay.${paidBucket}`))}
+              <span className="inline-flex" data-paid-with={paidBucket}>
+                <PaymentStateBadge state={{ kind: "paid", method: paidBucket }} total={order.total} />
               </span>
             )}
             {paidWith === "refunded" && (

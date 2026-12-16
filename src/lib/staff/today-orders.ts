@@ -1,6 +1,8 @@
 import { normalizeOrderStatus, toStoredOrderStatus } from "@/lib/orders/status";
 import type { PaidWith } from "@/lib/waiter/tables";
-import { counterPaymentLog, type PaymentLogEntry } from "@/lib/orders/payment-state";
+import { counterPaymentLog, isAwaitingSitePayment, type PaymentLogEntry } from "@/lib/orders/payment-state";
+import { payStateOf, type PayState } from "@/lib/orders/payment-label";
+import type { Order } from "@/types";
 
 /**
  * Staff screen → "Today's orders" (pure): every order of today as the staff see it (tables, pickup,
@@ -38,6 +40,15 @@ export type StaffOrder = {
   paidWith: StaffPaidWith | null;
   /** A card order on the site whose payment did not go through (yet): never marked paid here. */
   awaitingOnlinePayment: boolean;
+  /**
+   * …and nobody started it: kept apart ("Waiting for payment on the site"), out of the counts and
+   * alerts, until it is paid or someone chooses "prepare anyway".
+   */
+  awaitingSitePayment: boolean;
+  /** Paid (how) / not paid / site card not paid — the same words and colours everywhere. */
+  payState: PayState;
+  /** A site card order not paid (and not "prepared anyway"): "ready" asks first (pay at the counter / prepare anyway). */
+  askBeforeMoving: boolean;
   courierName: string;
   createdBy: string;
   createdAt: string;
@@ -63,6 +74,8 @@ export type StaffOrderInput = {
   paymentProvider?: string;
   paymentStatus?: string;
   paidVia?: string;
+  /** "Prepare anyway" was chosen on a site card order not paid yet. */
+  preparedUnpaid?: boolean;
   courierName?: string;
   createdBy?: string;
   isTestOrder?: boolean;
@@ -135,6 +148,7 @@ export function toStaffOrder(order: StaffOrderInput): StaffOrder | null {
   const paid = (order.paymentStatus ?? "pending") === "paid";
   const stage = staffStage(order);
   const awaitingOnlinePayment = !paid && isCardOnline(order);
+  const asOrder = order as unknown as Order;
   const view: Omit<StaffOrder, "actions"> = {
     id: order.id,
     orderNumber: order.orderNumber ?? "",
@@ -156,6 +170,9 @@ export function toStaffOrder(order: StaffOrderInput): StaffOrder | null {
     paid,
     paidWith: paidWithOf(order, paid),
     awaitingOnlinePayment,
+    awaitingSitePayment: isAwaitingSitePayment(asOrder),
+    payState: payStateOf(asOrder),
+    askBeforeMoving: type === "pickup" && stage !== "cancelled" && stage !== "done" && unpaidSiteCard(order),
     courierName: type === "delivery" ? (order.courierName ?? "").trim() : "",
     createdBy: (order.createdBy ?? "").trim(),
     createdAt: order.createdAt ?? "",
@@ -205,10 +222,26 @@ export function staffOrderCounts(orders: StaffOrder[], type: TypeFilter, stage: 
 
 // ---- alerts ----
 
-/** A new order of any type since the last check (not one this screen just sent, not finished). */
+/**
+ * A new order of any type since the last check (not one this screen just sent, not finished). A site
+ * card order still waiting for the customer to pay is not work yet: it counts as new when it is paid
+ * (or prepared anyway) — keep only the ids of real work in `previous` (see workIds).
+ */
 export function newStaffOrders(previous: ReadonlySet<string> | null, orders: readonly StaffOrder[], sentHere: ReadonlySet<string> = new Set()): StaffOrder[] {
   if (!previous) return []; // first load: nothing is "new"
-  return orders.filter((o) => !previous.has(o.id) && o.stage !== "cancelled" && o.stage !== "done" && !sentHere.has(o.orderNumber));
+  return orders.filter(
+    (o) => !previous.has(o.id) && !o.awaitingSitePayment && o.stage !== "cancelled" && o.stage !== "done" && !sentHere.has(o.orderNumber)
+  );
+}
+
+/** The ids the alerts remember: every order but the site card ones still waiting for payment. */
+export function workIds(orders: readonly StaffOrder[]): Set<string> {
+  return new Set(orders.filter((o) => !o.awaitingSitePayment).map((o) => o.id));
+}
+
+/** Split for the screen: the work, and the site card orders still waiting for payment (apart, folded). */
+export function splitAwaitingSitePayment(orders: readonly StaffOrder[]): { work: StaffOrder[]; awaiting: StaffOrder[] } {
+  return { work: orders.filter((o) => !o.awaitingSitePayment), awaiting: orders.filter((o) => o.awaitingSitePayment) };
 }
 
 // ---- pickup actions (the server writes them) ----
@@ -216,11 +249,26 @@ export function newStaffOrders(previous: ReadonlySet<string> | null, orders: rea
 export type PickupAction = "ready" | "picked_up" | "paid";
 export type StaffPatch = Record<string, string | boolean | "now">;
 export type PickupDecision =
-  | { ok: true; patch: StaffPatch; paid: boolean; log?: Omit<PaymentLogEntry, "at"> }
-  | { ok: false; code: "NOT_PICKUP_ORDER" | "CANCELLED" | "ALREADY_DONE" | "NOT_READY" | "ALREADY_PAID" | "PAID_ONLINE" };
+  | {
+      ok: true;
+      patch: StaffPatch;
+      paid: boolean;
+      log?: Omit<PaymentLogEntry, "at">;
+      /** A site card order not paid yet became work (paid at the counter / prepared anyway): print it now. */
+      print?: boolean;
+    }
+  | { ok: false; code: "NOT_PICKUP_ORDER" | "CANCELLED" | "ALREADY_DONE" | "NOT_READY" | "ALREADY_PAID" | "PAID_ONLINE" | "UNPAID_SITE_CARD" };
 
-/** How an unpaid order was settled when it was picked up: paid at the counter, or handed over without payment. */
-export type PickupPayment = PaidWith | "none";
+/**
+ * How an unpaid order was settled: paid at the counter (cash / card), handed over without payment
+ * ("none", picked up only), or — a site card order not paid yet — "prepare" anyway (logged).
+ */
+export type PickupPayment = PaidWith | "none" | "prepare";
+
+/** A site card order whose payment is not done: moving it on needs a choice (pay at the counter / prepare anyway). */
+function unpaidSiteCard(order: StaffOrderInput): boolean {
+  return (order.paymentStatus ?? "pending") !== "paid" && isCardOnline(order) && order.preparedUnpaid !== true;
+}
 
 /** The payment part of a counter payment (cash / card), "instead of card" for a site card order. */
 function counterPaid(order: StaffOrderInput, actor: string, paidWith: PaidWith): { patch: StaffPatch; log: Omit<PaymentLogEntry, "at"> } {
@@ -244,6 +292,23 @@ export function decidePickup(order: StaffOrderInput, action: PickupAction, actor
     if (stage === "ready" || stage === "done") return { ok: false, code: "ALREADY_DONE" };
     const patch: StaffPatch = { status: toStoredOrderStatus("ready"), readyBy: actor };
     if (!order.readyAt) patch.readyAt = "now";
+    if (unpaidSiteCard(order)) {
+      // "Card on the site — not paid, don't prepare": only with a choice, recorded with who and when.
+      if (paidWith === "cash" || paidWith === "card") {
+        const pay = counterPaid(order, actor, paidWith);
+        return { ok: true, patch: { ...patch, ...pay.patch }, paid: true, log: pay.log, print: true };
+      }
+      if (paidWith === "prepare") {
+        return {
+          ok: true,
+          patch: { ...patch, preparedUnpaid: true },
+          paid: false,
+          log: { action: "prepare_unpaid", by: actor, amount: Number(order.total) || 0 },
+          print: true,
+        };
+      }
+      return { ok: false, code: "UNPAID_SITE_CARD" };
+    }
     return { ok: true, patch, paid: false };
   }
   if (action === "picked_up") {
@@ -251,6 +316,10 @@ export function decidePickup(order: StaffOrderInput, action: PickupAction, actor
     if (stage !== "ready") return { ok: false, code: "NOT_READY" };
     const patch: StaffPatch = { status: toStoredOrderStatus("delivered"), deliveredAt: "now", completedAt: "now", pickedUpBy: actor };
     const unpaid = (order.paymentStatus ?? "pending") !== "paid";
+    // A site card order not paid yet is never handed over without saying how it was settled.
+    if (unpaid && isCardOnline(order) && paidWith !== "cash" && paidWith !== "card" && paidWith !== "none") {
+      return { ok: false, code: "UNPAID_SITE_CARD" };
+    }
     if (unpaid && (paidWith === "cash" || paidWith === "card")) {
       const pay = counterPaid(order, actor, paidWith);
       return { ok: true, patch: { ...patch, ...pay.patch }, paid: true, log: pay.log };
@@ -262,5 +331,6 @@ export function decidePickup(order: StaffOrderInput, action: PickupAction, actor
   }
   if ((order.paymentStatus ?? "pending") === "paid") return { ok: false, code: "ALREADY_PAID" };
   const pay = counterPaid(order, actor, paidWith === "card" ? "card" : "cash");
-  return { ok: true, patch: pay.patch, paid: true, log: pay.log };
+  // A site card order paid at the counter before anyone started it: now it is work — print it.
+  return { ok: true, patch: pay.patch, paid: true, log: pay.log, print: unpaidSiteCard(order) };
 }

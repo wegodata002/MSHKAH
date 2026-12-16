@@ -5,6 +5,7 @@ import { tableDisplayName } from "@/lib/fulfillment/settings";
 import { BUSINESS_TIMEZONE } from "@/lib/orders/status";
 import type { FirestoreOrder, FirestoreOrderItem } from "@/types/firestore";
 import type { Order, OrderItem } from "@/types";
+import { receiptPaymentLine } from "@/lib/orders/payment-label";
 
 const COPY: Record<
   PrintLocale,
@@ -176,6 +177,12 @@ type OrderLike = {
   /** Coffee card's free cups (₪): also inside the discount line. */
   coffeeDiscount?: number;
   paymentMethod?: string;
+  /** Payment state: the receipt says "Paid · …" or "Not paid — collect ₪X" (fields read as is). */
+  paymentStatus?: Order["paymentStatus"];
+  paymentProvider?: string;
+  paidVia?: Order["paidVia"];
+  status?: Order["status"];
+  isTestOrder?: boolean;
   locale?: string;
   createdAt: string;
   orderType?: "pickup" | "delivery" | "dine_in";
@@ -223,7 +230,9 @@ export function buildReceiptModelFromOrder(
     subtotal,
     discount,
     total: order.total,
-    paymentLabel: paymentMethodLabel(order.paymentMethod, locale),
+    // "Paid · Cash at the counter" / "Not paid — collect ₪45.00": the field the agent already prints
+    // under "Payment:" (no agent update). Without a payment state: the method, as before.
+    paymentLabel: receiptPaymentLine({ ...order, paymentStatus: order.paymentStatus ?? "pending", status: order.status ?? "pending" }, locale) || paymentMethodLabel(order.paymentMethod, locale),
     // Time and area ride on fields the printer agent already prints (no agent update needed).
     pickupLabel: table
       ? table
@@ -254,6 +263,11 @@ export function buildReceiptModelFromFirestoreOrder(
       pointsDiscount: data.pointsDiscount,
       coffeeDiscount: data.coffeeDiscount,
       paymentMethod: data.paymentMethod,
+      paymentStatus: data.paymentStatus as Order["paymentStatus"],
+      paymentProvider: data.paymentProvider,
+      paidVia: data.paidVia,
+      status: data.status as Order["status"],
+      isTestOrder: data.isTestOrder,
       locale: data.locale,
       createdAt: createdAtIso,
       orderType: data.orderType,

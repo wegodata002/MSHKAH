@@ -216,6 +216,7 @@ export function mapOrder(doc: FirestoreDoc<FirestoreOrder>): Order {
     ...readOrderCoffee(doc),
     paidBy: doc.paidBy || undefined,
     ...(doc.paidInsteadOfCard === true ? { paidInsteadOfCard: true } : {}),
+    ...(doc.preparedUnpaid === true ? { preparedUnpaid: true } : {}),
     ...(Array.isArray(doc.paymentLog) && doc.paymentLog.length
       ? { paymentLog: readPaymentLog(doc.paymentLog, (v) => (v ? timestampToIso(v) : null)) }
       : {}),

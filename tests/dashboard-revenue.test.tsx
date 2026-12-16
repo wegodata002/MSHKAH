@@ -181,8 +181,8 @@ describe("paid at the counter instead of card", () => {
     const none = decidePickup(staffInput, "picked_up", "רנא", "none");
     expect(none).toMatchObject({ ok: true, paid: false, log: { action: "delivered_unpaid", by: "רנא", amount: 19 } });
     expect((none as { patch: Record<string, unknown> }).patch.paymentStatus).toBeUndefined();
-    // Older screens (no answer): picked up only.
-    expect(decidePickup(staffInput, "picked_up", "רנא")).toMatchObject({ ok: true, paid: false });
+    // A site card order not paid: no silent hand-over, the screen must say how (cash / card / none).
+    expect(decidePickup(staffInput, "picked_up", "רנא")).toMatchObject({ ok: false, code: "UNPAID_SITE_CARD" });
   });
 
   it("cash order paid at the counter is a plain payment (not 'instead of card')", () => {

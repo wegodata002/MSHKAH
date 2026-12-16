@@ -89,7 +89,8 @@ describe("receipt model", () => {
     const receipt = buildReceiptModelFromOrder(sampleOrder);
     expect(receipt.locale).toBe("ar");
     expect(receipt.pickupLabel).toBe("استلام ذاتي");
-    expect(receipt.paymentLabel).toBe("نقداً");
+    // The payment state (not only the method): a cash order not paid yet says what to collect.
+    expect(receipt.paymentLabel).toBe("غير مدفوع — يُحصَّل ₪44.00");
     expect(receipt.total).toBe(44);
     expect(receipt.items).toHaveLength(2);
     expect(receipt.items[0]?.quantity).toBe(2);

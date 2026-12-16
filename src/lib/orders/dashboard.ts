@@ -6,7 +6,7 @@ import {
   type OperationalOrderStatus,
 } from "@/lib/orders/status";
 import { jerusalemPeriodBounds, minutesBetween, parseTimestamp, type OrderStatsPeriod } from "@/lib/orders/time";
-import { isCardMethod, isUnpaidOrder } from "@/lib/orders/payment-state";
+import { isCardMethod, isUnpaidOrder, isAwaitingSitePayment } from "@/lib/orders/payment-state";
 import { isOverdueOrder } from "@/lib/orders/overdue";
 
 export type { OrderStatsPeriod };
@@ -177,13 +177,15 @@ export function computeOrderDashboard(
   const bounds: StatsBounds = listMode ? (options?.bounds ?? null) : periodBounds(options?.period ?? "today", now);
   const payments = options?.payments === undefined ? [] : options.payments;
   const business = uniqueOrders(orders).filter((order) => !isTestOrder(order));
+  // A site card order still waiting for the customer to pay is not work yet (kept apart in the list).
+  const work = business.filter((order) => !isAwaitingSitePayment(order));
   const open = (order: Order) => operationalStatusOf(order) !== "cancelled";
 
   // Live operational counters: how many orders are in each active stage right now.
   // They do not depend on the selected period, so they always match the list a card filters to.
   // With the list's date: only orders placed in it.
   const countCurrent = (status: OperationalOrderStatus) =>
-    business.filter((order) => operationalStatusOf(order) === status && (!listMode || within(order.createdAt, bounds))).length;
+    work.filter((order) => operationalStatusOf(order) === status && (!listMode || within(order.createdAt, bounds))).length;
   const received = countCurrent("received");
   const preparing = countCurrent("preparing");
   const ready = countCurrent("ready");
@@ -196,7 +198,7 @@ export function computeOrderDashboard(
     return bounds === null;
   }).length;
 
-  const overdue = business.filter((order) => isActiveOrder(order) && isOverdueOrder(order, now.getTime())).length;
+  const overdue = work.filter((order) => isActiveOrder(order) && isOverdueOrder(order, now.getTime())).length;
 
   const paymentsKnown = payments !== null;
   let cashRevenue: number | null = paymentsKnown ? 0 : null;

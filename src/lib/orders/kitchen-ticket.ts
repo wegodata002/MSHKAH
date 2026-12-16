@@ -2,6 +2,7 @@ import type { Order } from "@/types";
 import { formatPrice } from "@/lib/utils";
 import { tableDisplayName } from "@/lib/fulfillment/settings";
 import { BUSINESS_TIMEZONE } from "@/lib/orders/status";
+import { payLocale, payStateOf, receiptPaymentLine } from "@/lib/orders/payment-label";
 
 function escapeHtml(value: string): string {
   return value
@@ -225,6 +226,18 @@ const TICKET_STYLES = `
   }
   .total-label { font-size: 14px; font-weight: 700; opacity: 0.85; }
   .total-value { font-size: 22px; font-weight: 800; letter-spacing: 0.01em; }
+  /* Payment state: one strong line, green when paid, orange to collect. */
+  .pay {
+    margin: 12px 0 0;
+    padding: 8px 10px;
+    border: 3px solid #111;
+    border-radius: 8px;
+    text-align: center;
+    font-size: 20px;
+    font-weight: 900;
+  }
+  .pay-paid { color: #065f46; border-color: #059669; }
+  .pay-unpaid { color: #9a3412; border-color: #ea580c; }
   .footer-hint {
     margin: 14px 0 0;
     text-align: center;
@@ -327,8 +340,17 @@ export function kitchenTicketHtml(order: Order): string {
         <span class="total-label">סה״כ לתשלום</span>
         <span class="total-value">${escapeHtml(formatPrice(order.total))}</span>
       </div>
+      ${payLineHtml(order)}
       <p class="footer-hint">כרטיס מטבח · Mishkat</p>
     </article>`;
+}
+
+/** "Paid · Cash at the counter" / "Not paid — collect ₪45.00" in the order's language (same words as the screens). */
+function payLineHtml(order: Order): string {
+  const line = receiptPaymentLine(order, payLocale(order.locale));
+  if (!line) return "";
+  const paid = payStateOf(order).kind === "paid";
+  return `<p class="pay ${paid ? "pay-paid" : "pay-unpaid"}" data-ticket-pay>${escapeHtml(line)}</p>`;
 }
 
 export function printKitchenTicket(order: Order): void {
