@@ -166,7 +166,7 @@ function OrderTile({
               )}
             >
               {busy && i === 0 ? <Loader2 className="h-4 w-4 animate-spin" /> : action === "paid" ? <Banknote className="h-4 w-4" /> : action === "picked_up" ? <PackageCheck className="h-4 w-4" /> : <Check className="h-4 w-4" />}
-              {t(`staffApp.action.${action}`)}
+              {t(action === "paid" && order.awaitingOnlinePayment ? "staffApp.action.paidInsteadOfCard" : `staffApp.action.${action}`)}
             </button>
           ))}
         </div>
@@ -200,7 +200,8 @@ export function TodayOrders({
   const [stage, setStage] = useState<StageFilter>("all");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pay, setPay] = useState<StaffOrder | null>(null);
+  /** The pay sheet: "paid", or "picked up" on an unpaid order (how it was settled at hand-over). */
+  const [pay, setPay] = useState<{ order: StaffOrder; mode: "paid" | "picked_up" } | null>(null);
   const known = useRef<Set<string> | null>(null);
   const { notify } = alerts;
   const { keys: flash, add: flashOrders } = useSeenHighlight(alerts.visible, 6000);
@@ -232,7 +233,7 @@ export function TodayOrders({
   const counts = useMemo(() => staffOrderCounts(orders ?? [], type, stage), [orders, type, stage]);
   const shown = useMemo(() => filterStaffOrders(orders ?? [], type, stage), [orders, type, stage]);
 
-  const send = async (order: StaffOrder, action: StaffOrder["actions"][number], paidWith?: PaidWith) => {
+  const send = async (order: StaffOrder, action: StaffOrder["actions"][number], paidWith?: PaidWith | "none") => {
     setBusy(order.id);
     setError(null);
     // Table orders: the tables route (same rules as the tables tab). Pickup: the orders route.
@@ -241,7 +242,7 @@ export function TodayOrders({
       ? action === "paid"
         ? { action: "paid", orderIds: [order.id], paidWith }
         : { action: "served", orderId: order.id }
-      : { action, orderId: order.id, ...(action === "paid" ? { paidWith } : {}) };
+      : { action, orderId: order.id, ...(paidWith ? { paidWith } : {}) };
     try {
       const res = await fetch(tableOrder ? "/api/staff/tables" : "/api/staff/orders", {
         method: "POST",
@@ -320,19 +321,35 @@ export function TodayOrders({
               order={order}
               flash={flash.has(order.id)}
               busy={busy === order.id}
-              onAction={(action) => (action === "paid" ? setPay(order) : void send(order, action))}
+              onAction={(action) =>
+                action === "paid"
+                  ? setPay({ order, mode: "paid" })
+                  : action === "picked_up" && !order.paid
+                    ? setPay({ order, mode: "picked_up" })
+                    : void send(order, action)
+              }
             />
           ))}
         </ul>
       )}
 
       {pay && (
-        <PaySheet
-          title={t(pay.type === "pickup" ? "staffApp.payPickup" : "waiter.payOne")}
-          amount={pay.total}
-          busy={busy === pay.id}
+        <PaySheet<PaidWith | "none">
+          title={t(
+            pay.mode === "picked_up"
+              ? "staffApp.pickedUpUnpaid"
+              : pay.order.awaitingOnlinePayment
+                ? "staffApp.payInsteadOfCard"
+                : pay.order.type === "pickup"
+                  ? "staffApp.payPickup"
+                  : "waiter.payOne"
+          )}
+          note={pay.order.awaitingOnlinePayment ? t("staffApp.cardNotFinished") : undefined}
+          amount={pay.order.total}
+          busy={busy === pay.order.id}
+          allowNone={pay.mode === "picked_up"}
           onCancel={() => setPay(null)}
-          onConfirm={(paidWith) => void send(pay, "paid", paidWith)}
+          onConfirm={(paidWith) => void send(pay.order, pay.mode, paidWith)}
         />
       )}
     </section>

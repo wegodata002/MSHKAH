@@ -1,4 +1,6 @@
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldValue, Timestamp } from "firebase-admin/firestore";
+import { paymentLogWrite } from "@/lib/orders/admin/payment-log";
+import { notifyDuplicateCardPayment } from "@/lib/email/notifications/duplicate-payment";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { COLLECTIONS } from "@/lib/firebase/collections";
 import { normalizeCustomerEmail } from "@/lib/orders/customer-email";
@@ -381,6 +383,7 @@ export async function handleHypReturn(rawQuery: string): Promise<{
       total: authoritativeOrderAmount(order),
       status: order.status,
       paymentStatus: order.paymentStatus,
+      paidVia: order.paidVia,
     },
     payment: {
       id: paymentId,
@@ -437,11 +440,37 @@ export async function handleHypReturn(rawQuery: string): Promise<{
     const liveOrderData = liveOrder.data() as FirestoreOrder | undefined;
     if (!livePaymentData || !liveOrderData) return false;
 
+    const now = FieldValue.serverTimestamp();
+
+    if (decision.action === "mark_duplicate") {
+      // Already paid to the staff: keep that payment; record this card charge as a duplicate to refund.
+      if (livePaymentData.status === "paid" || liveOrderData.duplicateCardPayment) return true;
+      tx.update(paymentRef, {
+        status: "paid",
+        duplicate: true,
+        hypTransactionId: redirect.id,
+        providerReference: redirect.id,
+        lastCCode: redirect.cCode,
+        verifiedAt: now,
+        paidAt: now,
+        updatedAt: now,
+        ...(redirect.aCode ? { approvalCode: redirect.aCode } : {}),
+      });
+      tx.update(orderRef, {
+        duplicateCardPayment: {
+          paymentId,
+          transactionId: redirect.id,
+          amount: Number(payment.amount) || 0,
+          at: Timestamp.now(),
+        },
+        ...paymentLogWrite({ action: "duplicate_card", by: "HYP", amount: Number(payment.amount) || 0 }),
+      });
+      return false;
+    }
+
     if (liveOrderData.paymentStatus === "paid" || livePaymentData.status === "paid") {
       return true;
     }
-
-    const now = FieldValue.serverTimestamp();
 
     if (decision.action === "mark_paid") {
       const paidPatch: Record<string, unknown> = {
@@ -476,6 +505,27 @@ export async function handleHypReturn(rawQuery: string): Promise<{
     });
     return false;
   });
+
+  if (decision.action === "mark_duplicate") {
+    if (!alreadyPaid) {
+      paymentAudit("PAYMENT_DUPLICATE", { orderId: payment.orderId, paymentAttemptId: paymentId });
+      // The manager refunds it in HYP; no print, no points, no customer email (the order is already paid).
+      await notifyDuplicateCardPayment({
+        orderId: payment.orderId,
+        orderNumber: order.orderNumber,
+        amount: Number(payment.amount) || 0,
+        transactionId: redirect.id,
+        paidVia: order.paidVia ?? "",
+        paidBy: order.paidBy ?? "",
+      }).catch((error) =>
+        console.error("[hyp] duplicate alert failed", {
+          orderId: payment.orderId,
+          error: error instanceof Error ? error.message : "unknown",
+        })
+      );
+    }
+    return { redirectPath: successPath };
+  }
 
   if (decision.action === "mark_paid") {
     if (!alreadyPaid) {

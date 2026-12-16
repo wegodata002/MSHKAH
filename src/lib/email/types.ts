@@ -15,6 +15,7 @@ export type MishkahEmailKind =
   | "new_order"
   | "order_updated"
   | "order_cancelled"
+  | "duplicate_payment"
   | "customer_payment"
   | "customer_payment_success"
   | "customer_payment_failed"

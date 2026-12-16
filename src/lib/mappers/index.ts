@@ -11,6 +11,7 @@ import { detectTextLang } from "@/lib/i18n/text-script";
 import { normalizeImageUrl } from "@/lib/menu/placeholders";
 import { readProductSales } from "@/lib/sales/sale-price";
 import { readOrderCoffee } from "@/lib/loyalty/coffee-order";
+import { readPaymentLog } from "@/lib/orders/payment-state";
 import type {
   Category,
   Product,
@@ -214,6 +215,20 @@ export function mapOrder(doc: FirestoreDoc<FirestoreOrder>): Order {
       : {}),
     ...readOrderCoffee(doc),
     paidBy: doc.paidBy || undefined,
+    ...(doc.paidInsteadOfCard === true ? { paidInsteadOfCard: true } : {}),
+    ...(Array.isArray(doc.paymentLog) && doc.paymentLog.length
+      ? { paymentLog: readPaymentLog(doc.paymentLog, (v) => (v ? timestampToIso(v) : null)) }
+      : {}),
+    ...(doc.duplicateCardPayment?.paymentId
+      ? {
+          duplicateCardPayment: {
+            paymentId: doc.duplicateCardPayment.paymentId,
+            ...(doc.duplicateCardPayment.transactionId ? { transactionId: doc.duplicateCardPayment.transactionId } : {}),
+            amount: Number(doc.duplicateCardPayment.amount) || 0,
+            at: doc.duplicateCardPayment.at ? timestampToIso(doc.duplicateCardPayment.at) : "",
+          },
+        }
+      : {}),
     servedBy: doc.servedBy || undefined,
     createdBy: doc.createdBy || undefined,
     ...(doc.source === "waiter" ? { source: "waiter" as const } : {}),

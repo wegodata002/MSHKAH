@@ -569,3 +569,51 @@ export function renderPrintFailureEmail(payload: {
       .join("\n"),
   };
 }
+
+const PAID_VIA_AR: Record<string, string> = {
+  cash_counter: "نقداً في الصندوق",
+  counter_card: "بطاقة في الصندوق",
+  waiter_cash: "نقداً للنادل",
+  waiter_card: "بطاقة للنادل",
+  courier_cash: "نقداً للمرسال",
+  courier_card: "بطاقة للمرسال",
+};
+
+/** To the manager: the site card payment went through after the order was paid to the staff — refund it in HYP. */
+export function renderDuplicateCardPaymentEmail(payload: {
+  orderNumber: string;
+  amount: number;
+  transactionId: string;
+  paidVia: string;
+  paidBy: string;
+  orderUrl: string;
+}): { subject: string; html: string; text: string } {
+  const subject = `تنبيه — دفع مزدوج للطلب ${payload.orderNumber} | MISHKAT CAFE`;
+  const amount = `₪${payload.amount.toFixed(2)}`;
+  const paidTo = PAID_VIA_AR[payload.paidVia] ?? payload.paidVia;
+  const lines = [
+    `رقم الطلب: ${payload.orderNumber}`,
+    `المبلغ بالبطاقة عبر الموقع: ${amount}`,
+    `دُفع قبل ذلك: ${paidTo}${payload.paidBy ? ` (${payload.paidBy})` : ""}`,
+    `رقم العملية في HYP: ${payload.transactionId}`,
+  ];
+  const html = emailShell({
+    title: subject,
+    badge: "critical",
+    locale: "ar",
+    preheader: "يجب إرجاع المبلغ للزبون في HYP",
+    bodyHtml: `
+      <h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;text-align:center;color:${COLORS.warning};">دفع مزدوج — يجب إرجاع المبلغ</h1>
+      <p style="margin:0 0 12px;text-align:center;font-size:14px;color:${COLORS.primary};">دفع الزبون بالبطاقة على الموقع بعد أن سُجّل الطلب مدفوعاً في المقهى. أرجعوا مبلغ البطاقة في HYP.</p>
+      <div style="padding:14px 16px;border-radius:12px;background:#FFFAEB;border:1px solid #FEDF89;font-size:14px;line-height:1.8;color:${COLORS.primary};">
+        ${lines.map((line) => `<div>• ${escapeHtml(line)}</div>`).join("")}
+      </div>
+      ${ctaButton(payload.orderUrl, "فتح الطلب")}
+    `,
+  });
+  return {
+    subject,
+    html,
+    text: ["دفع مزدوج — يجب إرجاع المبلغ في HYP", ...lines, payload.orderUrl].join("\n"),
+  };
+}

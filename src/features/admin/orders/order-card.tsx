@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Banknote, Bike, UtensilsCrossed, ChevronDown, Clock, Copy, FileText, Layers, Loader2, Printer, Wallet } from "lucide-react";
+import { AlertTriangle, Banknote, Bike, UtensilsCrossed, ChevronDown, Clock, Copy, CreditCard, FileText, Layers, Loader2, Printer, Wallet } from "lucide-react";
 import { parseLocationLink } from "@/lib/fulfillment/location-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,7 @@ import { formatDate, displayPrice, cn } from "@/lib/utils";
 import type { Order, OrderStatus } from "@/types";
 import { ClubMemberBadge } from "@/features/admin/club-member-badge";
 import { pointsHeldOnOrder } from "@/lib/loyalty/redemption";
+import { isCardMethod, type CounterPaidWith } from "@/lib/orders/payment-state";
 import { orderPaymentKind, type OrderPaymentKind } from "@/lib/orders/list-filters";
 import { PAYMENT_BUCKETS } from "@/lib/orders/dashboard";
 import { coffeeGiftNames } from "@/lib/loyalty/coffee-order";
@@ -120,7 +121,7 @@ export function OrderCard({
   onCopyNumber,
   onEditItem,
   onPermanentDelete,
-  onMarkCashPaid,
+  onMarkPaid,
   onMarkOutForDelivery,
   couriers,
   courierSaving = false,
@@ -143,8 +144,8 @@ export function OrderCard({
   onCopyNumber?: () => void;
   onEditItem?: (index: number) => void;
   onPermanentDelete?: () => void;
-  /** Present only while the order waits for a cash payment. */
-  onMarkCashPaid?: () => void;
+  /** Unpaid order: paid at the counter in cash / by card (a card order: instead of the card on the site). */
+  onMarkPaid?: (paidWith: CounterPaidWith) => void;
   /** Delivery orders: stamp "out for delivery" (shown on the customer's tracking page). */
   onMarkOutForDelivery?: () => void;
   /** Delivery orders: couriers working today (null while loading) and assigning one. */
@@ -205,11 +206,22 @@ export function OrderCard({
               <span
                 className={cn(
                   "inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-semibold",
-                  paymentStatus === "failed" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"
+                  paymentStatus === "failed"
+                    ? "bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300"
+                    : "bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200"
                 )}
               >
                 <Wallet className="h-3 w-3" />
                 {t(paymentLabelKey)}
+              </span>
+            )}
+            {order.duplicateCardPayment && (
+              <span
+                className="inline-flex items-center gap-1 rounded-full bg-red-50 px-1.5 py-0.5 text-[11px] font-semibold text-red-700 dark:bg-red-500/15 dark:text-red-300"
+                data-duplicate-badge
+              >
+                <AlertTriangle className="h-3 w-3" />
+                {t("admin.payment.duplicateBadge")}
               </span>
             )}
             {/* How it was paid, at a glance: "Paid · Card on the site", "Paid · Cash to waiters"… */}
@@ -403,28 +415,66 @@ export function OrderCard({
               )}
               {heldPoints > 0 && <p className="text-violet-800" data-points-held-hint>{t("admin.orders.pointsHeldHint")}</p>}
               {(order.paidVia === "courier_cash" || order.paidVia === "courier_card") && (
-                <p className="font-medium text-emerald-800" data-paid-via-courier>
+                <p className="font-medium text-emerald-800 dark:text-emerald-300" data-paid-via-courier>
                   {t(order.paidVia === "courier_card" ? "admin.payment.paidCourierCard" : "admin.payment.paidCourierCash")}
                 </p>
               )}
               {/* Paid at the counter: cash, or card on the counter's terminal (staff screen). */}
               {(order.paidVia === "cash_counter" || order.paidVia === "counter_card") && (
-                <p className="font-medium text-emerald-800" data-paid-via-counter={order.paidVia}>
+                <p className="font-medium text-emerald-800 dark:text-emerald-300" data-paid-via-counter={order.paidVia}>
                   {t(order.paidVia === "counter_card" ? "admin.payment.paidCounterCard" : "admin.payment.paidCounterCash")}
                   {order.paidBy ? ` · ${order.paidBy}` : ""}
                 </p>
               )}
               {(order.paidVia === "waiter_cash" || order.paidVia === "waiter_card") && (
-                <p className="font-medium text-emerald-800" data-paid-via-waiter>
+                <p className="font-medium text-emerald-800 dark:text-emerald-300" data-paid-via-waiter>
                   {t(order.paidVia === "waiter_card" ? "admin.payment.paidWaiterCard" : "admin.payment.paidWaiterCash")}
                   {order.paidBy ? ` · ${order.paidBy}` : ""}
                 </p>
               )}
-              {onMarkCashPaid && (
-                <Button type="button" size="sm" variant="outline" className="mt-1 border-emerald-300 text-emerald-800" onClick={onMarkCashPaid}>
-                  <Banknote className="h-4 w-4" />
-                  {t("admin.orders.markCashPaid")}
-                </Button>
+              {order.paidInsteadOfCard && (
+                <p className="font-medium text-amber-800 dark:text-amber-300" data-paid-instead-of-card>
+                  {t("admin.payment.paidInsteadOfCard")}
+                </p>
+              )}
+              {order.duplicateCardPayment && (
+                <p className="rounded-lg bg-red-50 px-2 py-1 font-medium text-red-700 dark:bg-red-500/15 dark:text-red-300" data-duplicate-card-payment>
+                  {t("admin.payment.duplicateCard").replace("{amount}", displayPrice(order.duplicateCardPayment.amount))}
+                  {order.duplicateCardPayment.transactionId ? (
+                    <bdi dir="ltr"> · {order.duplicateCardPayment.transactionId}</bdi>
+                  ) : null}
+                </p>
+              )}
+              {onMarkPaid && (
+                <div className="mt-1 space-y-1" data-mark-paid>
+                  {isCardMethod(order) && (
+                    <p className="text-[12px] text-amber-800 dark:text-amber-300">{t("admin.orders.cardNotFinished")}</p>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" size="sm" variant="outline" className="border-emerald-300 text-emerald-800 dark:border-emerald-500/40 dark:text-emerald-300" onClick={() => onMarkPaid("cash")} data-mark-paid-with="cash">
+                      <Banknote className="h-4 w-4" />
+                      {t(isCardMethod(order) ? "admin.orders.markPaidInstead.cash" : "admin.orders.markCashPaid")}
+                    </Button>
+                    <Button type="button" size="sm" variant="outline" className="border-emerald-300 text-emerald-800 dark:border-emerald-500/40 dark:text-emerald-300" onClick={() => onMarkPaid("card")} data-mark-paid-with="card">
+                      <CreditCard className="h-4 w-4" />
+                      {t(isCardMethod(order) ? "admin.orders.markPaidInstead.card" : "admin.orders.markCardPaid")}
+                    </Button>
+                  </div>
+                </div>
+              )}
+              {(order.paymentLog?.length ?? 0) > 0 && (
+                <div className="mt-1 border-t border-beige-dark/15 pt-1 dark:border-white/10" data-payment-log>
+                  <p className="text-[11px] font-semibold text-coffee/60">{t("admin.payment.log")}</p>
+                  <ul className="space-y-0.5 text-[12px] text-coffee/75">
+                    {order.paymentLog!.map((entry, i) => (
+                      <li key={i} data-payment-log-action={entry.action}>
+                        {formatJerusalemDateTime(entry.at)} · {t(`admin.payment.logAction.${entry.action}`)}
+                        {entry.via ? ` · ${t(`admin.payment.via.${entry.via}`)}` : ""}
+                        {entry.by ? <> · <bdi>{entry.by}</bdi></> : null}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
               {order.paymentTransactionId && (
                 <p dir="ltr" className="text-start">

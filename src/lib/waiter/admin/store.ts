@@ -3,6 +3,7 @@ import { COLLECTIONS } from "@/lib/firebase/collections";
 import { toIsoTimestamp } from "@/lib/dates/normalize";
 import { normalizeFulfillmentSettings, type DineInTable } from "@/lib/fulfillment/settings";
 import { awardLoyaltyPointsForOrder } from "@/lib/loyalty/order-hook";
+import { paymentLogWrite } from "@/lib/orders/admin/payment-log";
 import { jerusalemDate, type StaffMemberDoc } from "@/lib/staff/types";
 import {
   decidePaid,
@@ -95,14 +96,14 @@ export async function markPaid(
   const refs = ids.map((id) => db.collection(COLLECTIONS.orders).doc(id));
   const result = await db.runTransaction(async (tx) => {
     const snaps = await Promise.all(refs.map((ref) => tx.get(ref)));
-    const writes: { ref: (typeof refs)[number]; patch: WaiterPatch }[] = [];
+    const writes: { ref: (typeof refs)[number]; patch: WaiterPatch; log?: Parameters<typeof paymentLogWrite>[0] }[] = [];
     for (const snap of snaps) {
       if (!snap.exists) return { ok: false as const, code: "ORDER_NOT_FOUND" };
       const decision = decidePaid(toInput(snap.id, snap.data() ?? {}), input.paidWith, input.actor);
       if (!decision.ok) return decision;
-      writes.push({ ref: snap.ref, patch: decision.patch });
+      writes.push({ ref: snap.ref, patch: decision.patch, log: decision.log });
     }
-    for (const w of writes) tx.update(w.ref, toWrite(w.patch));
+    for (const w of writes) tx.update(w.ref, { ...toWrite(w.patch), ...(w.log ? paymentLogWrite(w.log) : {}) });
     return { ok: true as const, changed: writes.length };
   });
   if (result.ok) await Promise.all(ids.map((id) => awardLoyaltyPointsForOrder(id, db).catch(() => undefined)));

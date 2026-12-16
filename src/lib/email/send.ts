@@ -12,6 +12,7 @@ import {
   renderOrderUpdatedEmail,
   renderOverdueOrderEmail,
   renderPrintFailureEmail,
+  renderDuplicateCardPaymentEmail,
   renderTestEmailHtml,
   type OrderEmailBase,
 } from "@/lib/email/templates";
@@ -154,5 +155,16 @@ export async function sendPrintFailureEmail(payload: Parameters<typeof renderPri
     html: content.html,
     text: content.text,
     kind: "print_failure",
+  });
+}
+
+export async function sendDuplicateCardPaymentEmail(payload: Parameters<typeof renderDuplicateCardPaymentEmail>[0]): Promise<SendEmailResult> {
+  const content = renderDuplicateCardPaymentEmail(payload);
+  return sendMishkahEmail({
+    to: getAdminNotificationEmail(),
+    subject: content.subject,
+    html: content.html,
+    text: content.text,
+    kind: "duplicate_payment",
   });
 }

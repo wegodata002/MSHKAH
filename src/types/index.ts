@@ -171,6 +171,12 @@ export interface Order {
   paidVia?: "cash_counter" | "counter_card" | "courier_cash" | "courier_card" | "waiter_cash" | "waiter_card";
   /** Who confirmed the payment (staff email, courier or waiter name). */
   paidBy?: string;
+  /** A card (site) order the staff were paid for at the counter / table instead. */
+  paidInsteadOfCard?: boolean;
+  /** Who did what with the payment, and when (oldest first). */
+  paymentLog?: import("@/lib/orders/payment-state").PaymentLogEntry[];
+  /** The site card payment went through after the order was paid at the counter: refund it in HYP. */
+  duplicateCardPayment?: { paymentId: string; transactionId?: string; amount: number; at: string };
   /** Dine-in: who marked it served. */
   servedBy?: string;
   /** Entered by a waiter for the guest ("רנא" / "רנא · טאבלט בר"). */

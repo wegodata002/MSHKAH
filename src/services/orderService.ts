@@ -13,9 +13,11 @@ import {
   endAt,
   limit,
   serverTimestamp,
+  arrayUnion,
+  runTransaction,
+  Timestamp,
   type Unsubscribe,
   type DocumentData,
-  type Timestamp,
 } from "firebase/firestore";
 import { getDb } from "@/lib/firebase";
 import { sanitizeFirestoreData, findUndefinedPaths } from "@/lib/firebase/sanitize-firestore-data";
@@ -28,6 +30,7 @@ import { forcePickupForNewOrder } from "@/lib/orders/fulfillment";
 import { toIsoTimestamp } from "@/lib/dates/normalize";
 import type { VerifiedPayment } from "@/lib/orders/dashboard";
 import { normalizeOrderStatus, toStoredOrderStatus } from "@/lib/orders/status";
+import { counterPaymentLog, isCardMethod, type CounterPaidWith } from "@/lib/orders/payment-state";
 import { isViewOnlyMenuSurface } from "@/lib/domains/host-routing";
 import {
   requestOrderCancelledEmailNotification,
@@ -419,32 +422,61 @@ export async function markOrderOutForDelivery(id: string): Promise<ServiceResult
 }
 
 /**
- * Staff confirm that a cash / pay-at-pickup order was paid at the counter.
- * Card (HYP) orders are never marked here; their status comes from the payment provider.
+ * Staff confirm that an order was paid at the counter, in cash or by card. A card (site) order whose
+ * card payment was not finished can be paid at the counter instead: it is marked so (a card payment
+ * finished on the site after this is caught as a duplicate). Every payment is added to the order's
+ * payment log (who / when / how).
  */
-export async function markOrderCashPaid(id: string, paidBy: string): Promise<ServiceResult<void>> {
+export async function markOrderCounterPaid(
+  id: string,
+  paidBy: string,
+  paidWith: CounterPaidWith = "cash"
+): Promise<ServiceResult<void>> {
   try {
-    const ref = doc(getDb(), COLLECTIONS.orders, id);
-    const snap = await getDoc(ref);
-    if (!snap.exists()) {
-      return failure(new ServiceError("Order not found", "NOT_FOUND"));
-    }
-    const current = snap.data() as FirestoreOrder;
-    if (current.paymentStatus === "paid") return success(undefined);
-    const method = (current.paymentMethod || "").toLowerCase();
-    if (current.paymentProvider === "HYP" || method === "card") {
-      return failure(new ServiceError("Card payments are confirmed by the payment provider", "CARD_ORDER"));
-    }
-    await updateDoc(ref, {
-      paymentStatus: "paid",
-      paidAt: serverTimestamp(),
-      paidBy: paidBy.trim() || "admin",
-      paidVia: "cash_counter",
+    const db = getDb();
+    const ref = doc(db, COLLECTIONS.orders, id);
+    const outcome = await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) return "NOT_FOUND" as const;
+      const current = snap.data() as FirestoreOrder;
+      if (current.paymentStatus === "paid") return "ALREADY_PAID" as const;
+      if (normalizeOrderStatus(current.status) === "cancelled") return "CANCELLED" as const;
+      const by = paidBy.trim() || "admin";
+      const paidVia = paidWith === "card" ? "counter_card" : "cash_counter";
+      const insteadOfCard = isCardMethod(current);
+      tx.update(ref, {
+        paymentStatus: "paid",
+        paidAt: serverTimestamp(),
+        paidBy: by,
+        paidVia,
+        ...(insteadOfCard ? { paidInsteadOfCard: true } : {}),
+        paymentLog: arrayUnion({ ...counterPaymentLog(current, insteadOfCard, by, paidVia), at: Timestamp.now() }),
+      });
+      return "OK" as const;
+    });
+    if (outcome === "OK" || outcome === "ALREADY_PAID") return success(undefined);
+    return failure(new ServiceError(outcome === "NOT_FOUND" ? "Order not found" : "Order is cancelled", outcome));
+  } catch (error) {
+    console.error("[markOrderCounterPaid] failed:", error);
+    return failure(new ServiceError("Payment update failed", ORDER_SAVE_FAILED_CODE));
+  }
+}
+
+/** Kept for older callers: cash at the counter. */
+export function markOrderCashPaid(id: string, paidBy: string): Promise<ServiceResult<void>> {
+  return markOrderCounterPaid(id, paidBy, "cash");
+}
+
+/** "Delivered without payment": only a log entry (who / when); the order stays unpaid. */
+export async function logDeliveredUnpaid(order: Pick<Order, "id" | "total">, by: string): Promise<ServiceResult<void>> {
+  try {
+    await updateDoc(doc(getDb(), COLLECTIONS.orders, order.id), {
+      paymentLog: arrayUnion({ action: "delivered_unpaid", by: by.trim() || "admin", amount: Number(order.total) || 0, at: Timestamp.now() }),
     });
     return success(undefined);
   } catch (error) {
-    console.error("[markOrderCashPaid] failed:", error);
-    return failure(new ServiceError("Payment update failed", ORDER_SAVE_FAILED_CODE));
+    console.error("[logDeliveredUnpaid] failed:", error);
+    return failure(new ServiceError("Payment log failed", ORDER_SAVE_FAILED_CODE));
   }
 }
 

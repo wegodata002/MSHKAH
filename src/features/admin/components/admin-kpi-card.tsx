@@ -14,6 +14,9 @@ interface AdminKpiCardProps {
   bgClass?: string;
   loading?: boolean;
   index?: number;
+  /** A small line under the label (e.g. "Not paid: ₪19 · 1"). */
+  hint?: string;
+  hintClass?: string;
 }
 
 export function AdminKpiCard({
@@ -24,6 +27,8 @@ export function AdminKpiCard({
   bgClass = "bg-turquoise/10",
   loading,
   index = 0,
+  hint,
+  hintClass,
 }: AdminKpiCardProps) {
   return (
     <motion.div
@@ -41,6 +46,7 @@ export function AdminKpiCard({
           </div>
           <p className={cn("text-2xl font-bold tabular-nums md:text-[28px]", colorClass)}>{value}</p>
           <p className="mt-1 text-sm font-medium text-coffee/70">{label}</p>
+          {hint && <p className={cn("mt-1 text-xs text-coffee/55", hintClass)} data-kpi-hint>{hint}</p>}
         </>
       )}
     </motion.div>

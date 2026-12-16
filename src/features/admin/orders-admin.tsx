@@ -8,26 +8,21 @@ import { useAdminPath } from "@/hooks/useAdminPath";
 import { useOrders } from "@/hooks/useOrders";
 import { useClubMembers } from "@/hooks/useClubMembers";
 import { updateOrderStatus } from "@/services";
-import { markOrderCashPaid, markOrderOutForDelivery, subscribeToPaymentFacts } from "@/services/orderService";
+import { logDeliveredUnpaid, markOrderCounterPaid, markOrderOutForDelivery, subscribeToPaymentFacts } from "@/services/orderService";
 import { useAuth } from "@/components/providers/auth-provider";
 import { OrderItemExtrasDialog } from "@/features/admin/orders/order-item-extras-dialog";
 import { OrderCard } from "@/features/admin/orders/order-card";
 import type { CourierOption } from "@/features/admin/orders/order-courier-picker";
 import { CancelOrderDialog } from "@/features/admin/orders/cancel-order-dialog";
 import { PaymentReceivedDialog } from "@/features/admin/orders/payment-received-dialog";
+import { dateFilterLabel } from "@/features/admin/orders/order-date-picker";
+import { isUnpaidOrder, type CounterPaidWith } from "@/lib/orders/payment-state";
 import { PermanentDeleteOrderDialog } from "@/features/admin/orders/permanent-delete-dialog";
 import { isAdminRole } from "@/lib/auth/roles";
 import { KitchenView } from "@/features/admin/orders/kitchen-view";
 import { AdminToastStack, createToast, type AdminToast } from "@/features/admin/components/admin-toast";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { displayPrice, cn } from "@/lib/utils";
 import {
   isActiveOrder,
@@ -35,10 +30,8 @@ import {
 } from "@/lib/orders/operations";
 import {
   computeOrderDashboard,
-  isAwaitingCashPayment,
   matchesOperationalFilter,
   PAYMENT_BUCKETS,
-  type OrderStatsPeriod,
   type PaymentBucket,
   type VerifiedPayment,
 } from "@/lib/orders/dashboard";
@@ -65,7 +58,6 @@ import {
   orderPaymentKind,
   paidDocsByOrder,
   orderDateBounds,
-  shiftDay,
   type OrderDateFilter,
   type OrderEnteredByFilter,
   type OrderKindFilter,
@@ -77,7 +69,6 @@ const ORDERS_PAGE_SIZE = 20;
 
 type OrdersTab = "active" | "history";
 
-const PERIODS: OrderStatsPeriod[] = ["today", "yesterday", "7d", "30d", "all"];
 
 export function OrdersAdmin() {
   return (
@@ -97,7 +88,6 @@ function OrdersAdminInner() {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [dateFilter, setDateFilter] = useState<OrderDateFilter>({ kind: "today" });
-  const [statsPeriod, setStatsPeriod] = useState<OrderStatsPeriod>("today");
   const [payments, setPayments] = useState<VerifiedPayment[] | null>(null);
   const [paymentsError, setPaymentsError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -121,7 +111,7 @@ function OrdersAdminInner() {
   const [updatingIds, setUpdatingIds] = useState<Set<string>>(new Set());
   const [cancelOrder, setCancelOrder] = useState<Order | null>(null);
   const [deleteOrder, setDeleteOrder] = useState<Order | null>(null);
-  /** Cash order being marked "delivered" while its payment is not recorded yet. */
+  /** Unpaid order (cash, or a card payment not finished) being marked "delivered". */
   const [paymentAsk, setPaymentAsk] = useState<Order | null>(null);
   const [kitchenOpen, setKitchenOpen] = useState(false);
   const [toasts, setToasts] = useState<AdminToast[]>([]);
@@ -226,10 +216,6 @@ function OrdersAdminInner() {
     [orders, optimistic]
   );
 
-  const stats = useMemo(
-    () => computeOrderDashboard(effectiveOrders, new Date(now), { period: statsPeriod, payments }),
-    [effectiveOrders, now, payments, statsPeriod]
-  );
   const statsUnavailable = Boolean(error) && orders.length === 0;
 
   // Show the order opened from a club member: its tab, every date / status / payment / type, its number
@@ -254,6 +240,12 @@ function OrdersAdminInner() {
   // Date bounds (Israel time, by when the order was placed); the day changes with `now`.
   const today = jerusalemToday(new Date(now));
   const dateBounds = useMemo(() => orderDateBounds(dateFilter, new Date(now)), [dateFilter, now]);
+
+  // The cards follow the list's date (one date for both); "overdue" stays live.
+  const stats = useMemo(
+    () => computeOrderDashboard(effectiveOrders, new Date(now), { bounds: dateBounds, payments }),
+    [dateBounds, effectiveOrders, now, payments]
+  );
 
   // How each order was paid (counter / site / waiter / courier, cash or card) or its payment state,
   // the same split as the revenue card; shown on the card and used by the "Payment" filter.
@@ -336,8 +328,9 @@ function OrdersAdminInner() {
     return result.success;
   };
 
-  const recordCashPayment = async (order: Order) => {
-    const result = await markOrderCashPaid(order.id, user?.email ?? user?.uid ?? "admin");
+  const actor = user?.email ?? user?.uid ?? "admin";
+  const recordPayment = async (order: Order, paidWith: CounterPaidWith) => {
+    const result = await markOrderCounterPaid(order.id, actor, paidWith);
     // Club points for a cash / courier order once it is paid (the server checks the order is paid;
     // a failure here never affects the payment itself).
     if (result.success) void clientAdminFetch("/api/admin/club/award-order", { orderId: order.id }).catch(() => undefined);
@@ -345,13 +338,13 @@ function OrdersAdminInner() {
     return result.success;
   };
 
-  /** Status change from a card / kitchen view: cancel opens its dialog, unpaid cash delivery asks first. */
+  /** Status change from a card / kitchen view: cancel opens its dialog, an unpaid delivery asks how it was paid first. */
   const requestStatus = (order: Order, status: OrderStatus) => {
     if (status === "cancelled") {
       setCancelOrder(order);
       return;
     }
-    if (status === "delivered" && isAwaitingCashPayment(order)) {
+    if (status === "delivered" && isUnpaidOrder(order)) {
       setPaymentAsk(order);
       return;
     }
@@ -408,17 +401,7 @@ function OrdersAdminInner() {
     }
   };
 
-  const periodLabel = t(
-    statsPeriod === "today"
-      ? "admin.orders.today"
-      : statsPeriod === "yesterday"
-        ? "admin.orders.period.yesterday"
-        : statsPeriod === "7d"
-          ? "admin.orders.lastWeek"
-          : statsPeriod === "30d"
-            ? "admin.orders.period.days30"
-            : "admin.orders.period.all"
-  );
+  const periodLabel = dateFilterLabel(dateFilter, today, t);
   const countText = (value: number) => (statsUnavailable || (loading && orders.length === 0) ? "—" : value);
   const kpis: { key: StatusFilter; icon: typeof Inbox; value: string | number; hint: string }[] = [
     { key: "received", icon: Inbox, value: countText(stats.received), hint: t("admin.orders.kpi.receivedHint") },
@@ -443,29 +426,7 @@ function OrdersAdminInner() {
         }
       />
 
-      <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-coffee/60">{periodLabel}</p>
-        <Select value={statsPeriod} onValueChange={(value) => setStatsPeriod(value as OrderStatsPeriod)}>
-          <SelectTrigger className="w-full sm:w-48"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            {PERIODS.map((value) => (
-              <SelectItem key={value} value={value}>
-                {t(
-                  value === "today"
-                    ? "admin.orders.today"
-                    : value === "yesterday"
-                      ? "admin.orders.period.yesterday"
-                      : value === "7d"
-                        ? "admin.orders.lastWeek"
-                        : value === "30d"
-                          ? "admin.orders.period.days30"
-                          : "admin.orders.period.all"
-                )}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      <p className="mt-5 text-sm text-coffee/60" data-stats-period>{t("admin.orders.statsFollowDate").replace("{period}", periodLabel)}</p>
 
       {statsUnavailable && (
         <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>
@@ -480,26 +441,13 @@ function OrdersAdminInner() {
             key={key}
             type="button"
             onClick={() => {
+              // The cards count from the list's date: keep it, only the tab and the stage change.
               setTab(key === "delivered" ? "history" : "active");
-              // Stage cards are live counts of all active orders; only "delivered" follows the period.
-              setDateFilter(
-                key !== "delivered"
-                  ? { kind: "all" }
-                  : statsPeriod === "today"
-                    ? { kind: "today" }
-                    : statsPeriod === "yesterday"
-                      ? { kind: "yesterday" }
-                      : statsPeriod === "7d"
-                        ? { kind: "week" }
-                        : statsPeriod === "30d"
-                          ? { kind: "range", from: shiftDay(today, -29), to: today }
-                          : { kind: "all" }
-              );
               setStatusFilter(key);
             }}
             className={cn(
-              "min-w-0 rounded-2xl border bg-warm-white p-4 text-start shadow-soft transition hover:border-turquoise/40",
-              statusFilter === key ? "border-turquoise" : "border-beige-dark/15"
+              "min-w-0 rounded-2xl border bg-warm-white p-4 text-start shadow-soft transition hover:border-turquoise/40 dark:bg-white/5",
+              statusFilter === key ? "border-turquoise" : "border-beige-dark/15 dark:border-white/10"
             )}
           >
             <Icon className="mb-2 h-4 w-4 text-turquoise" />
@@ -509,13 +457,13 @@ function OrdersAdminInner() {
             <p className="mt-1 text-[11px] text-coffee/35">{periodLabel}</p>
           </button>
         ))}
-        <div className="min-w-0 rounded-2xl border border-beige-dark/15 bg-warm-white p-4 shadow-soft">
+        <div className="min-w-0 rounded-2xl border border-beige-dark/15 bg-warm-white p-4 shadow-soft dark:border-white/10 dark:bg-white/5">
           <Wallet className="mb-2 h-4 w-4 text-turquoise" />
           <p className="text-xl font-bold text-turquoise">
             {loading && orders.length === 0 ? <Skeleton className="h-7 w-20" /> : stats.todayRevenue == null ? "—" : displayPrice(stats.todayRevenue)}
           </p>
           <p className="text-sm text-coffee/55">
-            {statsPeriod === "today" ? t("admin.orders.todayRevenue") : t("admin.orders.periodRevenue")} · {t("admin.orders.revenue.paid")}
+            {dateFilter.kind === "today" ? t("admin.orders.todayRevenue") : t("admin.orders.periodRevenue")} · {t("admin.orders.revenue.paid")}
           </p>
           {stats.cashRevenue != null && stats.cardRevenue != null && (
             <p className="mt-1 text-[11px] leading-4 text-coffee/50">
@@ -535,20 +483,34 @@ function OrdersAdminInner() {
           )}
           <p className="mt-1 text-[11px] leading-4 text-coffee/40">{t("admin.orders.kpi.revenueHint")}</p>
           {!statsUnavailable && !(loading && orders.length === 0) && (
-            <p
+            <div
               className={cn(
                 "mt-2 rounded-lg px-2 py-1 text-xs font-medium",
-                stats.pendingCount > 0 ? "bg-amber-50 text-amber-800" : "bg-beige/40 text-coffee/50"
+                stats.pendingCount > 0
+                  ? "bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200"
+                  : "bg-beige/40 text-coffee/50 dark:bg-white/5"
               )}
+              data-pending-payment
             >
-              {t("admin.orders.revenue.pending")
-                .replace("{amount}", displayPrice(stats.pendingRevenue))
-                .replace("{count}", String(stats.pendingCount))}
-            </p>
+              <p>
+                {t("admin.orders.revenue.pending")
+                  .replace("{amount}", displayPrice(stats.pendingRevenue))
+                  .replace("{count}", String(stats.pendingCount))}
+              </p>
+              {stats.pendingCount > 0 && (
+                <p className="mt-0.5 text-[11px] font-normal" data-pending-split>
+                  {t("admin.orders.revenue.pendingSplit")
+                    .replace("{cash}", displayPrice(stats.pendingCash.amount))
+                    .replace("{cashCount}", String(stats.pendingCash.count))
+                    .replace("{card}", displayPrice(stats.pendingCard.amount))
+                    .replace("{cardCount}", String(stats.pendingCard.count))}
+                </p>
+              )}
+            </div>
           )}
           <p className="mt-1 text-[11px] text-coffee/35">{periodLabel}</p>
         </div>
-        <div className="min-w-0 rounded-2xl border border-beige-dark/15 bg-warm-white p-4 shadow-soft">
+        <div className="min-w-0 rounded-2xl border border-beige-dark/15 bg-warm-white p-4 shadow-soft dark:border-white/10 dark:bg-white/5">
           <Timer className="mb-2 h-4 w-4 text-turquoise" />
           <p className="text-xl font-bold text-coffee">
             {loading && orders.length === 0 ? (
@@ -650,7 +612,7 @@ function OrdersAdminInner() {
               now={now}
               onToggle={() => setExpanded((current) => (current === order.id ? null : order.id))}
               onStatusChange={(status) => requestStatus(order, status)}
-              onMarkCashPaid={isAwaitingCashPayment(order) ? () => void recordCashPayment(order) : undefined}
+              onMarkPaid={isUnpaidOrder(order) ? (paidWith) => void recordPayment(order, paidWith) : undefined}
               couriers={couriers}
               courierSaving={courierSavingId === order.id}
               onAssignCourier={order.orderType === "delivery" ? (courierId) => void assignCourier(order, courierId) : undefined}
@@ -716,12 +678,14 @@ function OrdersAdminInner() {
       <PaymentReceivedDialog
         order={paymentAsk}
         onClose={() => setPaymentAsk(null)}
-        onAnswer={(paid) => {
+        onAnswer={(payment) => {
           const order = paymentAsk;
           setPaymentAsk(null);
           if (!order) return;
           void changeStatus(order, "delivered").then((saved) => {
-            if (saved && paid) void recordCashPayment(order);
+            if (!saved) return;
+            if (payment === "none") void logDeliveredUnpaid(order, actor);
+            else void recordPayment(order, payment);
           });
         }}
       />

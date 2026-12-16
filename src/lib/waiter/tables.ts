@@ -1,4 +1,5 @@
 import { normalizeOrderStatus, toStoredOrderStatus } from "@/lib/orders/status";
+import { counterPaymentLog, type PaymentLogEntry } from "@/lib/orders/payment-state";
 import type { DineInTable } from "@/lib/fulfillment/settings";
 
 /**
@@ -135,10 +136,10 @@ export function tableHasWork(summary: Pick<TableSummary, "state">): boolean {
 
 export type PaidWith = "cash" | "card";
 /** Field values the store writes; `now` stands for the server time stamp. */
-export type WaiterPatch = Record<string, string | "now">;
+export type WaiterPatch = Record<string, string | boolean | "now">;
 
 export type WaiterDecision =
-  | { ok: true; patch: WaiterPatch; paid: boolean }
+  | { ok: true; patch: WaiterPatch; paid: boolean; log?: Omit<PaymentLogEntry, "at"> }
   | { ok: false; code: "NOT_TABLE_ORDER" | "CANCELLED" | "ALREADY_SERVED" | "ALREADY_PAID" | "PAID_ONLINE" };
 
 /** "Served": status served (an order still in the kitchen is marked ready too), with who and when. */
@@ -152,17 +153,20 @@ export function decideServed(order: WaiterOrderInput, actor: string): WaiterDeci
   return { ok: true, patch, paid: false };
 }
 
-/** "Paid": cash or card at the table, with who and when (club points follow). */
+/**
+ * "Paid": cash or card at the table, with who and when (club points follow). A card (site) order
+ * whose card payment was not finished can be paid at the table instead: marked and logged, and a
+ * late card payment on it is then caught as a duplicate.
+ */
 export function decidePaid(order: WaiterOrderInput, paidWith: PaidWith, actor: string): WaiterDecision {
   if (order.orderType !== "dine_in") return { ok: false, code: "NOT_TABLE_ORDER" };
   if (waiterStage(order) === "cancelled") return { ok: false, code: "CANCELLED" };
   if ((order.paymentStatus ?? "pending") === "paid") return { ok: false, code: "ALREADY_PAID" };
-  if (isCardOnline(order)) return { ok: false, code: "PAID_ONLINE" };
-  return {
-    ok: true,
-    patch: { paymentStatus: "paid", paidAt: "now", paidBy: actor, paidVia: paidWith === "card" ? "waiter_card" : "waiter_cash" },
-    paid: true,
-  };
+  const paidVia = paidWith === "card" ? "waiter_card" : "waiter_cash";
+  const patch: WaiterPatch = { paymentStatus: "paid", paidAt: "now", paidBy: actor, paidVia };
+  const insteadOfCard = isCardOnline(order);
+  if (insteadOfCard) patch.paidInsteadOfCard = true;
+  return { ok: true, patch, paid: true, log: counterPaymentLog(order, insteadOfCard, actor, paidVia) };
 }
 
 /** Who did it, as saved on the order: "רנא", or "רנא · טאבלט בר" from the fixed tablet. */
