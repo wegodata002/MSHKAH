@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { adminFilterChip } from "@/features/admin/components/admin-styles";
 import { Loader2, Pencil, Plus, Power, Search, Sparkles, Trash2 } from "lucide-react";
 import { useLocale, useT } from "@/components/providers/locale-provider";
 import { Button } from "@/components/ui/button";
@@ -215,7 +216,7 @@ export function CouponsAdmin() {
               type="button"
               onClick={() => setFilter(f)}
               aria-pressed={filter === f}
-              className={cn("h-9 rounded-full border px-3 text-sm font-semibold", filter === f ? "border-turquoise bg-turquoise text-ivory" : "border-beige-dark/40 bg-warm-white text-coffee/70")}
+              className={adminFilterChip(filter === f)}
               data-coupon-filter={f}
             >
               {t(f === "all" ? "admin.coupons.filter.all" : `admin.coupons.status.${f}`)}

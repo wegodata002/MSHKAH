@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/components/providers/locale-provider";
 import { AdminCard } from "@/features/admin/components/admin-card";
+import { KpiChevron } from "@/features/admin/components/admin-kpi-card";
+import { cn } from "@/lib/utils";
 import { adminKpiCard, adminTableHeader, adminTableRow } from "@/features/admin/components/admin-styles";
 import { displayIls } from "@/lib/costing/money";
 import { purchaseInvoicesForCashFlow } from "@/lib/inventory/supplier-ledger";
@@ -105,6 +107,8 @@ export function CashFlowPanel({
   const [error, setError] = useState<string | null>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [tab, setTab] = useState<"overview" | "moves" | "invoices" | "checks" | "z" | "forecast">("overview");
+  /** The "checks due soon" / "overdue" cards: only those lines (a second click clears it). */
+  const [lineFilter, setLineFilter] = useState<"all" | "soon" | "overdue">("all");
   const [forecast, setForecast] = useState({ description: "", amount: "", date: localIso(), direction: "out" as "in" | "out" });
   const [checkDraft, setCheckDraft] = useState({ number: "", party: "", amount: "", due: localIso(), direction: "out" as "in" | "out", bank: "" });
   const [transfer, setTransfer] = useState({ description: "", amount: "", date: localIso() });
@@ -413,7 +417,10 @@ export function CashFlowPanel({
     cancelled: t("admin.cashflow.status.cancelled"),
   };
 
+  const soonIds = new Set(soonChecks.map((line) => line.id));
   const visibleLines = flow.lines.filter((line) => {
+    if (lineFilter === "soon" && !soonIds.has(line.id)) return false;
+    if (lineFilter === "overdue" && line.status !== "overdue") return false;
     if (tab === "invoices") return line.source === "invoice";
     if (tab === "checks") return line.source === "check";
     if (tab === "z") return line.source === "z";
@@ -431,8 +438,26 @@ export function CashFlowPanel({
         <Kpi label={t("admin.cashflow.expectedIn")} value={displayIls(position.expectedIn)} />
         <Kpi label={t("admin.cashflow.expectedOut")} value={displayIls(position.expectedOut)} />
         <Kpi label={t("admin.cashflow.projected")} value={position.projected == null ? "—" : displayIls(position.projected)} />
-        <Kpi label={t("admin.cashflow.checksSoon")} value={String(soonChecks.length)} />
-        <Kpi label={t("admin.cashflow.overdue")} value={String(flow.lines.filter((line) => line.status === "overdue").length)} />
+        <Kpi
+          label={t("admin.cashflow.checksSoon")}
+          value={String(soonChecks.length)}
+          active={lineFilter === "soon"}
+          onClick={() => {
+            const next = lineFilter === "soon" ? "all" : "soon";
+            setLineFilter(next);
+            if (next === "soon") setTab("checks");
+          }}
+        />
+        <Kpi
+          label={t("admin.cashflow.overdue")}
+          value={String(flow.lines.filter((line) => line.status === "overdue").length)}
+          active={lineFilter === "overdue"}
+          onClick={() => {
+            const next = lineFilter === "overdue" ? "all" : "overdue";
+            setLineFilter(next);
+            if (next === "overdue") setTab("moves");
+          }}
+        />
       </div>
       {position.actual == null && <p className="text-sm text-amber-800">{t("admin.cashflow.needOpening")}</p>}
       {position.projected != null && position.projected < 0 && (
@@ -880,11 +905,35 @@ function BalanceChart({
   );
 }
 
-function Kpi({ label, value }: { label: string; value: string }) {
+function Kpi({ label, value, onClick, active }: { label: string; value: string; onClick?: () => void; active?: boolean }) {
+  const body = (
+    <>
+      <span className="flex items-start justify-between gap-2">
+        <span className="text-sm text-coffee/65">{label}</span>
+        {onClick && <KpiChevron />}
+      </span>
+      <span className="mt-1 block text-2xl font-bold tabular-nums text-dark-brown">{value}</span>
+    </>
+  );
+  if (!onClick) {
+    return (
+      <div className="rounded-2xl border border-beige-dark/15 bg-warm-white px-3 py-3 dark:border-white/10 dark:bg-white/5" data-clickable="no">
+        {body}
+      </div>
+    );
+  }
   return (
-    <div className="rounded-2xl border border-beige-dark/15 bg-warm-white px-3 py-3">
-      <p className="text-sm text-coffee/65">{label}</p>
-      <p className="mt-1 text-2xl font-bold tabular-nums text-dark-brown">{value}</p>
-    </div>
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      data-clickable="yes"
+      className={cn(
+        "group block w-full rounded-2xl border border-beige-dark/15 bg-warm-white px-3 py-3 text-start transition hover:-translate-y-0.5 hover:border-turquoise/50 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-turquoise/60 dark:border-white/10 dark:bg-white/5 dark:hover:border-teal-300/50",
+        active && "border-turquoise ring-1 ring-turquoise/40 dark:border-teal-300/60 dark:ring-teal-300/30"
+      )}
+    >
+      {body}
+    </button>
   );
 }

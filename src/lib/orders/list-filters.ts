@@ -1,6 +1,7 @@
 import type { Order } from "@/types";
 import { jerusalemDayBounds, jerusalemPeriodBounds, parseTimestamp } from "@/lib/orders/time";
 import { PAYMENT_BUCKETS, paymentBucket, type PaymentBucket, type VerifiedPayment } from "@/lib/orders/dashboard";
+import { isCardMethod, isUnpaidOrder } from "@/lib/orders/payment-state";
 
 /**
  * Admin → Orders list filters: the date (by when the order was placed, Israel time) and
@@ -117,8 +118,16 @@ export function countByKind(orders: Pick<Order, "orderType">[]): Record<OrderKin
  * Reads only; the revenue calculation itself lives in lib/orders/dashboard.ts.
  */
 export type OrderPaymentKind = PaymentBucket | "pending" | "failed" | "refunded";
-export type OrderPaymentFilter = OrderPaymentKind | "paid" | "all";
+/**
+ * "unpaid" = every order not paid yet (waiting or a failed card payment), as the "Awaiting payment"
+ * line counts it; split into cash to collect and card payments on the site that were not finished.
+ */
+export const UNPAID_FILTERS = ["unpaid", "unpaidCash", "unpaidCard"] as const;
+export type UnpaidFilter = (typeof UNPAID_FILTERS)[number];
+export type OrderPaymentFilter = OrderPaymentKind | UnpaidFilter | "paid" | "all";
 export const PAYMENT_STATE_FILTERS = ["pending", "failed", "refunded"] as const;
+/** Every value of the Payment filter (the menu and the links). */
+export const ORDER_PAYMENT_FILTERS: readonly OrderPaymentFilter[] = ["all", "paid", ...PAYMENT_BUCKETS, ...UNPAID_FILTERS, ...PAYMENT_STATE_FILTERS];
 
 export function orderPaymentKind(
   order: Pick<Order, "paymentStatus" | "paidVia" | "paymentMethod" | "paymentProvider">,
@@ -130,9 +139,19 @@ export function orderPaymentKind(
   return "pending";
 }
 
-export function matchesPaymentFilter(kind: OrderPaymentKind, filter: OrderPaymentFilter): boolean {
+export function matchesPaymentFilter(
+  kind: OrderPaymentKind,
+  filter: OrderPaymentFilter,
+  order?: Pick<Order, "paymentStatus" | "status" | "isTestOrder" | "paymentMethod" | "paymentProvider">
+): boolean {
   if (filter === "all") return true;
   if (filter === "paid") return (PAYMENT_BUCKETS as readonly string[]).includes(kind);
+  if ((UNPAID_FILTERS as readonly string[]).includes(filter)) {
+    if (!order || (kind !== "pending" && kind !== "failed") || !isUnpaidOrder(order)) return false;
+    if (filter === "unpaidCash") return !isCardMethod(order);
+    if (filter === "unpaidCard") return isCardMethod(order);
+    return true;
+  }
   return kind === filter;
 }
 

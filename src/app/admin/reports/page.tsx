@@ -3,7 +3,9 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { ReportsAdmin } from "@/features/admin/reports/reports-admin";
-import type { ReportType } from "@/lib/reports/types";
+import type { ExceptionKind, ReportType } from "@/lib/reports/types";
+
+const STATUSES: ExceptionKind[] = ["out", "below-min", "near-min", "no-supplier", "no-price", "negative", "count-gap", "stale", "bad-unit"];
 
 const TYPES: ReportType[] = [
   "inventory",
@@ -19,7 +21,9 @@ function ReportsPageInner() {
   const params = useSearchParams();
   const raw = params.get("type");
   const initialType = TYPES.includes(raw as ReportType) ? (raw as ReportType) : undefined;
-  return <ReportsAdmin initialType={initialType} />;
+  const status = params.get("status");
+  const initialStatus = STATUSES.includes(status as ExceptionKind) ? (status as ExceptionKind) : undefined;
+  return <ReportsAdmin initialType={initialType} initialStatus={initialStatus} />;
 }
 
 export default function AdminReportsPage() {

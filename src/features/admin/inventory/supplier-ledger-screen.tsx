@@ -17,6 +17,7 @@ import {
 } from "@/lib/inventory/supplier-ledger";
 import type { PurchaseInvoice, PurchasePriceRecord } from "@/lib/inventory/types";
 import { cn } from "@/lib/utils";
+import { KpiChevron } from "@/features/admin/components/admin-kpi-card";
 
 export type LedgerTab = "overview" | "movements" | "documents" | "products";
 export type LedgerPeriod = "month" | "prev" | "custom";
@@ -69,13 +70,46 @@ export function SummarySkeleton() {
   );
 }
 
-export function MoneyFigure({ label, value, caption, emphasis }: { label: string; value: string; caption?: string; emphasis?: boolean }) {
+export function MoneyFigure({
+  label,
+  value,
+  caption,
+  emphasis,
+  onClick,
+}: {
+  label: string;
+  value: string;
+  caption?: string;
+  emphasis?: boolean;
+  /** Opens the list behind the number (documents / movements): the tile looks clickable. */
+  onClick?: () => void;
+}) {
+  const body = (
+    <>
+      <span className="flex items-start justify-between gap-2">
+        <span className="text-xs text-coffee/70">{label}</span>
+        {onClick ? <KpiChevron /> : null}
+      </span>
+      <span className={cn("mt-1 block font-semibold text-dark-brown tabular-nums", emphasis ? "text-2xl sm:text-3xl" : "text-lg sm:text-xl")}>{value}</span>
+      {caption ? <span className="mt-1 block text-[11px] text-coffee/55">{caption}</span> : null}
+    </>
+  );
+  if (!onClick) {
+    return (
+      <article className="rounded-2xl bg-warm-white p-3 shadow-sm sm:p-4" data-clickable="no">
+        {body}
+      </article>
+    );
+  }
   return (
-    <article className="rounded-2xl bg-warm-white p-3 shadow-sm sm:p-4">
-      <p className="text-xs text-coffee/70">{label}</p>
-      <p className={cn("mt-1 font-semibold text-dark-brown tabular-nums", emphasis ? "text-2xl sm:text-3xl" : "text-lg sm:text-xl")}>{value}</p>
-      {caption ? <p className="mt-1 text-[11px] text-coffee/55">{caption}</p> : null}
-    </article>
+    <button
+      type="button"
+      onClick={onClick}
+      data-clickable="yes"
+      className="group block w-full rounded-2xl border border-transparent bg-warm-white p-3 text-start shadow-sm transition hover:-translate-y-0.5 hover:border-turquoise/40 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-turquoise/60 sm:p-4 dark:hover:border-teal-300/40"
+    >
+      {body}
+    </button>
   );
 }
 

@@ -114,11 +114,14 @@ export function ProductsAdmin() {
 
   // From the admin search: ?q=… fills the search; ?edit=<id> opens that product's editor once the
   // products have loaded.
-  const deepLink = useDeepLinkParams(["q", "edit"]);
+  const deepLink = useDeepLinkParams(["q", "edit", "category", "status"]);
   const deepLinkUsed = useRef(false);
   useEffect(() => {
     if (!deepLink || deepLinkUsed.current) return;
     if (deepLink.q) setSearch(deepLink.q);
+    // From Categories ("Open in products") and other cards: ?category=<id>&status=available|unavailable
+    if (deepLink.category) setCategoryFilter(deepLink.category);
+    if (deepLink.status === "available" || deepLink.status === "unavailable") setStatusFilter(deepLink.status);
     if (!deepLink.edit) {
       deepLinkUsed.current = true;
       return;

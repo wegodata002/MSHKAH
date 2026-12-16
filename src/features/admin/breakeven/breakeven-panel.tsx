@@ -73,6 +73,10 @@ import { subscribeToProductCostLinks } from "@/services/costingService";
 import type { ProductCostLink } from "@/lib/breakeven/types";
 import { CostCompleteDialog } from "@/features/admin/breakeven/cost-complete-row";
 import { cn } from "@/lib/utils";
+import Link from "next/link";
+import { useAdminPath } from "@/hooks/useAdminPath";
+import { ordersQuery } from "@/lib/orders/orders-link";
+import { KpiChevron } from "@/features/admin/components/admin-kpi-card";
 
 type Period = "today" | "week" | "month" | "custom";
 type DishSort = "name" | "price" | "contribution" | "ratio";
@@ -160,6 +164,7 @@ export function BreakEvenPanel({
   const [snapshots, setSnapshots] = useState<BreakEvenSnapshot[]>([]);
   const [costLinks, setCostLinks] = useState<ProductCostLink[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const adminPath = useAdminPath();
   const [period, setPeriod] = useState<Period>("month");
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
@@ -409,7 +414,12 @@ export function BreakEvenPanel({
       )}
 
       {/* Section 2 — hero target */}
-      <HeroCard result={result} monthLabel={monthLabel} />
+      <HeroCard
+        result={result}
+        monthLabel={monthLabel}
+        // "Actual sales" opens the paid orders of the same dates (not in the demo).
+        salesHref={demoInput ? undefined : `${adminPath("orders")}${ordersQuery({ tab: "all", payment: "paid", date: { from: bounds.from, to: bounds.to } })}`}
+      />
 
       {/* Section 3 — missing-data card and chart */}
       {!result.canCompute && missingActions.length > 0 && (
@@ -656,7 +666,7 @@ function formatMonthLabel(monthKey: string, locale: string) {
   return new Date(year, month - 1, 1).toLocaleDateString(loc, { month: "long", year: "numeric" });
 }
 
-function HeroCard({ result, monthLabel }: { result: BreakEvenResult; monthLabel: string }) {
+function HeroCard({ result, monthLabel, salesHref }: { result: BreakEvenResult; monthLabel: string; salesHref?: string }) {
   const t = useT();
   const pct = result.progress == null ? null : Math.min(100, Math.max(0, Math.round(result.progress * 100)));
   const barPct = Math.min(100, Math.max(0, pct ?? 0));
@@ -727,6 +737,7 @@ function HeroCard({ result, monthLabel }: { result: BreakEvenResult; monthLabel:
           label={t("admin.breakeven.hub.actualSales")}
           value={money(revenue)}
           hint={t(`admin.breakeven.vatNote.${result.vatBasis}`)}
+          href={salesHref}
         />
         {above ? (
           <HeroStat
@@ -751,14 +762,33 @@ function HeroCard({ result, monthLabel }: { result: BreakEvenResult; monthLabel:
   );
 }
 
-function HeroStat({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: "ok" }) {
-  return (
-    <div className="rounded-2xl bg-warm-white/80 px-3 py-2.5 shadow-soft">
-      <p className="text-[11px] font-medium uppercase tracking-wide text-coffee/55">{label}</p>
-      <p className={cn("mt-0.5 text-xl font-semibold tabular-nums", tone === "ok" ? "text-turquoise" : "text-dark-brown")}>
+function HeroStat({ label, value, hint, tone, href }: { label: string; value: string; hint?: string; tone?: "ok"; href?: string }) {
+  const body = (
+    <>
+      <span className="flex items-start justify-between gap-2">
+        <span className="text-[11px] font-medium uppercase tracking-wide text-coffee/55">{label}</span>
+        {href ? <KpiChevron /> : null}
+      </span>
+      <span className={cn("mt-0.5 block text-xl font-semibold tabular-nums", tone === "ok" ? "text-turquoise" : "text-dark-brown")}>
         {value}
-      </p>
-      {hint ? <p className="mt-0.5 text-[11px] leading-tight text-coffee/55">{hint}</p> : null}
+      </span>
+      {hint ? <span className="mt-0.5 block text-[11px] leading-tight text-coffee/55">{hint}</span> : null}
+    </>
+  );
+  if (href) {
+    return (
+      <Link
+        href={href}
+        data-clickable="yes"
+        className="group block rounded-2xl border border-transparent bg-warm-white/80 px-3 py-2.5 shadow-soft transition hover:-translate-y-0.5 hover:border-turquoise/40 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-turquoise/60 dark:bg-white/5 dark:hover:border-teal-300/40"
+      >
+        {body}
+      </Link>
+    );
+  }
+  return (
+    <div className="rounded-2xl bg-warm-white/80 px-3 py-2.5 shadow-soft dark:bg-white/5" data-clickable="no">
+      {body}
     </div>
   );
 }

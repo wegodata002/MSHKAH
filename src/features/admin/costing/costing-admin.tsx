@@ -118,7 +118,29 @@ import { stockInDisplayUnit } from "@/lib/inventory/issue";
 
 type Hub = "finance" | "inventory" | "suppliers" | "compare" | "costing" | "pos";
 type Tab = "dashboard" | "recipes" | "ingredients" | "history" | "products" | "ledger" | "alerts" | "categories" | "invoices" | "dish-pricing" | "breakeven" | "cashflow" | "suppliers" | "compare" | "pos-excel" | "pos-z" | "pos-history";
-type DishFilter = "all" | "good" | "watch" | "low" | "none";
+type DishFilter = "all" | "good" | "watch" | "low" | "none" | "over";
+const DISH_FILTERS: readonly DishFilter[] = ["all", "good", "watch", "low", "none", "over"];
+/** Which hub each tab lives in (for ?tab= links from the dashboard and the reports). */
+const TAB_HUB: Record<Tab, Hub> = {
+  invoices: "finance",
+  "dish-pricing": "finance",
+  breakeven: "finance",
+  cashflow: "finance",
+  products: "inventory",
+  categories: "inventory",
+  ledger: "inventory",
+  alerts: "inventory",
+  suppliers: "suppliers",
+  compare: "compare",
+  dashboard: "costing",
+  recipes: "costing",
+  ingredients: "costing",
+  history: "costing",
+  "pos-excel": "pos",
+  "pos-z": "pos",
+  "pos-history": "pos",
+};
+const isTab = (value: string | null): value is Tab => value != null && Object.prototype.hasOwnProperty.call(TAB_HUB, value);
 
 export function CostingAdmin() {
   const t = useT();
@@ -186,6 +208,13 @@ export function CostingAdmin() {
       const rest = params.toString();
       window.history.replaceState(window.history.state, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
     }
+    // Any tab by its name: ?tab=dashboard&status=over (dish costing filtered), ?tab=pos-excel…
+    if (isTab(tabParam) && params.get("capture") !== "1") {
+      setHub(TAB_HUB[tabParam]);
+      setTab(tabParam);
+    }
+    const statusParam = params.get("status");
+    if (statusParam && (DISH_FILTERS as readonly string[]).includes(statusParam)) setStatusFilter(statusParam as DishFilter);
     if (params.get("capture") === "1") {
       setStartInvoiceIntake(true);
       params.delete("capture");
@@ -244,7 +273,9 @@ export function CostingAdmin() {
       const name = getProductDisplayName(row.product, locale).toLowerCase();
       if (q && !name.includes(q)) return false;
       if (categoryFilter !== "all" && row.product.categoryId !== categoryFilter) return false;
-      if (statusFilter !== "all" && row.status !== statusFilter) return false;
+      if (statusFilter === "over") {
+        if (row.status !== "watch" && row.status !== "low") return false;
+      } else if (statusFilter !== "all" && row.status !== statusFilter) return false;
       return true;
     });
   }, [rows, search, categoryFilter, statusFilter, locale]);
@@ -858,8 +889,26 @@ function DashboardTab({
           icon={Calculator}
           index={1}
         />
-        <AdminKpiCard label={t("admin.costing.kpiOver")} value={stats.overTarget} icon={Calculator} colorClass="text-amber-600" index={2} />
-        <AdminKpiCard label={t("admin.costing.kpiMissing")} value={stats.missing} icon={Calculator} colorClass="text-coffee/60" index={3} />
+        <AdminKpiCard
+          data-kpi="over"
+          label={t("admin.costing.kpiOver")}
+          value={stats.overTarget}
+          icon={Calculator}
+          colorClass="text-amber-600 dark:text-amber-400"
+          index={2}
+          active={statusFilter === "over"}
+          onClick={() => onStatus(statusFilter === "over" ? "all" : "over")}
+        />
+        <AdminKpiCard
+          data-kpi="missing"
+          label={t("admin.costing.kpiMissing")}
+          value={stats.missing}
+          icon={Calculator}
+          colorClass="text-coffee/60 dark:text-white/70"
+          index={3}
+          active={statusFilter === "none"}
+          onClick={() => onStatus(statusFilter === "none" ? "all" : "none")}
+        />
       </div>
 
       <div className="flex flex-col gap-3 lg:flex-row">
@@ -889,6 +938,7 @@ function DashboardTab({
           <option value="watch">{t("admin.costing.filterWatch")}</option>
           <option value="low">{t("admin.costing.filterLow")}</option>
           <option value="none">{t("admin.costing.filterNone")}</option>
+          <option value="over">{t("admin.costing.kpiOver")}</option>
         </select>
       </div>
 

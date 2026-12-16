@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { KpiTile } from "@/features/admin/components/admin-kpi-card";
+import { ordersQuery } from "@/lib/orders/orders-link";
 import { Target } from "lucide-react";
 import { AdminCard } from "@/features/admin/components/admin-card";
 import { useT } from "@/components/providers/locale-provider";
@@ -100,26 +102,35 @@ export function BreakEvenDashboardWidget() {
             />
           </div>
           <div className="grid gap-2 sm:grid-cols-3">
-            <Link href={href} className="rounded-xl bg-beige/40 px-3 py-2">
-              <p className="text-xs text-coffee/55">{t("admin.breakeven.sold")}</p>
-              <p className="font-semibold">{result.revenue == null ? "—" : displayIls(result.revenue)}</p>
-            </Link>
-            <Link href={href} className="rounded-xl bg-beige/40 px-3 py-2">
-              <p className="text-xs text-coffee/55">{result.achieved ? t("admin.breakeven.above") : t("admin.breakeven.short")}</p>
-              <p className="font-semibold">
-                {result.achieved
+            <KpiTile
+              data-tile="sold"
+              href={`${adminPath("orders")}${ordersQuery({ tab: "all", payment: "paid", date: "month" })}`}
+              label={t("admin.breakeven.sold")}
+              value={result.revenue == null ? "—" : displayIls(result.revenue)}
+              valueClass="text-base"
+            />
+            <KpiTile
+              data-tile="gap"
+              href={href}
+              label={result.achieved ? t("admin.breakeven.above") : t("admin.breakeven.short")}
+              valueClass="text-base"
+              value={
+                result.achieved
                   ? result.aboveBreakEven == null
                     ? "—"
                     : displayIls(result.aboveBreakEven)
                   : result.gap == null
                     ? "—"
-                    : displayIls(result.gap)}
-              </p>
-            </Link>
-            <Link href={href} className="rounded-xl bg-beige/40 px-3 py-2">
-              <p className="text-xs text-coffee/55">{t("admin.breakeven.dailyTarget")}</p>
-              <p className="font-semibold">{result.breakEvenDaily == null ? "—" : displayIls(result.breakEvenDaily)}</p>
-            </Link>
+                    : displayIls(result.gap)
+              }
+            />
+            <KpiTile
+              data-tile="daily"
+              href={href}
+              label={t("admin.breakeven.dailyTarget")}
+              value={result.breakEvenDaily == null ? "—" : displayIls(result.breakEvenDaily)}
+              valueClass="text-base"
+            />
           </div>
         </div>
       )}

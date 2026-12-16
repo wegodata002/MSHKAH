@@ -178,7 +178,7 @@ describe("each result opens itself", () => {
     const { result } = renderHook(() => useDeepLinkParams(["q", "edit"]));
     expect(result.current).toEqual({ edit: "p1", q: "לאטה" });
     expect(window.location.search).toBe("?keep=1");
-    expect(read("src/features/admin/products-admin.tsx")).toContain('useDeepLinkParams(["q", "edit"])');
+    expect(read("src/features/admin/products-admin.tsx")).toContain('useDeepLinkParams(["q", "edit", "category", "status"])');
     expect(read("src/features/admin/categories-admin.tsx")).toContain('useDeepLinkParams(["edit"])');
     expect(read("src/features/admin/customers-admin.tsx")).toContain('useDeepLinkParams(["q", "customer"])');
     expect(read("src/features/admin/orders-admin.tsx")).toContain('useDeepLinkParams(["q"])');

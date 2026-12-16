@@ -412,12 +412,12 @@ function SupplierCard(props: LedgerProps & {
       </div>
       {!ready ? <SummarySkeleton /> : (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MoneyFigure emphasis label={t("admin.supplier.balance")} value={moneyBalance(ledger.balance, t)} caption={t("admin.supplier.balanceCaption")} />
-          <MoneyFigure label={t("admin.supplier.overdue")} value={displayIls(ledger.overdue)} caption={t("admin.supplier.balanceCaption")} />
+          <MoneyFigure emphasis label={t("admin.supplier.balance")} value={moneyBalance(ledger.balance, t)} caption={t("admin.supplier.balanceCaption")} onClick={() => setTab("documents")} />
+          <MoneyFigure label={t("admin.supplier.overdue")} value={displayIls(ledger.overdue)} caption={t("admin.supplier.balanceCaption")} onClick={() => setTab("documents")} />
           {rangeReady ? (
             <>
-              <MoneyFigure label={t("admin.supplier.periodPurchases")} value={displayIls(ledger.periodPurchases)} caption={t("admin.supplier.period.caption")} />
-              <MoneyFigure label={t("admin.supplier.periodPayments")} value={displayIls(ledger.periodPayments)} caption={t("admin.supplier.period.caption")} />
+              <MoneyFigure label={t("admin.supplier.periodPurchases")} value={displayIls(ledger.periodPurchases)} caption={t("admin.supplier.period.caption")} onClick={() => setTab("documents")} />
+              <MoneyFigure label={t("admin.supplier.periodPayments")} value={displayIls(ledger.periodPayments)} caption={t("admin.supplier.period.caption")} onClick={() => setTab("movements")} />
             </>
           ) : (
             <article className="col-span-2 rounded-2xl bg-warm-white p-4 text-sm text-coffee/70 shadow-sm">{t("admin.supplier.period.needRange")}</article>
@@ -494,12 +494,12 @@ function SupplierCard(props: LedgerProps & {
           <section>
             <h2 className="mb-2 font-semibold text-dark-brown">{t("admin.supplier.tab.aging")}</h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <MoneyFigure label={t("admin.supplier.aging.current")} value={ready ? displayIls(ledger.aging.current) : t("admin.supplier.loading")} />
-              <MoneyFigure label={t("admin.supplier.aging.d1")} value={ready ? displayIls(ledger.aging.d1_30) : t("admin.supplier.loading")} />
-              <MoneyFigure label={t("admin.supplier.aging.d31")} value={ready ? displayIls(ledger.aging.d31_60) : t("admin.supplier.loading")} />
-              <MoneyFigure label={t("admin.supplier.aging.d61")} value={ready ? displayIls(ledger.aging.d61_90) : t("admin.supplier.loading")} />
-              <MoneyFigure label={t("admin.supplier.aging.d90")} value={ready ? displayIls(ledger.aging.d90) : t("admin.supplier.loading")} />
-              <MoneyFigure label={t("admin.supplier.aging.missing")} value={ready ? displayIls(ledger.aging.missing) : t("admin.supplier.loading")} />
+              <MoneyFigure label={t("admin.supplier.aging.current")} value={ready ? displayIls(ledger.aging.current) : t("admin.supplier.loading")} onClick={() => setTab("documents")} />
+              <MoneyFigure label={t("admin.supplier.aging.d1")} value={ready ? displayIls(ledger.aging.d1_30) : t("admin.supplier.loading")} onClick={() => setTab("documents")} />
+              <MoneyFigure label={t("admin.supplier.aging.d31")} value={ready ? displayIls(ledger.aging.d31_60) : t("admin.supplier.loading")} onClick={() => setTab("documents")} />
+              <MoneyFigure label={t("admin.supplier.aging.d61")} value={ready ? displayIls(ledger.aging.d61_90) : t("admin.supplier.loading")} onClick={() => setTab("documents")} />
+              <MoneyFigure label={t("admin.supplier.aging.d90")} value={ready ? displayIls(ledger.aging.d90) : t("admin.supplier.loading")} onClick={() => setTab("documents")} />
+              <MoneyFigure label={t("admin.supplier.aging.missing")} value={ready ? displayIls(ledger.aging.missing) : t("admin.supplier.loading")} onClick={() => setTab("documents")} />
             </div>
           </section>
         </div>

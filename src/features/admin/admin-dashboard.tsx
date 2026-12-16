@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ComponentProps } from "react";
 import { motion } from "framer-motion";
 import {
   Package,
@@ -11,7 +11,10 @@ import {
   Star,
   Layers,
   Camera,
+  Clock,
+  ChevronRight,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   AreaChart,
@@ -45,7 +48,11 @@ import { BreakEvenDashboardWidget } from "@/features/admin/breakeven/breakeven-w
 import { isActiveOrder } from "@/lib/orders/status";
 import { subscribeToPaymentFacts } from "@/services/orderService";
 import type { VerifiedPayment } from "@/lib/orders/dashboard";
-import { dashboardSales, paidMonthSales, salesByDay, type MoneyCount } from "@/lib/orders/sales-summary";
+import { dashboardSales, paidMonthSales, salesByDay } from "@/lib/orders/sales-summary";
+import { ordersQuery, type OrdersLink } from "@/lib/orders/orders-link";
+import { isUnpaidOrder } from "@/lib/orders/payment-state";
+import { adminKpiLine } from "./components/admin-styles";
+import { cn } from "@/lib/utils";
 import type { OrderStatus } from "@/types";
 
 
@@ -55,6 +62,8 @@ export function AdminDashboard() {
   const { user } = useAuth();
   const isAdmin = Boolean(user && canManageUsers(user.role));
   const adminPath = useAdminPath();
+  const router = useRouter();
+  const ordersHref = (link: OrdersLink) => `${adminPath("orders")}${ordersQuery(link)}`;
   const { products, loading: productsLoading } = useProducts();
   const { categories, loading: categoriesLoading } = useAllCategories();
   const { customers, loading: customersLoading } = useCustomers();
@@ -75,6 +84,8 @@ export function AdminDashboard() {
       timeZone: "UTC",
     });
     const chartData = salesByDay(orders, payments, now).map((point) => ({
+      // The date itself, for a click on that day (opens its orders).
+      date: point.day,
       day: dayFormat.format(new Date(`${point.day}T12:00:00Z`)),
       sales: point.sales,
       orders: point.orders,
@@ -102,60 +113,96 @@ export function AdminDashboard() {
     };
   }, [orders, payments, products, categories, nameOf, locale]);
 
-  const unpaidHint = (value: MoneyCount) =>
-    t("admin.dashboard.unpaidLine").replace("{amount}", displayPrice(value.amount)).replace("{count}", String(value.count));
-
   const statusLabel = (status: OrderStatus) => t(`admin.status.${status}`);
+  const fill = (key: string, values: Record<string, string | number>) =>
+    Object.entries(values).reduce((text, [name, value]) => text.replace(`{${name}}`, String(value)), t(key));
 
-  const statsCards = [
+  const { unpaidToday, unpaidMonth } = metrics.sales;
+  const statsCards: Array<ComponentProps<typeof AdminKpiCard> & { key: string }> = [
     {
-      // Revenue = this month, paid only (by when it was paid); the unpaid part apart.
+      key: "active",
+      label: t("admin.dashboard.activeOrders"),
+      value: metrics.activeOrders,
+      icon: Layers,
+      colorClass: "text-amber-600 dark:text-amber-400",
+      bgClass: "bg-amber-500/10",
+      // Every active order, from any day (the orders page opens on "today" otherwise).
+      href: ordersHref({ tab: "active", date: "all" }),
+    },
+    {
+      key: "today-paid",
+      label: t("admin.dashboard.todaySalesPaid"),
+      value: displayPrice(metrics.sales.today.amount),
+      icon: Calendar,
+      colorClass: "text-turquoise dark:text-teal-300",
+      bgClass: "bg-turquoise/10",
+      href: ordersHref({ tab: "all", payment: "paid", date: "today" }),
+    },
+    {
+      // Not paid: the big number is today; this month under it. Opens today's unpaid orders (or the
+      // month's, when today has none).
+      key: "unpaid",
+      label: t("admin.dashboard.unpaidCard"),
+      value: displayPrice(unpaidToday.amount),
+      icon: Clock,
+      colorClass: unpaidToday.count > 0 ? "text-amber-700 dark:text-amber-300" : "text-coffee/70 dark:text-white/70",
+      bgClass: "bg-amber-500/10",
+      hint: fill("admin.dashboard.unpaidTodayCount", { count: unpaidToday.count }),
+      children: (
+        <p
+          className={cn("mt-0.5 text-xs", unpaidMonth.count > 0 ? "text-amber-700 dark:text-amber-300" : "text-coffee/55 dark:text-white/50")}
+          data-kpi-month
+        >
+          {fill("admin.dashboard.unpaidMonthLine", { amount: displayPrice(unpaidMonth.amount), count: unpaidMonth.count })}
+        </p>
+      ),
+      href: ordersHref({ tab: "all", payment: "unpaid", date: unpaidToday.count > 0 || unpaidMonth.count === 0 ? "today" : "month" }),
+    },
+    {
+      key: "orders-today",
+      label: t("admin.dashboard.ordersToday"),
+      value: metrics.sales.ordersToday,
+      icon: ClipboardList,
+      colorClass: "text-turquoise dark:text-teal-300",
+      bgClass: "bg-turquoise/10",
+      href: ordersHref({ tab: "all", date: "today" }),
+    },
+    {
+      // Revenue = this month, paid only (by when it was paid).
+      key: "month-paid",
       label: t("admin.dashboard.monthRevenuePaid"),
       value: displayPrice(metrics.sales.month.amount),
       icon: TrendingUp,
       colorClass: "text-[#8A6327] dark:text-gold",
       bgClass: "bg-gold/10",
-      hint: unpaidHint(metrics.sales.unpaidMonth),
-      hintClass: metrics.sales.unpaidMonth.count > 0 ? "text-amber-700 dark:text-amber-300" : undefined,
+      href: ordersHref({ tab: "all", payment: "paid", date: "month" }),
     },
     {
-      label: t("admin.dashboard.todaySalesPaid"),
-      value: displayPrice(metrics.sales.today.amount),
-      icon: Calendar,
-      colorClass: "text-turquoise",
-      bgClass: "bg-turquoise/10",
-      hint: unpaidHint(metrics.sales.unpaidToday),
-      hintClass: metrics.sales.unpaidToday.count > 0 ? "text-amber-700 dark:text-amber-300" : undefined,
-    },
-    {
-      label: t("admin.dashboard.ordersToday"),
-      value: metrics.sales.ordersToday,
-      icon: ClipboardList,
-      colorClass: "text-turquoise",
-      bgClass: "bg-turquoise/10",
-    },
-    {
-      label: t("admin.dashboard.activeOrders"),
-      value: metrics.activeOrders,
-      icon: Layers,
-      colorClass: "text-amber-600",
-      bgClass: "bg-amber-500/10",
-    },
-    {
+      key: "customers",
       label: t("admin.dashboard.customers"),
       value: customers.length,
       icon: Users,
-      colorClass: "text-coffee",
+      colorClass: "text-coffee dark:text-white/80",
       bgClass: "bg-coffee/10",
+      href: adminPath("customers"),
     },
     {
+      key: "products",
       label: t("admin.dashboard.products"),
       value: products.length,
       icon: Package,
-      colorClass: "text-turquoise",
+      colorClass: "text-turquoise dark:text-teal-300",
       bgClass: "bg-turquoise/10",
+      href: adminPath("products"),
     },
   ];
+
+  /** A click on a day in the 7-day charts: that day's orders. */
+  const openChartDay = (state: { activeIndex?: unknown } | null | undefined) => {
+    const index = Number(state?.activeIndex);
+    const point = Number.isInteger(index) ? metrics.chartData[index] : undefined;
+    if (point) router.push(ordersHref({ tab: "all", date: { from: point.date } }));
+  };
 
   return (
     <div className="space-y-5">
@@ -169,32 +216,84 @@ export function AdminDashboard() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6 md:gap-4">
-        {statsCards.map((card, i) => (
-          <AdminKpiCard key={card.label} {...card} loading={loading} index={i} />
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-7 md:gap-4">
+        {statsCards.map(({ key, ...card }, i) => (
+          <AdminKpiCard key={key} data-kpi={key} {...card} loading={loading} index={i} />
         ))}
       </div>
 
-      <FinanceDashboardWidget />
+      <AdminCard
+        title={t("admin.dashboard.recentOrders")}
+        action={
+          <Link href={adminPath("orders")} className="text-xs font-medium text-turquoise transition-colors hover:underline">
+            {t("admin.dashboard.viewAll")}
+          </Link>
+        }
+        delay={0.05}
+      >
+        <div className="space-y-2">
+          {loading ? (
+            Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-14 rounded-xl" />
+            ))
+          ) : orders.length === 0 ? (
+            <AdminEmptyState icon={ClipboardList} title={t("admin.dashboard.noOrders")} className="border-0 shadow-none" />
+          ) : (
+            orders.slice(0, 8).map((order) => {
+              const unpaid = isUnpaidOrder(order);
+              return (
+                <Link
+                  key={order.id}
+                  href={`${adminPath("orders")}?order=${encodeURIComponent(order.id)}`}
+                  data-recent-order={order.id}
+                  className={cn(
+                    adminKpiLine,
+                    "flex items-center justify-between gap-3 rounded-xl border border-beige-dark/10 bg-beige/20 px-4 py-3 hover:border-turquoise/40 dark:border-white/5 dark:bg-white/5 dark:hover:bg-white/10"
+                  )}
+                >
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-2 truncate text-sm font-medium text-dark-brown">
+                      {order.orderNumber}
+                      {unpaid && (
+                        <span
+                          data-unpaid-badge
+                          className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-400/15 dark:text-amber-300"
+                        >
+                          {t("admin.dashboard.notPaidBadge")}
+                        </span>
+                      )}
+                    </p>
+                    <p className="truncate text-xs text-coffee/50">{order.customerName}</p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <div className="text-end">
+                      <p className="text-sm font-bold text-coffee">{displayPrice(order.total)}</p>
+                      <p className="text-[10px] text-coffee/50">{statusLabel(order.status)}</p>
+                    </div>
+                    <ChevronRight aria-hidden className="h-4 w-4 text-coffee/35 transition-transform group-hover:text-turquoise rtl:-scale-x-100 dark:text-white/35 dark:group-hover:text-teal-300" />
+                  </div>
+                </Link>
+              );
+            })
+          )}
+        </div>
+      </AdminCard>
 
       <BreakEvenDashboardWidget />
 
-      <DashboardReportsWidget />
+      <FinanceDashboardWidget />
 
-      <div className="space-y-3">
-        <h2 className="text-lg font-semibold text-dark-brown">{t("admin.qr.title")}</h2>
-        {/* The waiters' QR: Admin only (the server refuses anyone else too). */}
-        <QrLinksGrid withWaiters={isAdmin} waitersReplace={false} />
-      </div>
+      <DashboardReportsWidget />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <AdminCard title={t("admin.dashboard.salesChart")} delay={0.15}>
+          <p className="-mt-1 mb-2 text-xs text-coffee/50">{t("admin.dashboard.chartDayHint")}</p>
           <div className="h-52 md:h-56">
             {loading ? (
               <Skeleton className="h-full w-full rounded-xl" />
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={metrics.chartData}>
+                <AreaChart data={metrics.chartData} onClick={openChartDay} className="cursor-pointer" data-chart-days="sales">
                   <defs>
                     <linearGradient id="salesGrad" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#007A80" stopOpacity={0.3} />
@@ -218,12 +317,13 @@ export function AdminDashboard() {
         </AdminCard>
 
         <AdminCard title={t("admin.dashboard.ordersChart")} delay={0.18}>
+          <p className="-mt-1 mb-2 text-xs text-coffee/50">{t("admin.dashboard.chartDayHint")}</p>
           <div className="h-52 md:h-56">
             {loading ? (
               <Skeleton className="h-full w-full rounded-xl" />
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={metrics.chartData}>
+                <BarChart data={metrics.chartData} onClick={openChartDay} className="cursor-pointer" data-chart-days="orders">
                   <XAxis dataKey="day" tick={{ fontSize: 11 }} stroke="#3D2B2440" />
                   <YAxis tick={{ fontSize: 11 }} stroke="#3D2B2440" />
                   <Tooltip />
@@ -273,43 +373,11 @@ export function AdminDashboard() {
         </AdminCard>
       </div>
 
-      <AdminCard
-        title={t("admin.dashboard.recentOrders")}
-        action={
-          <Link href={adminPath("orders")} className="text-xs font-medium text-turquoise transition-colors hover:underline">
-            {t("admin.dashboard.viewAll")}
-          </Link>
-        }
-        delay={0.25}
-      >
-        <div className="space-y-2">
-          {loading ? (
-            Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-14 rounded-xl" />
-            ))
-          ) : orders.length === 0 ? (
-            <AdminEmptyState icon={ClipboardList} title={t("admin.dashboard.noOrders")} className="border-0 shadow-none" />
-          ) : (
-            orders.slice(0, 8).map((order) => (
-              <div
-                key={order.id}
-                className="flex items-center justify-between rounded-xl border border-beige-dark/10 bg-beige/20 px-4 py-3 transition-colors hover:bg-beige/40 dark:border-white/5 dark:bg-white/5 dark:hover:bg-white/10"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-dark-brown">
-                    {order.orderNumber}
-                  </p>
-                  <p className="truncate text-xs text-coffee/50">{order.customerName}</p>
-                </div>
-                <div className="shrink-0 text-end">
-                  <p className="text-sm font-bold text-coffee">{displayPrice(order.total)}</p>
-                  <p className="text-[10px] text-coffee/50">{statusLabel(order.status)}</p>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      </AdminCard>
+      <div className="space-y-3">
+        <h2 className="text-lg font-semibold text-dark-brown">{t("admin.qr.title")}</h2>
+        {/* The waiters' QR: Admin only (the server refuses anyone else too). */}
+        <QrLinksGrid withWaiters={isAdmin} waitersReplace={false} />
+      </div>
     </div>
   );
 }

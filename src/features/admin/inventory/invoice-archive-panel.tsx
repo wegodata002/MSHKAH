@@ -24,6 +24,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/components/providers/locale-provider";
+import { useDeepLinkParams } from "@/hooks/useDeepLinkParams";
 import { displayIls } from "@/lib/costing/money";
 import { archiveStatus, invoiceArchiveQuery } from "@/lib/inventory/invoice-archive";
 import { buildInvoiceDocument } from "@/lib/inventory/invoice-document";
@@ -100,6 +101,13 @@ export function InvoiceArchivePanel({
 }) {
   const t = useT();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
+  // From the dashboard's purchases card: ?view=review (waiting for review) / ?view=pending-stock
+  // (saved, not moved to stock yet = the "approved" filter).
+  const viewLink = useDeepLinkParams(["view"]);
+  useEffect(() => {
+    if (viewLink?.view === "review") setFilter("review");
+    else if (viewLink?.view === "pending-stock") setFilter("approved");
+  }, [viewLink]);
   const [query, setQuery] = useState("");
   const [supplierId, setSupplierId] = useState("");
   const [from, setFrom] = useState("");

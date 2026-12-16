@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { adminFilterChip } from "@/features/admin/components/admin-styles";
 import { Loader2, Pencil, Plus, Search, Square, Trash2, X } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useLocale, useT } from "@/components/providers/locale-provider";
@@ -222,7 +223,7 @@ export function SalesAdmin() {
             type="button"
             aria-pressed={filter === f}
             onClick={() => setFilter(f)}
-            className={cn("h-9 rounded-full border px-3 text-sm font-semibold", filter === f ? "border-turquoise bg-turquoise text-ivory" : "border-beige-dark/40 bg-warm-white text-coffee/70")}
+            className={adminFilterChip(filter === f)}
             data-sales-filter={f}
           >
             {t(`admin.sales.filter.${f}`)} · {counts[f]}

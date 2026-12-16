@@ -18,6 +18,7 @@ import type { PosApplyPlan } from "@/lib/inventory/pos-apply";
 import type { PosSaleLine } from "@/lib/inventory/types";
 import type { Product } from "@/types";
 import { cn } from "@/lib/utils";
+import { KpiChevron } from "@/features/admin/components/admin-kpi-card";
 
 type Tab = "overview" | "products" | "pricing" | "stock" | "balance";
 
@@ -104,8 +105,29 @@ export function SalesInsightCenter({
         <Kpi label={t("admin.insight.quantity")} value={String(facts.quantity)} />
         <Kpi label={t("admin.insight.gross")} value={facts.verifiedGross == null ? "—" : displayIls(facts.verifiedGross)} hint={facts.verifiedGross == null ? t("admin.insight.grossMissing") : undefined} />
         <Kpi label={t("admin.insight.margin")} value={margin == null ? "—" : `${margin}%`} />
-        <Kpi label={t("admin.insight.products")} value={String(facts.productCount)} />
-        <Kpi label={t("admin.insight.exceptions")} value={String(facts.anomalyCount + plan.negativeCount)} />
+        <Kpi
+          label={t("admin.insight.products")}
+          value={String(facts.productCount)}
+          active={tab === "products" && filter === "all"}
+          onClick={() => {
+            setTab("products");
+            setFilter("all");
+            setPage(0);
+          }}
+        />
+        <Kpi
+          label={t("admin.insight.exceptions")}
+          value={String(facts.anomalyCount + plan.negativeCount)}
+          active={(tab === "products" && filter === "gap") || (tab === "stock" && facts.anomalyCount === 0)}
+          onClick={() => {
+            // Product gaps first (the products list, "gaps" filter); only stock going negative → the stock tab.
+            if (facts.anomalyCount > 0 || plan.negativeCount === 0) {
+              setTab("products");
+              setFilter("gap");
+            } else setTab("stock");
+            setPage(0);
+          }}
+        />
       </div>
 
       <div className="flex gap-1 overflow-x-auto">
@@ -215,13 +237,37 @@ export function SalesInsightCenter({
   );
 }
 
-function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function Kpi({ label, value, hint, onClick, active }: { label: string; value: string; hint?: string; onClick?: () => void; active?: boolean }) {
+  const body = (
+    <>
+      <span className="flex items-start justify-between gap-2">
+        <span className="text-xs text-coffee/55">{label}</span>
+        {onClick && <KpiChevron />}
+      </span>
+      <span className="mt-1 block text-2xl font-semibold text-dark-brown">{value}</span>
+      {hint && <span className="mt-1 block text-xs text-coffee/50">{hint}</span>}
+    </>
+  );
+  if (!onClick) {
+    return (
+      <div className="rounded-2xl border border-beige-dark/15 bg-warm-white px-3 py-3 dark:border-white/10 dark:bg-white/5" data-clickable="no">
+        {body}
+      </div>
+    );
+  }
   return (
-    <div className="rounded-2xl border border-beige-dark/15 bg-warm-white px-3 py-3">
-      <p className="text-xs text-coffee/55">{label}</p>
-      <p className="mt-1 text-2xl font-semibold text-dark-brown">{value}</p>
-      {hint && <p className="mt-1 text-xs text-coffee/50">{hint}</p>}
-    </div>
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      data-clickable="yes"
+      className={cn(
+        "group block w-full rounded-2xl border border-beige-dark/15 bg-warm-white px-3 py-3 text-start transition hover:-translate-y-0.5 hover:border-turquoise/50 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-turquoise/60 dark:border-white/10 dark:bg-white/5 dark:hover:border-teal-300/50",
+        active && "border-turquoise ring-1 ring-turquoise/40 dark:border-teal-300/60 dark:ring-teal-300/30"
+      )}
+    >
+      {body}
+    </button>
   );
 }
 
