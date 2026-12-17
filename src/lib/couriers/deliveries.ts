@@ -1,5 +1,6 @@
 import { normalizeOrderStatus, toStoredOrderStatus, type OperationalOrderStatus } from "@/lib/orders/status";
 import { parseLocationLink } from "@/lib/fulfillment/location-link";
+import { isUnfinishedSitePayment } from "@/lib/orders/payment-state";
 
 /**
  * Courier screen logic (pure). What one delivery looks like to its courier, the order of the list
@@ -46,6 +47,8 @@ export type CourierOrderInput = {
   paymentMethod?: string;
   paymentProvider?: string;
   paymentStatus?: string;
+  /** Older orders: a site card order someone chose to prepare anyway (ordinary work). */
+  preparedUnpaid?: boolean;
   paidVia?: string;
   isTestOrder?: boolean;
   readyAt?: string | null;
@@ -127,7 +130,7 @@ export type CourierPatch = Record<string, string | "now">;
 
 export type CourierActionDecision =
   | { ok: true; patch: CourierPatch; paidAtDoor: PaidWith | null }
-  | { ok: false; code: "NOT_DELIVERY" | "CANCELLED" | "ALREADY_DELIVERED" | "PAYMENT_REQUIRED" };
+  | { ok: false; code: "NOT_DELIVERY" | "CANCELLED" | "ALREADY_DELIVERED" | "PAYMENT_REQUIRED" | "UNPAID_SITE_CARD" };
 
 /**
  * "out" (I'm leaving): stamps out-for-delivery; an order still in the kitchen is marked ready too.
@@ -144,6 +147,8 @@ export function decideCourierAction(
   const status = normalizeOrderStatus(order.status);
   if (status === "cancelled") return { ok: false, code: "CANCELLED" };
   if (status === "delivered") return { ok: false, code: "ALREADY_DELIVERED" };
+  // A site card order never paid is not work: no leaving with it, no delivering it (paid first).
+  if (isUnfinishedSitePayment(order)) return { ok: false, code: "UNPAID_SITE_CARD" };
 
   const patch: CourierPatch = {};
   if (status !== "ready") patch.status = toStoredOrderStatus("ready");

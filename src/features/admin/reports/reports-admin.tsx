@@ -25,6 +25,7 @@ import { formatReportDate, formatReportDateTime, formatReportIls } from "@/lib/r
 import type { ExceptionKind, ReportFilters, ReportPayload, ReportType } from "@/lib/reports/types";
 import { ReportViewer } from "@/features/admin/reports/report-viewer";
 import { ReportPdfActions } from "@/features/admin/reports/pdf/report-preview-modal";
+import { UnfinishedPayments } from "@/features/admin/reports/unfinished-payments";
 import { cn } from "@/lib/utils";
 
 const CARDS: { type: ReportType; icon: typeof Package; descKey: string }[] = [
@@ -263,6 +264,9 @@ export function ReportsAdmin({
           </div>
         )}
       </AdminCard>
+
+      {/* Site card orders never paid: on no other screen (system Admin only, like this page). */}
+      <UnfinishedPayments />
     </div>
   );
 }

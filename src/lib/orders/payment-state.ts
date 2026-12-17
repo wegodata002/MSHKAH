@@ -29,14 +29,39 @@ export function isUnpaidCardOrder(
 }
 
 /**
- * A site card order whose payment is not done yet and that nobody started: the customer may still be
- * on the card page. It stays out of the staff's work (active lists, kitchen, counts) until it is paid
- * (it then prints and joins the active orders by itself) or someone chooses "prepare anyway".
+ * An unfinished payment attempt: a site card order that was never paid (pending / failed), whatever
+ * its status — cancelled ones too. It is on no regular screen (orders, counts, revenue, dashboard,
+ * staff, waiter, courier, kitchen, printer); only Admin → Reports → "Unfinished payment attempts".
+ * Once paid (the card goes through, or paid at the counter) it is an ordinary order and prints.
+ * (`preparedUnpaid` = older orders someone chose to prepare anyway: those stay ordinary work.)
+ * Reads stored fields too (the server passes raw documents).
  */
-export function isAwaitingSitePayment(
-  order: Pick<Order, "paymentStatus" | "status" | "isTestOrder" | "paymentMethod" | "paymentProvider" | "preparedUnpaid">
-): boolean {
-  return isUnpaidCardOrder(order) && operationalStatusOf(order) === "received" && order.preparedUnpaid !== true;
+export function isUnfinishedSitePayment(order: {
+  paymentStatus?: unknown;
+  isTestOrder?: unknown;
+  paymentMethod?: unknown;
+  paymentProvider?: unknown;
+  preparedUnpaid?: unknown;
+}): boolean {
+  if (order.isTestOrder === true || order.preparedUnpaid === true) return false;
+  const status = order.paymentStatus ?? "pending";
+  if (status !== "pending" && status !== "failed") return false;
+  return isCardMethod({
+    paymentMethod: typeof order.paymentMethod === "string" ? order.paymentMethod : undefined,
+    paymentProvider: typeof order.paymentProvider === "string" ? order.paymentProvider : undefined,
+  });
+}
+
+/**
+ * Orders without the unfinished site card payments. A verified payment record ("paid") for the order
+ * counts as paid even if the order itself still says pending (HYP confirmed, the order lagged).
+ */
+export function withoutUnfinishedSitePayments<T extends { id: string } & Parameters<typeof isUnfinishedSitePayment>[0]>(
+  orders: T[],
+  payments: ReadonlyArray<{ orderId: string; status?: string | null }> | null = []
+): T[] {
+  const paid = new Set((payments ?? []).filter((p) => p.status === "paid").map((p) => p.orderId));
+  return orders.filter((order) => !isUnfinishedSitePayment(order) || paid.has(order.id));
 }
 
 /** How the staff were paid at the counter / table. */
@@ -51,7 +76,7 @@ export type PaymentLogAction =
   | "delivered_unpaid"
   /** The site card payment went through after the order was already paid at the counter. */
   | "duplicate_card"
-  /** A site card order not paid yet, prepared anyway (who and when). */
+  /** Older orders only: a site card order not paid yet, prepared anyway (no longer offered; still read). */
   | "prepare_unpaid";
 
 export type PaymentLogEntry = {
@@ -104,22 +129,19 @@ export function counterPaymentLog(
 }
 
 /**
- * A site card order (stored fields) that became work without the card payment: paid at the counter
- * instead, or prepared anyway. It never printed (site card orders print when the card goes through),
- * so it prints now. Not cancelled, not a test.
+ * A site card order (stored fields) paid at the counter instead of the card: it never printed (site
+ * card orders print when the card goes through), so it prints now. Not cancelled, not a test, and
+ * never while it is not paid.
  */
 export function shouldPrintSiteCardNow(order: {
   paymentMethod?: unknown;
   paymentProvider?: unknown;
   paymentStatus?: unknown;
   paidInsteadOfCard?: unknown;
-  preparedUnpaid?: unknown;
   status?: unknown;
   isTestOrder?: unknown;
 }): boolean {
   if (order.isTestOrder === true || operationalStatusOf({ status: order.status as Order["status"] }) === "cancelled") return false;
   const card = isCardMethod({ paymentMethod: typeof order.paymentMethod === "string" ? order.paymentMethod : undefined, paymentProvider: typeof order.paymentProvider === "string" ? order.paymentProvider : undefined });
-  if (!card) return false;
-  if (order.paymentStatus === "paid") return order.paidInsteadOfCard === true;
-  return order.preparedUnpaid === true;
+  return card && order.paymentStatus === "paid" && order.paidInsteadOfCard === true;
 }

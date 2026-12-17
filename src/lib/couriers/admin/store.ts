@@ -4,6 +4,7 @@ import { toIsoTimestamp } from "@/lib/dates/normalize";
 import { normalizeOrderStatus } from "@/lib/orders/status";
 import { awardLoyaltyPointsForOrder } from "@/lib/loyalty/order-hook";
 import { jerusalemDate, type StaffMemberDoc } from "@/lib/staff/types";
+import { isUnfinishedSitePayment } from "@/lib/orders/payment-state";
 import {
   decideCourierAction,
   openDeliveryCount,
@@ -94,7 +95,12 @@ export async function listCourierDeliveries(db: Firestore, courierId: string, no
     .where("courierId", "==", courierId)
     .where("courierAssignedDate", "==", jerusalemDate(now))
     .get();
-  return sortCourierDeliveries(snap.docs.map((doc) => toCourierDelivery(toInput(doc.id, doc.data()))));
+  return sortCourierDeliveries(
+    snap.docs
+      // A site card order never paid is on no screen (paid first, then it shows).
+      .filter((doc) => !isUnfinishedSitePayment(doc.data()))
+      .map((doc) => toCourierDelivery(toInput(doc.id, doc.data())))
+  );
 }
 
 export type ShiftResult = { ok: true; worksToday: boolean } | { ok: false; code: "NOT_FOUND" } | { ok: false; code: "OPEN_DELIVERIES"; open: number };
@@ -126,7 +132,7 @@ export async function setCourierShift(
 
 export type CourierActionResult =
   | { ok: true; delivery: CourierDelivery }
-  | { ok: false; code: "ORDER_NOT_FOUND" | "NOT_YOURS" | "NOT_DELIVERY" | "CANCELLED" | "ALREADY_DELIVERED" | "PAYMENT_REQUIRED" };
+  | { ok: false; code: "ORDER_NOT_FOUND" | "NOT_YOURS" | "NOT_DELIVERY" | "CANCELLED" | "ALREADY_DELIVERED" | "PAYMENT_REQUIRED" | "UNPAID_SITE_CARD" };
 
 /** "I'm leaving" / "Delivered" from the courier screen: only on the courier's own delivery. */
 export async function applyCourierAction(

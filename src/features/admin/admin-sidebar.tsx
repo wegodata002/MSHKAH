@@ -18,21 +18,17 @@ import {
 import { ADMIN_LAYOUT, ADMIN_SIDEBAR_WIDTH_PX } from "./admin-layout-config";
 import { toInternalAdminPath, publicStoreHref } from "@/lib/domains/host-routing";
 import { useAdminPath, useAdminSurface } from "@/hooks/useAdminPath";
-import { useAwaitingSitePayment } from "@/hooks/useAwaitingSitePayment";
 
 function NavItemLink({
   item,
   isActive,
   onNavigate,
   collapsed,
-  count = 0,
 }: {
   item: AdminNavItem & { href: string };
   isActive: boolean;
   onNavigate?: () => void;
   collapsed?: boolean;
-  /** A small number beside the link (hidden at 0). */
-  count?: number;
 }) {
   const t = useT();
   const Icon = item.icon;
@@ -62,18 +58,7 @@ function NavItemLink({
           isActive ? "scale-110" : "group-hover:scale-105"
         )}
       />
-      {collapsed ? <span className="sr-only">{t(item.labelKey)}</span> : <span className="relative min-w-0 flex-1">{t(item.labelKey)}</span>}
-      {count > 0 && (
-        <span
-          data-nav-count={item.segment}
-          className={cn(
-            "relative shrink-0 rounded-full bg-red-600 px-1.5 text-[11px] font-bold leading-5 text-white tabular-nums dark:bg-red-500",
-            collapsed && "absolute -top-1 end-0 min-w-5 text-center leading-5"
-          )}
-        >
-          {count > 99 ? "99+" : count}
-        </span>
-      )}
+      {collapsed ? <span className="sr-only">{t(item.labelKey)}</span> : <span className="relative">{t(item.labelKey)}</span>}
     </Link>
   );
 }
@@ -84,9 +69,6 @@ function NavLinks({ onNavigate, collapsed }: { onNavigate?: () => void; collapse
   const { user } = useAuth();
   const surface = useAdminSurface();
   const internalPathname = toInternalAdminPath(pathname);
-  // Site card orders the customer did not finish paying (a narrow live read, signed-in staff only).
-  const { orders: awaitingSitePayment } = useAwaitingSitePayment(Boolean(user));
-  const counts: Record<NonNullable<AdminNavItem["count"]>, number> = { awaitingSitePayment: awaitingSitePayment.length };
 
   return (
     <div className="space-y-6">
@@ -118,7 +100,6 @@ function NavLinks({ onNavigate, collapsed }: { onNavigate?: () => void; collapse
                     isActive={isActive}
                     onNavigate={onNavigate}
                     collapsed={collapsed}
-                    count={item.count ? counts[item.count] : 0}
                   />
                 );
               })}

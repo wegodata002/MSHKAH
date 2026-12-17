@@ -30,8 +30,8 @@ import { orderSchema, type OrderInput } from "@/lib/validation/schemas";
 import { forcePickupForNewOrder } from "@/lib/orders/fulfillment";
 import { toIsoTimestamp } from "@/lib/dates/normalize";
 import type { VerifiedPayment } from "@/lib/orders/dashboard";
-import { normalizeOrderStatus, RECEIVED_STORED_VALUES, toStoredOrderStatus } from "@/lib/orders/status";
-import { counterPaymentLog, isAwaitingSitePayment, isCardMethod, type CounterPaidWith } from "@/lib/orders/payment-state";
+import { normalizeOrderStatus, toStoredOrderStatus } from "@/lib/orders/status";
+import { counterPaymentLog, isUnfinishedSitePayment, isCardMethod, type CounterPaidWith } from "@/lib/orders/payment-state";
 import { isViewOnlyMenuSurface } from "@/lib/domains/host-routing";
 import {
   requestOrderCancelledEmailNotification,
@@ -310,19 +310,19 @@ export function subscribeToOrders(
 }
 
 /**
- * Live: site card orders the customer did not finish paying (Admin → "Unfinished orders" and the
- * count beside its link). One `in` filter on the status ("received" only) — no extra index, never
- * the whole collection; the payment check runs here.
+ * Live: unfinished payment attempts — site card orders never paid, open or cancelled, newest first
+ * (Admin → Reports). One `in` filter on the payment status (a single-field index Firestore keeps by
+ * itself — no new index); the card check runs here.
  */
-export function subscribeToAwaitingSitePayment(onData: (orders: Order[]) => void, onError: (error: string) => void): Unsubscribe {
+export function subscribeToUnfinishedSitePayments(onData: (orders: Order[]) => void, onError: (error: string) => void): Unsubscribe {
   try {
-    const q = query(collection(getDb(), COLLECTIONS.orders), where("status", "in", [...RECEIVED_STORED_VALUES]));
+    const q = query(collection(getDb(), COLLECTIONS.orders), where("paymentStatus", "in", ["pending", "failed"]));
     return onSnapshot(
       q,
       (snapshot) => {
         const orders = snapshot.docs
           .map((d) => mapOrder(docToOrder(d.id, d.data())))
-          .filter((order) => isAwaitingSitePayment(order))
+          .filter((order) => isUnfinishedSitePayment(order))
           .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
         onData(orders);
       },
@@ -399,6 +399,11 @@ export async function updateOrderStatus(
       return failure(new ServiceError("Order not found", "NOT_FOUND"));
     }
     const current = snap.data() as FirestoreOrder;
+    // A site card order never paid is not work: it moves on only once paid (the card, or at the
+    // counter). Cancelling it is allowed.
+    if ((stored === "preparing" || stored === "ready" || stored === "delivered") && isUnfinishedSitePayment(current)) {
+      return failure(new ServiceError("The card payment on the site was not finished", "UNPAID_SITE_CARD"));
+    }
     const stamp = serverTimestamp();
     const patch: Record<string, unknown> = { status: stored };
 
@@ -494,23 +499,6 @@ export function markOrderCashPaid(id: string, paidBy: string): Promise<ServiceRe
 }
 
 /** "Delivered without payment": only a log entry (who / when); the order stays unpaid. */
-/**
- * "Prepare anyway" on a site card order not paid yet: marked so it joins the work, and logged with
- * who and when. Moving its status is a separate step (the caller does it next).
- */
-export async function markOrderPreparedUnpaid(order: Pick<Order, "id" | "total">, by: string): Promise<ServiceResult<void>> {
-  try {
-    await updateDoc(doc(getDb(), COLLECTIONS.orders, order.id), {
-      preparedUnpaid: true,
-      paymentLog: arrayUnion({ action: "prepare_unpaid", by: by.trim() || "admin", amount: Number(order.total) || 0, at: Timestamp.now() }),
-    });
-    return success(undefined);
-  } catch (error) {
-    console.error("[markOrderPreparedUnpaid] failed:", error);
-    return failure(new ServiceError("Payment log failed", ORDER_SAVE_FAILED_CODE));
-  }
-}
-
 export async function logDeliveredUnpaid(order: Pick<Order, "id" | "total">, by: string): Promise<ServiceResult<void>> {
   try {
     await updateDoc(doc(getDb(), COLLECTIONS.orders, order.id), {

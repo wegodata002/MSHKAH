@@ -2,13 +2,10 @@
 
 import { useEffect, useState } from "react";
 import type { Order } from "@/types";
-import { subscribeToAwaitingSitePayment } from "@/services/orderService";
+import { subscribeToUnfinishedSitePayments } from "@/services/orderService";
 
-/**
- * Site card orders the customer did not finish paying (live, newest first): the "Unfinished orders"
- * page and the count beside its link in the side menu.
- */
-export function useAwaitingSitePayment(enabled = true) {
+/** Unfinished payment attempts (site card orders never paid; live, newest first): Admin → Reports. */
+export function useUnfinishedSitePayments(enabled = true) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -16,7 +13,7 @@ export function useAwaitingSitePayment(enabled = true) {
   useEffect(() => {
     if (!enabled) return;
     setLoading(true);
-    return subscribeToAwaitingSitePayment(
+    return subscribeToUnfinishedSitePayments(
       (data) => {
         setOrders(data);
         setError(null);

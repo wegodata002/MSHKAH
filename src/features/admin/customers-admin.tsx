@@ -9,6 +9,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useCustomers } from "@/hooks/useCustomers";
 import { useOrders } from "@/hooks/useOrders";
+import { isUnfinishedSitePayment } from "@/lib/orders/payment-state";
 import { useCustomerMemberLinks } from "@/hooks/useCustomerMemberLinks";
 import { useAdminPath } from "@/hooks/useAdminPath";
 import { ClubMemberBadgeLink } from "@/features/admin/club-member-badge";
@@ -38,7 +39,9 @@ import type { Customer, OrderStatus } from "@/types";
 export function CustomersAdmin() {
   const t = useT();
   const { customers, loading } = useCustomers();
-  const { orders } = useOrders();
+  const { orders: allOrders } = useOrders();
+  // A site card order never paid is on no regular screen (Reports only): not in a customer's orders either.
+  const orders = useMemo(() => allOrders.filter((o) => !isUnfinishedSitePayment(o)), [allOrders]);
   // Customer id → club member, matched on the server (order, linked customer, email, phone). Admin only.
   const { links: memberLinks, state: memberLinksState, retry: retryMemberLinks } = useCustomerMemberLinks();
   const adminPath = useAdminPath();

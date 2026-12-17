@@ -56,8 +56,8 @@ export const PAY_COPY: Record<
     /** Short form for tight places (the printed receipt line, a small badge). */
     siteCardShort: string;
     refunded: string;
-    /** The question when an unpaid site card order is moved on (preparing / ready). */
-    ask: { title: string; body: string; paidCash: string; paidCard: string; prepare: string; prepareNote: string; cancel: string };
+    /** Paid at the counter instead of the site card (Admin → Reports → unfinished payment attempts). */
+    ask: { paidCash: string; paidCard: string };
   }
 > = {
   he: {
@@ -76,13 +76,8 @@ export const PAY_COPY: Record<
     siteCardShort: "אשראי באתר — לא שולם",
     refunded: "הוחזר",
     ask: {
-      title: "אשראי באתר — לא שולם",
-      body: "הלקוח עוד לא סיים לשלם באתר. מה לעשות?",
       paidCash: "שולם בקופה · מזומן",
       paidCard: "שולם בקופה · אשראי",
-      prepare: "להכין בכל זאת",
-      prepareNote: "נרשם ביומן: מי ומתי",
-      cancel: "ביטול",
     },
   },
   ar: {
@@ -101,13 +96,8 @@ export const PAY_COPY: Record<
     siteCardShort: "بطاقة في الموقع — غير مدفوع",
     refunded: "مُسترجَع",
     ask: {
-      title: "بطاقة في الموقع — غير مدفوع",
-      body: "الزبون لم يُنهِ الدفع في الموقع بعد. ماذا نفعل؟",
       paidCash: "دُفع في الصندوق · نقدًا",
       paidCard: "دُفع في الصندوق · بطاقة",
-      prepare: "حضّروه على أي حال",
-      prepareNote: "يُسجَّل في السجل: من ومتى",
-      cancel: "إلغاء",
     },
   },
   en: {
@@ -126,13 +116,8 @@ export const PAY_COPY: Record<
     siteCardShort: "Card on the site — not paid",
     refunded: "Refunded",
     ask: {
-      title: "Card on the site — not paid",
-      body: "The customer has not finished paying on the site. What now?",
       paidCash: "Paid at the counter · cash",
       paidCard: "Paid at the counter · card",
-      prepare: "Prepare anyway",
-      prepareNote: "Logged: who and when",
-      cancel: "Cancel",
     },
   },
 };

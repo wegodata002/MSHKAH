@@ -2,7 +2,7 @@ import type { Order, Product } from "@/types";
 import { isTestOrder, operationalStatusOf } from "@/lib/orders/status";
 import { jerusalemDayBounds } from "@/lib/orders/time";
 import { paidRevenue, periodBounds, within, type VerifiedPayment } from "@/lib/orders/dashboard";
-import { isAwaitingSitePayment, isUnpaidOrder } from "@/lib/orders/payment-state";
+import { isUnpaidOrder, withoutUnfinishedSitePayments } from "@/lib/orders/payment-state";
 
 /**
  * Admin → Dashboard numbers, all by the same payment rule as the orders page's "Revenue · paid"
@@ -21,16 +21,11 @@ export type DashboardSales = {
   unpaidMonth: MoneyCount;
   /** Orders placed today (not cancelled, not test). */
   ordersToday: number;
-  /**
-   * Site card orders the customer did not finish paying (any date): left out of everything above,
-   * shown apart (Admin → "Unfinished orders").
-   */
-  unfinishedCard: MoneyCount;
 };
 
 export function dashboardSales(allOrders: Order[], payments: VerifiedPayment[], now = new Date()): DashboardSales {
-  const unfinished = allOrders.filter((o) => isAwaitingSitePayment(o));
-  const orders = allOrders.filter((o) => !isAwaitingSitePayment(o));
+  // An unfinished site card payment counts nowhere (not even "not paid"): Reports only.
+  const orders = withoutUnfinishedSitePayments(allOrders, payments);
   const today = periodBounds("today", now);
   const month = periodBounds("month", now);
   const paidOnRecord = new Set(payments.filter((p) => p.status === "paid").map((p) => p.orderId));
@@ -58,7 +53,6 @@ export function dashboardSales(allOrders: Order[], payments: VerifiedPayment[], 
     ordersToday: orders.filter(
       (o) => !isTestOrder(o) && operationalStatusOf(o) !== "cancelled" && within(o.createdAt, today)
     ).length,
-    unfinishedCard: sum(unfinished, (o) => Number(o.total) || 0),
   };
 }
 
@@ -76,6 +70,8 @@ export type DayPoint = { day: string; sales: number; orders: number };
  * (not cancelled, not test).
  */
 export function salesByDay(orders: Order[], payments: VerifiedPayment[], now = new Date(), days = 7): DayPoint[] {
+  // Orders placed: not an unfinished site card payment (Reports only).
+  const counted = new Set(withoutUnfinishedSitePayments(orders, payments).map((o) => o.id));
   const todayStart = jerusalemDayBounds(now).start.getTime();
   const keys: string[] = [];
   for (let i = days - 1; i >= 0; i--) {
@@ -89,7 +85,7 @@ export function salesByDay(orders: Order[], payments: VerifiedPayment[], now = n
       const point = points.get(jerusalemDayOf(paid.paidAt) ?? "");
       if (point) point.sales = round(point.sales + paid.net);
     }
-    if (!isTestOrder(order) && operationalStatusOf(order) !== "cancelled" && !isAwaitingSitePayment(order)) {
+    if (!isTestOrder(order) && operationalStatusOf(order) !== "cancelled" && counted.has(order.id)) {
       const point = points.get(jerusalemDayOf(order.createdAt) ?? "");
       if (point) point.orders += 1;
     }

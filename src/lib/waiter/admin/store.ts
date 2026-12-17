@@ -4,7 +4,7 @@ import { toIsoTimestamp } from "@/lib/dates/normalize";
 import { normalizeFulfillmentSettings, type DineInTable } from "@/lib/fulfillment/settings";
 import { awardLoyaltyPointsForOrder } from "@/lib/loyalty/order-hook";
 import { paymentLogWrite } from "@/lib/orders/admin/payment-log";
-import { isAwaitingSitePayment } from "@/lib/orders/payment-state";
+import { isUnfinishedSitePayment } from "@/lib/orders/payment-state";
 import type { Order } from "@/types";
 import { jerusalemDate, type StaffMemberDoc } from "@/lib/staff/types";
 import {
@@ -47,7 +47,7 @@ export async function listTodayTableOrders(db: Firestore, now = new Date()): Pro
     snap.docs
       // A table order paid by card on the site that the customer did not finish paying is not shown
       // (only on Admin → "Unfinished orders"); once paid it shows and prints.
-      .filter((doc) => !isAwaitingSitePayment(doc.data() as Order))
+      .filter((doc) => !isUnfinishedSitePayment(doc.data() as Order))
       .map((doc) => toWaiterOrder(toInput(doc.id, doc.data())))
   );
 }

@@ -20,7 +20,6 @@ import { OrderPrintTag } from "@/features/print-alerts/print-alerts";
 import { STAFF_POLL_VISIBLE_MS, useSeenHighlight, useStaffPolling, type WorkAlerts } from "@/features/staff/use-work-alerts";
 import type { PaidWith } from "@/lib/waiter/tables";
 import { PaymentStateBadge } from "@/components/orders/payment-state-badge";
-import { UnpaidCardDialog } from "@/components/orders/unpaid-card-dialog";
 
 /** How often "Today's orders" asks for updates while it is seen (60 s while hidden). */
 export const TODAY_POLL_MS = STAFF_POLL_VISIBLE_MS;
@@ -204,8 +203,6 @@ export function TodayOrders({
   const [error, setError] = useState<string | null>(null);
   /** The pay sheet: "paid", or "picked up" on an unpaid order (how it was settled at hand-over). */
   const [pay, setPay] = useState<{ order: StaffOrder; mode: "paid" | "picked_up" } | null>(null);
-  /** "Ready" on a site card order not paid yet: paid at the counter / prepare anyway / cancel. */
-  const [ask, setAsk] = useState<StaffOrder | null>(null);
   const known = useRef<Set<string> | null>(null);
   const { notify } = alerts;
   const { keys: flash, add: flashOrders } = useSeenHighlight(alerts.visible, 6000);
@@ -241,7 +238,7 @@ export function TodayOrders({
   const counts = useMemo(() => staffOrderCounts(work, type, stage), [work, type, stage]);
   const shown = useMemo(() => filterStaffOrders(work, type, stage), [work, type, stage]);
 
-  const send = async (order: StaffOrder, action: StaffOrder["actions"][number], paidWith?: PaidWith | "none" | "prepare") => {
+  const send = async (order: StaffOrder, action: StaffOrder["actions"][number], paidWith?: PaidWith | "none") => {
     setBusy(order.id);
     setError(null);
     // Table orders: the tables route (same rules as the tables tab). Pickup: the orders route.
@@ -251,7 +248,6 @@ export function TodayOrders({
         ? { action: "paid", orderIds: [order.id], paidWith }
         : { action: "served", orderId: order.id }
       : { action, orderId: order.id, ...(paidWith ? { paidWith } : {}) };
-    // (paidWith "prepare": "ready" on a site card order not paid — prepared anyway, logged.)
     try {
       const res = await fetch(tableOrder ? "/api/staff/tables" : "/api/staff/orders", {
         method: "POST",
@@ -275,7 +271,6 @@ export function TodayOrders({
         );
       }
       setPay(null);
-      setAsk(null);
       await load();
     } catch {
       setError(t("courier.error.generic"));
@@ -287,8 +282,6 @@ export function TodayOrders({
   const onAction = (order: StaffOrder, action: StaffOrder["actions"][number]) => {
     if (action === "paid") return setPay({ order, mode: "paid" });
     if (action === "picked_up" && !order.paid) return setPay({ order, mode: "picked_up" });
-    // A site card order not paid yet: never "ready" without a choice (the server refuses it too).
-    if (action === "ready" && order.askBeforeMoving) return setAsk(order);
     void send(order, action);
   };
 
@@ -339,16 +332,6 @@ export function TodayOrders({
             <OrderTile key={order.id} order={order} flash={flash.has(order.id)} busy={busy === order.id} onAction={(action) => onAction(order, action)} />
           ))}
         </ul>
-      )}
-
-      {ask && (
-        <UnpaidCardDialog
-          orderNumber={ask.shortNumber}
-          total={ask.total}
-          busy={busy === ask.id}
-          onCancel={() => setAsk(null)}
-          onChoose={(choice) => void send(ask, "ready", choice)}
-        />
       )}
 
       {pay && (

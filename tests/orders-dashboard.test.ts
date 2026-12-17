@@ -230,7 +230,8 @@ describe("dashboard counters", () => {
     expect(stats.cashRevenue).toBe(25);
     expect(stats.cardRevenue).toBe(0);
     expect(stats.todayRevenue).toBe(25);
-    expect(stats.deliveredToday).toBe(2);
+    // "waiting" is a site card order never paid: on no screen and in no count (Reports only).
+    expect(stats.deliveredToday).toBe(1);
   });
 
   it("shows no average when preparation did not actually start", () => {

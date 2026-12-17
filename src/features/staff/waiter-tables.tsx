@@ -323,7 +323,17 @@ function WaiterTablesInner({
       const json = (await res.json().catch(() => null)) as { ok?: boolean; code?: string } | null;
       if (!res.ok || !json?.ok) {
         const code = json?.code ?? "";
-        setError(t(code === "CANCELLED" ? "waiter.error.cancelled" : code === "ALREADY_PAID" || code === "ALREADY_SERVED" ? "waiter.error.alreadyDone" : "courier.error.generic"));
+        setError(
+          t(
+            code === "CANCELLED"
+              ? "waiter.error.cancelled"
+              : code === "UNPAID_SITE_CARD"
+                ? "staffApp.error.unpaidSiteCard"
+                : code === "ALREADY_PAID" || code === "ALREADY_SERVED"
+                  ? "waiter.error.alreadyDone"
+                  : "courier.error.generic"
+          )
+        );
       }
       setPay(null);
       await load();

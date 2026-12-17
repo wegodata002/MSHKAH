@@ -2,12 +2,11 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Order } from "@/types";
 import { PAY_COPY, payStateOf, payStateText, receiptPaymentLine } from "@/lib/orders/payment-label";
-import { isAwaitingSitePayment, shouldPrintSiteCardNow } from "@/lib/orders/payment-state";
+import { isUnfinishedSitePayment, shouldPrintSiteCardNow } from "@/lib/orders/payment-state";
 import { buildReceiptModelFromOrder } from "@/lib/print-jobs/receipt-model";
 import { kitchenTicketHtml } from "@/lib/orders/kitchen-ticket";
 import { computeOrderDashboard } from "@/lib/orders/dashboard";
 import { decidePickup, newStaffOrders, staffWorkOrders, toStaffOrder, workIds } from "@/lib/staff/today-orders";
-import { UnpaidCardDialog } from "@/components/orders/unpaid-card-dialog";
 import { PaymentStateBadge } from "@/components/orders/payment-state-badge";
 
 vi.mock("@/components/providers/locale-provider", () => {
@@ -94,13 +93,16 @@ describe("one payment state, same words everywhere", () => {
   });
 });
 
-describe("waiting for payment on the site", () => {
-  it("only a received site card order not paid and not prepared anyway", () => {
-    expect(isAwaitingSitePayment(siteCard)).toBe(true);
-    expect(isAwaitingSitePayment({ ...siteCard, preparedUnpaid: true })).toBe(false);
-    expect(isAwaitingSitePayment({ ...siteCard, paymentStatus: "paid" })).toBe(false);
-    expect(isAwaitingSitePayment({ ...siteCard, status: "preparing" })).toBe(false);
-    expect(isAwaitingSitePayment(cashPickup)).toBe(false);
+describe("a site card order never paid", () => {
+  it("whatever its status (cancelled too), until paid; older 'prepared anyway' orders stay work", () => {
+    expect(isUnfinishedSitePayment(siteCard)).toBe(true);
+    expect(isUnfinishedSitePayment({ ...siteCard, status: "preparing" })).toBe(true);
+    expect(isUnfinishedSitePayment({ ...siteCard, status: "cancelled" })).toBe(true);
+    expect(isUnfinishedSitePayment({ ...siteCard, paymentStatus: "failed" })).toBe(true);
+    expect(isUnfinishedSitePayment({ ...siteCard, paymentStatus: "paid" })).toBe(false);
+    expect(isUnfinishedSitePayment({ ...siteCard, preparedUnpaid: true })).toBe(false);
+    expect(isUnfinishedSitePayment({ ...siteCard, isTestOrder: true })).toBe(false);
+    expect(isUnfinishedSitePayment(cashPickup)).toBe(false);
   });
 
   it("dashboard stage counts leave it out", () => {
@@ -112,7 +114,6 @@ describe("waiting for payment on the site", () => {
     const a = toStaffOrder(siteCard as never)!;
     const b = toStaffOrder(cashPickup as never)!;
     expect(a.awaitingSitePayment).toBe(true);
-    expect(a.payState).toEqual({ kind: "siteCard" });
     expect(staffWorkOrders([a, b]).map((o) => o.id)).toEqual(["cash1"]);
     expect([...workIds([a, b])]).toEqual(["cash1"]);
     expect(newStaffOrders(new Set(), [a, b]).map((o) => o.id)).toEqual(["cash1"]);
@@ -121,48 +122,34 @@ describe("waiting for payment on the site", () => {
     expect(newStaffOrders(workIds([a, b]), [paid, b]).map((o) => o.id)).toEqual(["site1"]);
   });
 
-  it("server: 'ready' needs an answer — paid at the counter, or prepare anyway (logged, printed)", () => {
+  it("server: 'ready' / 'picked up' only with a counter payment — no 'prepare anyway', no 'without payment'", () => {
     expect(decidePickup(siteCard as never, "ready", "רנא")).toMatchObject({ ok: false, code: "UNPAID_SITE_CARD" });
+    expect(decidePickup(siteCard as never, "ready", "רנא", "none")).toMatchObject({ ok: false, code: "UNPAID_SITE_CARD" });
+    expect(decidePickup(siteCard as never, "ready", "רנא", "prepare" as never)).toMatchObject({ ok: false, code: "UNPAID_SITE_CARD" });
     expect(decidePickup(siteCard as never, "ready", "רנא", "card")).toMatchObject({
       ok: true,
       paid: true,
       print: true,
       patch: { status: "ready", paymentStatus: "paid", paidVia: "counter_card" },
     });
-    expect(decidePickup(siteCard as never, "ready", "רנא", "prepare")).toMatchObject({
-      ok: true,
-      paid: false,
-      print: true,
-      patch: { status: "ready", preparedUnpaid: true },
-      log: { action: "prepare_unpaid", by: "רנא" },
-    });
-    // Prepared anyway already: no second question.
+    const ready = { ...siteCard, status: "ready" };
+    expect(decidePickup(ready as never, "picked_up", "רנא", "none")).toMatchObject({ ok: false, code: "UNPAID_SITE_CARD" });
+    expect(decidePickup(ready as never, "picked_up", "רנא", "cash")).toMatchObject({ ok: true, paid: true });
+    // An older order prepared anyway: ordinary work.
     expect(decidePickup({ ...siteCard, preparedUnpaid: true } as never, "ready", "רנא")).toMatchObject({ ok: true });
     // A cash order: as before.
     expect(decidePickup(cashPickup as never, "ready", "רנא")).toMatchObject({ ok: true });
   });
 
-  it("prints when it becomes work: paid at the counter, or prepared anyway — not when paid on the site", () => {
+  it("prints when paid at the counter instead — never while not paid, not when paid on the site", () => {
     expect(shouldPrintSiteCardNow(siteCard)).toBe(false);
-    expect(shouldPrintSiteCardNow({ ...siteCard, preparedUnpaid: true })).toBe(true);
+    expect(shouldPrintSiteCardNow({ ...siteCard, preparedUnpaid: true } as never)).toBe(false);
     expect(shouldPrintSiteCardNow({ ...siteCard, paymentStatus: "paid", paidInsteadOfCard: true })).toBe(true);
     expect(shouldPrintSiteCardNow({ ...siteCard, paymentStatus: "paid" })).toBe(false); // HYP prints it
-    expect(shouldPrintSiteCardNow({ ...siteCard, preparedUnpaid: true, status: "cancelled" })).toBe(false);
-    expect(shouldPrintSiteCardNow({ ...cashPickup, preparedUnpaid: true })).toBe(false);
+    expect(shouldPrintSiteCardNow({ ...siteCard, paymentStatus: "paid", paidInsteadOfCard: true, status: "cancelled" })).toBe(false);
   });
-});
 
-describe("the question before moving it", () => {
-  it("offers cash / card at the counter, prepare anyway, cancel", () => {
-    const onChoose = vi.fn();
-    const onCancel = vi.fn();
-    render(<UnpaidCardDialog orderNumber="K3X9" total={45} busy={false} onChoose={onChoose} onCancel={onCancel} />);
-    expect(document.querySelector("[data-unpaid-card-dialog]")).not.toBeNull();
-    fireEvent.click(document.querySelector("[data-choice='prepare']")!);
-    expect(onChoose).toHaveBeenCalledWith("prepare");
-    fireEvent.click(document.querySelector("[data-choice='cash']")!);
-    expect(onChoose).toHaveBeenCalledWith("cash");
-    fireEvent.click(screen.getByText(PAY_COPY.he.ask.cancel));
-    expect(onCancel).toHaveBeenCalled();
+  it("'prepare anyway' is gone from the texts", () => {
+    for (const locale of ["he", "ar", "en"] as const) expect(Object.keys(PAY_COPY[locale].ask).sort()).toEqual(["paidCard", "paidCash"]);
   });
 });

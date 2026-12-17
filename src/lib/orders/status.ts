@@ -21,8 +21,6 @@ const RECEIVED_ALIASES = new Set([
   "accepted",
   "open",
 ]);
-/** The stored values that mean "received" (for a narrow Firestore `in` query). */
-export const RECEIVED_STORED_VALUES: readonly string[] = [...RECEIVED_ALIASES];
 const PREPARING_ALIASES = new Set([
   "preparing",
   "in_progress",

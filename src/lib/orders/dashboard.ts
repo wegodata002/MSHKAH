@@ -6,7 +6,7 @@ import {
   type OperationalOrderStatus,
 } from "@/lib/orders/status";
 import { jerusalemPeriodBounds, minutesBetween, parseTimestamp, type OrderStatsPeriod } from "@/lib/orders/time";
-import { isCardMethod, isUnpaidOrder, isAwaitingSitePayment } from "@/lib/orders/payment-state";
+import { isCardMethod, isUnpaidOrder, withoutUnfinishedSitePayments } from "@/lib/orders/payment-state";
 import { isOverdueOrder } from "@/lib/orders/overdue";
 
 export type { OrderStatsPeriod };
@@ -38,7 +38,7 @@ export type OrderDashboardStats = {
   pendingRevenue: number;
   /** Number of orders behind pendingRevenue. */
   pendingCount: number;
-  /** pendingRevenue split: cash / pay at pickup, and site card orders prepared anyway (still to collect). */
+  /** pendingRevenue split: cash / pay at pickup, and card (site) orders still to collect. */
   pendingCash: { amount: number; count: number };
   pendingCard: { amount: number; count: number };
   averagePrepMinutes: number | null;
@@ -176,16 +176,15 @@ export function computeOrderDashboard(
   const listMode = options?.bounds !== undefined;
   const bounds: StatsBounds = listMode ? (options?.bounds ?? null) : periodBounds(options?.period ?? "today", now);
   const payments = options?.payments === undefined ? [] : options.payments;
-  const business = uniqueOrders(orders).filter((order) => !isTestOrder(order));
-  // A site card order still waiting for the customer to pay is not work yet (kept apart in the list).
-  const work = business.filter((order) => !isAwaitingSitePayment(order));
+  // An unfinished site card payment (never paid, no payment record) is not business: no count, revenue or "awaiting" (Reports only).
+  const business = withoutUnfinishedSitePayments(uniqueOrders(orders).filter((order) => !isTestOrder(order)), payments);
   const open = (order: Order) => operationalStatusOf(order) !== "cancelled";
 
   // Live operational counters: how many orders are in each active stage right now.
   // They do not depend on the selected period, so they always match the list a card filters to.
   // With the list's date: only orders placed in it.
   const countCurrent = (status: OperationalOrderStatus) =>
-    work.filter((order) => operationalStatusOf(order) === status && (!listMode || within(order.createdAt, bounds))).length;
+    business.filter((order) => operationalStatusOf(order) === status && (!listMode || within(order.createdAt, bounds))).length;
   const received = countCurrent("received");
   const preparing = countCurrent("preparing");
   const ready = countCurrent("ready");
@@ -198,7 +197,7 @@ export function computeOrderDashboard(
     return bounds === null;
   }).length;
 
-  const overdue = work.filter((order) => isActiveOrder(order) && isOverdueOrder(order, now.getTime())).length;
+  const overdue = business.filter((order) => isActiveOrder(order) && isOverdueOrder(order, now.getTime())).length;
 
   const paymentsKnown = payments !== null;
   let cashRevenue: number | null = paymentsKnown ? 0 : null;
@@ -214,10 +213,9 @@ export function computeOrderDashboard(
     }
   }
 
-  // Every order not paid yet (cash to collect, card orders prepared anyway). A site card order the customer
-  // did not finish paying is apart (Admin → "Unfinished orders"), not here.
+  // Every order not paid yet: cash to collect (and older site card orders someone chose to prepare anyway).
   const paidOnRecord = new Set((payments ?? []).filter((p) => p.status === "paid").map((p) => p.orderId));
-  const pendingOrders = work.filter(
+  const pendingOrders = business.filter(
     (order) => isUnpaidOrder(order) && !paidOnRecord.has(order.id) && within(order.createdAt, bounds)
   );
   const sumOf = (list: Order[]) => roundMoney(list.reduce((sum, order) => sum + (Number(order.total) || 0), 0));

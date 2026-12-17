@@ -13,7 +13,6 @@ import {
   Camera,
   Clock,
   ChevronRight,
-  CreditCard,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -51,35 +50,12 @@ import { subscribeToPaymentFacts } from "@/services/orderService";
 import type { VerifiedPayment } from "@/lib/orders/dashboard";
 import { dashboardSales, paidMonthSales, salesByDay } from "@/lib/orders/sales-summary";
 import { ordersQuery, type OrdersLink } from "@/lib/orders/orders-link";
-import { isAwaitingSitePayment, isUnpaidOrder } from "@/lib/orders/payment-state";
+import { isUnpaidOrder, withoutUnfinishedSitePayments } from "@/lib/orders/payment-state";
 import { PAY_COPY, PAY_TONE, payLocale, payStateOf } from "@/lib/orders/payment-label";
 import { adminKpiLine } from "./components/admin-styles";
 import { cn } from "@/lib/utils";
 import type { OrderStatus } from "@/types";
 
-
-/**
- * "Unfinished card payments: N" — site card orders the customer did not finish paying, kept out of
- * every card above; one red line to Admin → "Unfinished orders" (nothing when there are none).
- */
-export function UnfinishedCardLine({ href, count, amount }: { href: string; count: number; amount: number }) {
-  const t = useT();
-  if (count <= 0) return null;
-  return (
-    <Link
-      href={href}
-      data-unfinished-line={count}
-      className="flex items-center gap-3 rounded-2xl border-2 border-red-300 bg-red-50 px-4 py-3 text-sm font-bold text-red-800 transition-colors hover:bg-red-100 dark:border-red-400/40 dark:bg-red-500/10 dark:text-red-200 dark:hover:bg-red-500/20"
-    >
-      <CreditCard className="h-5 w-5 shrink-0" aria-hidden />
-      <span className="min-w-0 flex-1">
-        {t("admin.unfinished.dashboardLine").replace("{count}", String(count))}
-        <span className="ms-2 font-medium tabular-nums opacity-80">· {displayPrice(amount)}</span>
-      </span>
-      <ChevronRight className="h-5 w-5 shrink-0 rtl:-scale-x-100" aria-hidden />
-    </Link>
-  );
-}
 
 export function AdminDashboard() {
   const t = useT();
@@ -93,20 +69,18 @@ export function AdminDashboard() {
   const { categories, loading: categoriesLoading } = useAllCategories();
   const { customers, loading: customersLoading } = useCustomers();
   const { orders: allOrders, loading: ordersLoading } = useOrders();
-  // A site card order the customer did not finish paying is not counted or listed here (only the
-  // red line to Admin → "Unfinished orders").
-  const orders = useMemo(() => allOrders.filter((o) => !isAwaitingSitePayment(o)), [allOrders]);
-
   const loading = productsLoading || customersLoading || ordersLoading || categoriesLoading;
 
   // Payment records (refunds, card payments): the same source as Admin → Orders "Revenue · paid".
   const [payments, setPayments] = useState<VerifiedPayment[]>([]);
   useEffect(() => subscribeToPaymentFacts(setPayments, () => setPayments([])), []);
+  // An unfinished site card payment is not counted or listed anywhere here (Reports only).
+  const orders = useMemo(() => withoutUnfinishedSitePayments(allOrders, payments), [allOrders, payments]);
 
   const { locale } = useLocale();
   const metrics = useMemo(() => {
     const now = new Date();
-    const sales = dashboardSales(allOrders, payments, now);
+    const sales = dashboardSales(orders, payments, now);
     const dayFormat = new Intl.DateTimeFormat(locale === "ar" ? "ar-u-nu-latn" : locale === "en" ? "en-GB" : "he-IL", {
       weekday: "short",
       timeZone: "UTC",
@@ -139,7 +113,7 @@ export function AdminDashboard() {
       popularProducts: popularProducts.length ? popularProducts : [{ name: "—", count: 0 }],
       topCategories: topCategories.length ? topCategories : [{ name: "—", count: 0 }],
     };
-  }, [allOrders, orders, payments, products, categories, nameOf, locale]);
+  }, [orders, payments, products, categories, nameOf, locale]);
 
   const statusLabel = (status: OrderStatus) => t(`admin.status.${status}`);
   const fill = (key: string, values: Record<string, string | number>) =>
@@ -249,10 +223,6 @@ export function AdminDashboard() {
           <AdminKpiCard key={key} data-kpi={key} {...card} loading={loading} index={i} />
         ))}
       </div>
-
-      {!loading && (
-        <UnfinishedCardLine href={adminPath("unfinished-orders")} count={metrics.sales.unfinishedCard.count} amount={metrics.sales.unfinishedCard.amount} />
-      )}
 
       <AdminCard
         title={t("admin.dashboard.recentOrders")}

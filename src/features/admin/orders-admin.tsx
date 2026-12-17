@@ -8,8 +8,7 @@ import { useAdminPath } from "@/hooks/useAdminPath";
 import { useOrders } from "@/hooks/useOrders";
 import { useClubMembers } from "@/hooks/useClubMembers";
 import { updateOrderStatus } from "@/services";
-import { logDeliveredUnpaid, markOrderCounterPaid, markOrderOutForDelivery, markOrderPreparedUnpaid, subscribeToPaymentFacts } from "@/services/orderService";
-import { UnpaidCardDialog, type UnpaidCardChoice } from "@/components/orders/unpaid-card-dialog";
+import { logDeliveredUnpaid, markOrderCounterPaid, markOrderOutForDelivery, subscribeToPaymentFacts } from "@/services/orderService";
 import { useAuth } from "@/components/providers/auth-provider";
 import { OrderItemExtrasDialog } from "@/features/admin/orders/order-item-extras-dialog";
 import { OrderCard } from "@/features/admin/orders/order-card";
@@ -17,7 +16,7 @@ import type { CourierOption } from "@/features/admin/orders/order-courier-picker
 import { CancelOrderDialog } from "@/features/admin/orders/cancel-order-dialog";
 import { PaymentReceivedDialog } from "@/features/admin/orders/payment-received-dialog";
 import { dateFilterLabel } from "@/features/admin/orders/order-date-picker";
-import { isAwaitingSitePayment, isCardMethod, isUnpaidCardOrder, isUnpaidOrder, type CounterPaidWith } from "@/lib/orders/payment-state";
+import { isCardMethod, isUnpaidOrder, withoutUnfinishedSitePayments, type CounterPaidWith } from "@/lib/orders/payment-state";
 import { PermanentDeleteOrderDialog } from "@/features/admin/orders/permanent-delete-dialog";
 import { isAdminRole } from "@/lib/auth/roles";
 import { KitchenView } from "@/features/admin/orders/kitchen-view";
@@ -86,9 +85,6 @@ function OrdersAdminInner() {
   const { user } = useAuth();
   const authFetch = useAuthFetch();
   const { orders: allOrders, loading, error } = useOrders();
-  // A site card order the customer did not finish paying is not here at all (no tab, count, card or
-  // kitchen): it lives on Admin → "Unfinished orders" until it is paid, prepared anyway or cancelled.
-  const orders = useMemo(() => allOrders.filter((order) => !isAwaitingSitePayment(order)), [allOrders]);
   const { byEmail: clubMembersByEmail } = useClubMembers();
   const [tab, setTab] = useState<OrdersTab>("active");
   const [searchInput, setSearchInput] = useState("");
@@ -96,6 +92,9 @@ function OrdersAdminInner() {
   const [dateFilter, setDateFilter] = useState<OrderDateFilter>({ kind: "today" });
   const [payments, setPayments] = useState<VerifiedPayment[] | null>(null);
   const [paymentsError, setPaymentsError] = useState<string | null>(null);
+  // A site card order never paid is not here at all (no tab, count, card, revenue or kitchen): it is
+  // only in Admin → Reports → "Unfinished payment attempts" until it is paid (then it shows and prints).
+  const orders = useMemo(() => withoutUnfinishedSitePayments(allOrders, payments), [allOrders, payments]);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [now, setNow] = useState(() => Date.now());
   const [paymentFilter, setPaymentFilter] = useState<OrderPaymentFilter>("all");
@@ -251,12 +250,6 @@ function OrdersAdminInner() {
   // in the search, opened, and scrolled to.
   useEffect(() => {
     if (!focusOrderId || focusedOrder.current || loading) return;
-    // An unfinished site card order is on its own page: open it there.
-    if (allOrders.some((o) => o.id === focusOrderId && isAwaitingSitePayment(o))) {
-      focusedOrder.current = true;
-      window.location.replace(`${adminPath("unfinished-orders")}?order=${encodeURIComponent(focusOrderId)}`);
-      return;
-    }
     const order = orders.find((o) => o.id === focusOrderId);
     if (!order) return;
     focusedOrder.current = true;
@@ -270,7 +263,7 @@ function OrdersAdminInner() {
     setSearch(order.orderNumber.trim().toLocaleLowerCase());
     setExpanded(order.id);
     window.setTimeout(() => document.querySelector(`[data-admin-order="${CSS.escape(order.id)}"]`)?.scrollIntoView({ block: "center" }), 400);
-  }, [adminPath, allOrders, focusOrderId, loading, orders]);
+  }, [focusOrderId, loading, orders]);
 
   // Date bounds (Israel time, by when the order was placed); the day changes with `now`.
   const today = jerusalemToday(new Date(now));
@@ -315,8 +308,6 @@ function OrdersAdminInner() {
     return effectiveOrders.filter((order) => isActiveOrder(order) && !matchesOrderDate(order, dateBounds)).length;
   }, [dateBounds, effectiveOrders, tab]);
 
-  /** Moving on a site card order not paid yet: asked first (paid at the counter / prepare anyway / cancel). */
-  const [unpaidAsk, setUnpaidAsk] = useState<{ order: Order; status: OrderStatus } | null>(null);
 
   // "Show more": 20 orders at a time; any filter / search / tab change starts again from 20.
   const listKey = [tab, statusFilter, paymentFilter, typeFilter, enteredByFilter, JSON.stringify(dateFilter), search].join("|");
@@ -382,33 +373,13 @@ function OrdersAdminInner() {
     void clientAdminFetch("/api/admin/orders/print-new", { orderId: order.id }).catch(() => undefined);
   };
 
-  /** The answer to "Card on the site — not paid": pay at the counter or prepare anyway, then move it on. */
-  const answerUnpaidCard = async (choice: UnpaidCardChoice) => {
-    const ask = unpaidAsk;
-    if (!ask) return;
-    setUnpaidAsk(null);
-    if (choice === "prepare") {
-      const marked = await markOrderPreparedUnpaid(ask.order, actor);
-      if (!marked.success) {
-        pushToast(t("admin.orders.statusError"), "error");
-        return;
-      }
-      printSiteCardNow(ask.order);
-    } else if (!(await recordPayment(ask.order, choice))) return;
-    void changeStatus(ask.order, ask.status);
-  };
-
   /** Status change from a card / kitchen view: cancel opens its dialog, an unpaid delivery asks how it was paid first. */
   const requestStatus = (order: Order, status: OrderStatus) => {
     if (status === "cancelled") {
       setCancelOrder(order);
       return;
     }
-    // "Card on the site — not paid, don't prepare": preparing / ready only after a choice.
-    if ((status === "preparing" || status === "ready") && isUnpaidCardOrder(order) && order.preparedUnpaid !== true) {
-      setUnpaidAsk({ order, status });
-      return;
-    }
+    // (A site card order never paid is not on this page; updateOrderStatus refuses to move one on.)
     if (status === "delivered" && isUnpaidOrder(order)) {
       setPaymentAsk(order);
       return;
@@ -814,14 +785,6 @@ function OrdersAdminInner() {
           });
         }}
       />
-      {unpaidAsk && (
-        <UnpaidCardDialog
-          orderNumber={unpaidAsk.order.orderNumber}
-          total={unpaidAsk.order.total}
-          onCancel={() => setUnpaidAsk(null)}
-          onChoose={(choice) => void answerUnpaidCard(choice)}
-        />
-      )}
       <PermanentDeleteOrderDialog
         order={deleteOrder}
         open={deleteOrder != null}
