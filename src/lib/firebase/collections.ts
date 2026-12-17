@@ -77,6 +77,8 @@ export const COLLECTIONS = {
   loyaltyCoffeeLedger: "loyaltyCoffeeLedger",
   /** Couriers and waiters who sign in with a personal 4-digit code (server only; no client rule). */
   staffMembers: "staffMembers",
+  /** Admin → Orders → "Close ready orders": one document per close — who, when, how many (server only). */
+  orderDayCloses: "orderDayCloses",
   /** Admin → Sales: one document per sale (server only; no client rule). Copied onto `products.sales`. */
   sales: "sales",
   /** Admin → Sales → Bundles: one document per bundle (server only; no client rule). Read by the menu through /api/catalog/bundles. */
