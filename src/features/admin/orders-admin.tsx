@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDeepLinkParams } from "@/hooks/useDeepLinkParams";
-import { BadgeCheck, ChefHat, Inbox, PackageCheck, Timer, Wallet } from "lucide-react";
+import { BadgeCheck, CheckCheck, ChefHat, Inbox, PackageCheck, Timer, Wallet } from "lucide-react";
+import { CloseReadyDialog, DeliveredTooDialog } from "@/features/admin/orders/close-ready-dialog";
+import { shouldAskDeliveredAfterPaid } from "@/lib/orders/close-ready";
 import { BackLink } from "@/components/layout/back-link";
 import { useAdminPath } from "@/hooks/useAdminPath";
 import { useOrders } from "@/hooks/useOrders";
@@ -118,6 +120,10 @@ function OrdersAdminInner() {
   const [deleteOrder, setDeleteOrder] = useState<Order | null>(null);
   /** Unpaid order (cash, or a card payment not finished) being marked "delivered". */
   const [paymentAsk, setPaymentAsk] = useState<Order | null>(null);
+  /** "Mark delivered too?" after "Paid" on a ready table / pickup order. */
+  const [deliveredToo, setDeliveredToo] = useState<Order | null>(null);
+  /** "Close ready orders" (the admin only). */
+  const [closeReadyOpen, setCloseReadyOpen] = useState(false);
   const [kitchenOpen, setKitchenOpen] = useState(false);
   const [toasts, setToasts] = useState<AdminToast[]>([]);
   const [extrasDialog, setExtrasDialog] = useState<{ order: Order; itemIndex: number } | null>(null);
@@ -357,8 +363,13 @@ function OrdersAdminInner() {
   };
 
   const actor = user?.email ?? user?.uid ?? "admin";
-  const recordPayment = async (order: Order, paidWith: CounterPaidWith) => {
+  /**
+   * "Paid" at the counter. From the order card (`askDelivered`), a table / pickup order that is already
+   * ready then asks "Mark delivered too?".
+   */
+  const recordPayment = async (order: Order, paidWith: CounterPaidWith, options?: { askDelivered?: boolean }) => {
     const result = await markOrderCounterPaid(order.id, actor, paidWith);
+    if (result.success && options?.askDelivered && shouldAskDeliveredAfterPaid(order)) setDeliveredToo(order);
     // Club points for a cash / courier order once it is paid (the server checks the order is paid;
     // a failure here never affects the payment itself).
     if (result.success) void clientAdminFetch("/api/admin/club/award-order", { orderId: order.id }).catch(() => undefined);
@@ -455,10 +466,18 @@ function OrdersAdminInner() {
         title={t("admin.orders.title")}
         subtitle={t("admin.orders.operationsSubtitle")}
         actions={
-          <Button variant="turquoise" onClick={() => setKitchenOpen(true)}>
-            <ChefHat className="h-4 w-4" />
-            {t("admin.orders.kitchenView")}
-          </Button>
+          <>
+            {user && isAdminRole(user.role) && (
+              <Button variant="outline" onClick={() => setCloseReadyOpen(true)} data-close-ready-open>
+                <CheckCheck className="h-4 w-4" />
+                {t("admin.closeReady.button")}
+              </Button>
+            )}
+            <Button variant="turquoise" onClick={() => setKitchenOpen(true)}>
+              <ChefHat className="h-4 w-4" />
+              {t("admin.orders.kitchenView")}
+            </Button>
+          </>
         }
       />
 
@@ -732,7 +751,7 @@ function OrdersAdminInner() {
               now={now}
               onToggle={() => setExpanded((current) => (current === order.id ? null : order.id))}
               onStatusChange={(status) => requestStatus(order, status)}
-              onMarkPaid={isUnpaidOrder(order) ? (paidWith) => void recordPayment(order, paidWith) : undefined}
+              onMarkPaid={isUnpaidOrder(order) ? (paidWith) => void recordPayment(order, paidWith, { askDelivered: true }) : undefined}
               couriers={couriers}
               courierSaving={courierSavingId === order.id}
               onAssignCourier={order.orderType === "delivery" ? (courierId) => void assignCourier(order, courierId) : undefined}
@@ -809,6 +828,28 @@ function OrdersAdminInner() {
           });
         }}
       />
+      <DeliveredTooDialog
+        order={deliveredToo}
+        onAnswer={(yes) => {
+          const order = deliveredToo;
+          setDeliveredToo(null);
+          if (yes && order) void changeStatus(order, "delivered");
+        }}
+      />
+      {user && isAdminRole(user.role) && (
+        <CloseReadyDialog
+          open={closeReadyOpen}
+          onClose={() => setCloseReadyOpen(false)}
+          onClosed={({ closed, skipped }) => {
+            setCloseReadyOpen(false);
+            pushToast(
+              skipped > 0
+                ? t("admin.closeReady.partial").replace("{count}", String(closed)).replace("{skipped}", String(skipped))
+                : t("admin.closeReady.done").replace("{count}", String(closed))
+            );
+          }}
+        />
+      )}
       <PermanentDeleteOrderDialog
         order={deleteOrder}
         open={deleteOrder != null}
