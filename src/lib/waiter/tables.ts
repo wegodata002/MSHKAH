@@ -24,6 +24,8 @@ export type WaiterOrder = {
   servedBy: string | null;
   servedAt: string | null;
   paidBy: string | null;
+  /** When it became ready (ISO), for the "ready for 10 minutes" reminder. */
+  readyAt: string | null;
   /** Entered by a waiter for the guest ("רנא" / "רנא · טאבלט בר"); null when the guest ordered. */
   createdBy: string | null;
   createdAt: string;
@@ -96,6 +98,7 @@ export function toWaiterOrder(order: WaiterOrderInput): WaiterOrder {
     servedBy: order.servedBy?.trim() || null,
     servedAt: order.deliveredAt ?? null,
     paidBy: paid ? order.paidBy?.trim() || null : null,
+    readyAt: order.readyAt ?? null,
     createdBy: order.createdBy?.trim() || null,
     createdAt: order.createdAt ?? "",
   };
@@ -171,6 +174,22 @@ export function decidePaid(order: WaiterOrderInput, paidWith: PaidWith, actor: s
   const insteadOfCard = isCardOnline(order);
   if (insteadOfCard) patch.paidInsteadOfCard = true;
   return { ok: true, patch, paid: true, log: counterPaymentLog(order, insteadOfCard, actor, paidVia) };
+}
+
+export type ServedPaidDecision = WaiterDecision | { ok: false; code: "PAYMENT_REQUIRED" };
+
+/**
+ * "Served & paid" in one tap: served (as "Served") and, when not paid yet, paid at the table (cash /
+ * card — needed then). Already paid (card on the site, paid earlier): served only.
+ */
+export function decideServedAndPaid(order: WaiterOrderInput, paidWith: PaidWith | null, actor: string): ServedPaidDecision {
+  const served = decideServed(order, actor);
+  if (!served.ok) return served;
+  if ((order.paymentStatus ?? "pending") === "paid") return served;
+  if (!paidWith) return { ok: false, code: "PAYMENT_REQUIRED" };
+  const paid = decidePaid(order, paidWith, actor);
+  if (!paid.ok) return paid;
+  return { ok: true, patch: { ...served.patch, ...paid.patch }, paid: true, log: paid.log };
 }
 
 /** Who did it, as saved on the order: "רנא", or "רנא · טאבלט בר" from the fixed tablet. */

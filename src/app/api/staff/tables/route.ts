@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { actorFor, readWaiterContext } from "@/lib/waiter/admin/context";
-import { listTodayTableOrders, loadTables, markPaid, markServed } from "@/lib/waiter/admin/store";
+import { listTodayTableOrders, loadTables, markPaid, markServed, markServedAndPaid } from "@/lib/waiter/admin/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,7 +34,8 @@ export async function GET(request: NextRequest) {
 }
 
 /**
- * POST { action: "served", orderId } or { action: "paid", orderIds, paidWith: "cash" | "card" }.
+ * POST { action: "served", orderId }, { action: "served_paid", orderId, paidWith?: "cash" | "card" }
+ * (served & paid in one tap; paidWith needed when not paid yet) or { action: "paid", orderIds, paidWith: "cash" | "card" }.
  * Recorded under the device's name.
  */
 export async function POST(request: NextRequest) {
@@ -49,6 +50,19 @@ export async function POST(request: NextRequest) {
 
     if (body?.action === "served" && typeof body.orderId === "string" && ID.test(body.orderId)) {
       const result = await markServed(db, { orderId: body.orderId, actor });
+      return NextResponse.json(result, { status: result.ok ? 200 : 409, headers: NO_STORE });
+    }
+    if (
+      body?.action === "served_paid" &&
+      typeof body.orderId === "string" &&
+      ID.test(body.orderId) &&
+      (body.paidWith === undefined || body.paidWith === "cash" || body.paidWith === "card")
+    ) {
+      const result = await markServedAndPaid(db, {
+        orderId: body.orderId,
+        paidWith: body.paidWith === "cash" || body.paidWith === "card" ? body.paidWith : null,
+        actor,
+      });
       return NextResponse.json(result, { status: result.ok ? 200 : 409, headers: NO_STORE });
     }
     if (

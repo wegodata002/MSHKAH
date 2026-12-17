@@ -634,6 +634,30 @@ function OrdersAdminInner() {
           <KpiChevron />
         </button>
       )}
+      {/* Ready, not late: a pickup waiting for its customer, or done but nobody tapped it (neutral). */}
+      {stats.waitingToClose > 0 && !statsUnavailable && (
+        <button
+          type="button"
+          aria-pressed={statusFilter === "waiting"}
+          className={cn(
+            "mt-3 ms-2 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm font-medium text-coffee/80 transition hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-white/10",
+            statusFilter === "waiting" && "bg-stone-100 ring-1 ring-stone-400/60 dark:bg-white/10"
+          )}
+          data-kpi="waiting"
+          onClick={() => {
+            if (statusFilter === "waiting") {
+              setStatusFilter("all");
+              return;
+            }
+            setTab("active");
+            setDateFilter({ kind: "all" });
+            setStatusFilter("waiting");
+          }}
+        >
+          {t("admin.orders.waitingToClose")}: {stats.waitingToClose}
+          <KpiChevron />
+        </button>
+      )}
 
       <div className="mt-5 flex gap-2 border-b border-beige-dark/20 dark:border-white/10">
         {(["active", "history", "all"] as const).map((value) => (

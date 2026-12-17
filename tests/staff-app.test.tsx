@@ -68,19 +68,25 @@ describe("today's orders as the staff see them", () => {
     expect(stage({ status: "cancelled" })).toBe("cancelled");
   });
 
-  it("actions: table served / paid; pickup ready → picked up, paid; delivery none", () => {
+  it("actions: table served & paid / served / paid; pickup picked up from any stage, ready, paid; delivery out / delivered", () => {
     const a = (o: Partial<import("@/lib/staff/today-orders").StaffOrder>) =>
       lib.staffActions({ type: "pickup", stage: "new", paid: false, awaitingOnlinePayment: false, ...o });
-    expect(a({ type: "dine_in", stage: "ready" })).toEqual(["served", "paid"]);
+    // fix/staff-one-tap-status: one tap first.
+    expect(a({ type: "dine_in", stage: "ready" })).toEqual(["served_paid", "served", "paid"]);
+    expect(a({ type: "dine_in", stage: "ready", paid: true })).toEqual(["served"]);
+    expect(a({ type: "dine_in", stage: "done" })).toEqual(["paid"]);
     expect(a({ type: "dine_in", stage: "done", paid: true })).toEqual([]);
-    expect(a({ stage: "new" })).toEqual(["ready", "paid"]);
-    expect(a({ stage: "preparing", paid: true })).toEqual(["ready"]);
+    expect(a({ stage: "new" })).toEqual(["picked_up", "ready", "paid"]);
+    expect(a({ stage: "preparing", paid: true })).toEqual(["picked_up", "ready"]);
     expect(a({ stage: "ready" })).toEqual(["picked_up", "paid"]);
     expect(a({ stage: "done" })).toEqual(["paid"]);
     // fix/dashboard-revenue: a card payment not finished on the site can be paid at the counter instead.
     expect(a({ stage: "ready", awaitingOnlinePayment: true })).toEqual(["picked_up", "paid"]);
     expect(a({ stage: "cancelled" })).toEqual([]);
-    for (const stage of ["new", "preparing", "ready", "out", "done"] as const) expect(a({ type: "delivery", stage })).toEqual([]);
+    for (const stage of ["new", "preparing", "ready"] as const) expect(a({ type: "delivery", stage })).toEqual(["out", "delivered"]);
+    expect(a({ type: "delivery", stage: "out" })).toEqual(["delivered"]);
+    expect(a({ type: "delivery", stage: "done" })).toEqual([]);
+    expect(a({ type: "delivery", stage: "cancelled" })).toEqual([]);
   });
 
   it("paid at the counter by card shows as card; a card order not paid yet is 'waiting for online payment'", () => {
@@ -126,9 +132,13 @@ describe("today's orders as the staff see them", () => {
 });
 
 describe("pickup actions (server decides)", () => {
-  it("ready, then picked up; picked up needs ready first", () => {
+  it("ready, then picked up; picked up straight from the kitchen fills in the ready time", () => {
     expect(lib.decidePickup(pickup(), "ready", "אייפד בר")).toMatchObject({ ok: true, patch: { status: "ready", readyAt: "now", readyBy: "אייפד בר" } });
-    expect(lib.decidePickup(pickup(), "picked_up", "אייפד בר")).toEqual({ ok: false, code: "NOT_READY" });
+    expect(lib.decidePickup(pickup({ paymentStatus: "paid" }), "picked_up", "אייפד בר")).toEqual({
+      ok: true,
+      paid: false,
+      patch: { status: "delivered", deliveredAt: "now", completedAt: "now", pickedUpBy: "אייפד בר", readyAt: "now" },
+    });
     expect(lib.decidePickup(pickup({ status: "ready", readyAt: NOW }), "picked_up", "אייפד בר")).toEqual({
       ok: true,
       paid: false,
@@ -218,14 +228,16 @@ describe("server: today's orders and pickup actions", () => {
     expect(refused.updates).toEqual([]);
   });
 
-  it("the route: a joined device only (staff QR cookie), pickup actions only, delivery never changed", () => {
+  it("the route: a joined device only (staff QR cookie); pickup actions, and delivery out / delivered only", () => {
     const route = read("src/app/api/staff/orders/route.ts");
     expect(route.match(/readWaiterContext\(db, request\)/g)).toHaveLength(2);
-    expect(route).toContain('(action === "picked_up" && (paidWith === undefined || paidWith === "cash" || paidWith === "card" || paidWith === "none"))');
+    expect(route).toContain('(action === "picked_up" && (counterOrNone || paidWith === "none"))');
     expect(route).toContain('(action === "paid" && (paidWith === "cash" || paidWith === "card"))');
-    expect(route).toContain("actor: actorFor(ctx)");
+    expect(route).toContain('(action === "out" || action === "delivered")');
+    expect(route).toContain("applyStaffDeliveryAction(db");
+    expect(route.match(/actor: actorFor\(ctx\)/g)).toHaveLength(2);
     const code = route.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
-    expect(code).not.toMatch(/delivery|courier|cancel|price/i);
+    expect(code).not.toMatch(/cancel|price|courierId/i);
     expect(route).toContain("no-store");
   });
 });
@@ -302,11 +314,11 @@ describe("Today's orders tab", { timeout: 20_000 }, () => {
     await waitFor(() => expect(calls.find((c) => c.body)).toEqual({ url: "/api/staff/tables", body: { action: "served", orderId: "table0001" } }));
   });
 
-  it("delivery: view only, with the courier", async () => {
+  it("delivery on the way: 'Delivered' only (also with a courier), the courier shown", async () => {
     const { container } = await renderTab();
     const card = container.querySelector('[data-staff-order="MC-2026-DEL1XXXX"]') as HTMLElement;
-    expect(card.querySelectorAll("[data-action]")).toHaveLength(0);
-    expect(card.querySelector("[data-view-only]")!.textContent).toContain("סאמר");
+    expect([...card.querySelectorAll("[data-action]")].map((b) => b.getAttribute("data-action"))).toEqual(["delivered"]);
+    expect(card.querySelector("[data-delivery-info]")!.textContent).toContain("סאמר");
     expect(card.querySelector("[data-phone-last4]")).toBeNull();
   });
 

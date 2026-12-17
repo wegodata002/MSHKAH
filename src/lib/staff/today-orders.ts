@@ -2,21 +2,23 @@ import { normalizeOrderStatus, toStoredOrderStatus } from "@/lib/orders/status";
 import type { PaidWith } from "@/lib/waiter/tables";
 import { counterPaymentLog, isUnfinishedSitePayment, type PaymentLogEntry } from "@/lib/orders/payment-state";
 import { payStateOf, type PayState } from "@/lib/orders/payment-label";
+import { awaitsPaymentAtDoor } from "@/lib/couriers/deliveries";
 import type { Order } from "@/types";
 
 /**
  * Staff screen → "Today's orders" (pure): every order of today as the staff see it (tables, pickup,
  * delivery), the counts for the filters, and what the staff may change:
- * - table: served / paid (the same rules as the tables tab — done by /api/staff/tables);
- * - pickup: ready → picked up, and paid (cash or card at the counter);
- * - delivery: view only (cancel, courier, prices stay in the admin).
+ * - table: served & paid in one tap, or served / paid apart (the same rules as the tables tab — done by /api/staff/tables);
+ * - pickup: picked up (& paid) from any stage, ready, and paid (cash or card at the counter);
+ * - delivery: out / delivered (with how it was paid at the door), on any delivery — with or without a
+ *   courier (cancel, courier, prices stay in the admin).
  * The browser and the server share it.
  */
 
 export type StaffOrderType = "dine_in" | "pickup" | "delivery";
 /** new = received, not started; done = served / picked up / delivered. */
 export type StaffOrderStage = "new" | "preparing" | "ready" | "out" | "done" | "cancelled";
-export type StaffOrderAction = "served" | "paid" | "ready" | "picked_up";
+export type StaffOrderAction = "served_paid" | "served" | "paid" | "ready" | "picked_up" | "out" | "delivered";
 export type StaffPaidWith = "online" | "cash" | "card";
 
 export type StaffOrder = {
@@ -45,6 +47,10 @@ export type StaffOrder = {
   /** Paid (how) / not paid / site card not paid — the same words and colours everywhere. */
   payState: PayState;
   courierName: string;
+  /** Delivery: the amount the courier collects at the door (cash order not paid yet), else null. */
+  collect: number | null;
+  /** When it became ready (ISO), for the "ready for 10 minutes" reminder. */
+  readyAt: string | null;
   createdBy: string;
   createdAt: string;
   actions: StaffOrderAction[];
@@ -115,25 +121,33 @@ function paidWithOf(order: StaffOrderInput, paid: boolean): StaffPaidWith | null
   return isCardOnline(order) ? "online" : "cash";
 }
 
-/** What the staff may do on this order now. */
+/**
+ * What the staff may do on this order now, the main one first:
+ * - table: "served & paid" (unpaid) or "served" (paid), then served / paid apart;
+ * - pickup: "picked up (& paid)" from any stage, "ready" while in the kitchen, "paid";
+ * - delivery: "out" until it left, "delivered" until done (payment at the door asked on "delivered").
+ */
 export function staffActions(order: Pick<StaffOrder, "type" | "stage" | "paid" | "awaitingOnlinePayment">): StaffOrderAction[] {
   if (order.stage === "cancelled") return [];
   // A card (site) order whose card payment was not finished can be paid at the counter instead.
   const canPay = !order.paid;
+  const open = order.stage !== "done";
   if (order.type === "dine_in") {
     const out: StaffOrderAction[] = [];
-    if (order.stage !== "done") out.push("served");
-    if (canPay) out.push("paid");
+    if (open && canPay) out.push("served_paid", "served", "paid");
+    else if (open) out.push("served");
+    else if (canPay) out.push("paid");
     return out;
   }
   if (order.type === "pickup") {
     const out: StaffOrderAction[] = [];
+    if (open) out.push("picked_up");
     if (order.stage === "new" || order.stage === "preparing") out.push("ready");
-    if (order.stage === "ready") out.push("picked_up");
     if (canPay) out.push("paid");
     return out;
   }
-  return []; // delivery: view only
+  if (!open) return [];
+  return order.stage === "out" ? ["delivered"] : ["out", "delivered"];
 }
 
 /** One stored order as the staff see it, or null when it is not for them (test order, unknown type). */
@@ -168,6 +182,9 @@ export function toStaffOrder(order: StaffOrderInput): StaffOrder | null {
     awaitingSitePayment: isUnfinishedSitePayment(order),
     payState: payStateOf(asOrder),
     courierName: type === "delivery" ? (order.courierName ?? "").trim() : "",
+    // Same rule as the courier screen and the server ("delivered" asks how it was paid).
+    collect: type === "delivery" && awaitsPaymentAtDoor(order) ? order.total ?? 0 : null,
+    readyAt: order.readyAt ?? null,
     createdBy: (order.createdBy ?? "").trim(),
     createdAt: order.createdAt ?? "",
   };
@@ -254,7 +271,7 @@ export type PickupDecision =
       /** A site card order never paid, paid at the counter now: it never printed — print it now. */
       print?: boolean;
     }
-  | { ok: false; code: "NOT_PICKUP_ORDER" | "CANCELLED" | "ALREADY_DONE" | "NOT_READY" | "ALREADY_PAID" | "PAID_ONLINE" | "UNPAID_SITE_CARD" };
+  | { ok: false; code: "NOT_PICKUP_ORDER" | "CANCELLED" | "ALREADY_DONE" | "ALREADY_PAID" | "PAID_ONLINE" | "UNPAID_SITE_CARD" };
 
 /**
  * How an unpaid order was settled: paid at the counter (cash / card), or handed over without payment
@@ -273,8 +290,9 @@ function counterPaid(order: StaffOrderInput, actor: string, paidWith: PaidWith):
 
 /**
  * "Ready" / "Picked up" / "Paid" on a pickup order, with who and when. "Paid" works on a card (site)
- * order whose card payment was not finished too (paid at the counter instead). "Picked up" on an
- * unpaid order carries how it was settled: cash / card at the counter, or "none" (logged).
+ * order whose card payment was not finished too (paid at the counter instead). "Picked up" works from
+ * any stage (one tap: a missing "ready" time is filled in) and, on an unpaid order, carries how it was
+ * settled: cash / card at the counter, or "none" (logged).
  * A site card order never paid moves on (ready / picked up) only with a counter payment (cash / card).
  */
 export function decidePickup(order: StaffOrderInput, action: PickupAction, actor: string, paidWith?: PickupPayment): PickupDecision {
@@ -296,13 +314,15 @@ export function decidePickup(order: StaffOrderInput, action: PickupAction, actor
   }
   if (action === "picked_up") {
     if (stage === "done") return { ok: false, code: "ALREADY_DONE" };
-    if (stage !== "ready") return { ok: false, code: "NOT_READY" };
     const patch: StaffPatch = { status: toStoredOrderStatus("delivered"), deliveredAt: "now", completedAt: "now", pickedUpBy: actor };
+    // Straight from the kitchen to the customer: the "ready" step happened too.
+    if (!order.readyAt) patch.readyAt = "now";
     const unpaid = (order.paymentStatus ?? "pending") !== "paid";
     if (unfinished && !counter) return { ok: false, code: "UNPAID_SITE_CARD" };
     if (unpaid && counter) {
       const pay = counterPaid(order, actor, counter);
-      return { ok: true, patch: { ...patch, ...pay.patch }, paid: true, log: pay.log };
+      // A site card order never paid never printed: print it now (its record, once).
+      return { ok: true, patch: { ...patch, ...pay.patch }, paid: true, log: pay.log, print: unfinished };
     }
     if (unpaid && paidWith === "none") {
       return { ok: true, patch, paid: false, log: { action: "delivered_unpaid", by: actor, amount: Number(order.total) || 0 } };

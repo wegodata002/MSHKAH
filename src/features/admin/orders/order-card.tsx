@@ -193,7 +193,17 @@ export function OrderCard({
               {/* A table order is "served", not "delivered". */}
               {t(order.orderType === "dine_in" && status === "delivered" ? "admin.status.served" : `admin.status.${status}`)}
             </Badge>
-            {delay !== "normal" && (
+            {delay === "waiting" && (
+              // Ready, not late: waiting to be closed (neutral).
+              <span
+                className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-1.5 py-0.5 text-[11px] font-semibold text-stone-700 dark:bg-white/10 dark:text-stone-200"
+                data-waiting-to-close
+              >
+                <Clock className="h-3 w-3" />
+                {t("admin.orders.waitingToClose")}
+              </span>
+            )}
+            {(delay === "warning" || delay === "critical") && (
               <span
                 className={cn(
                   "inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-semibold",

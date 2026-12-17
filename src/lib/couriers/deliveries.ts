@@ -171,6 +171,28 @@ export function decideCourierAction(
   return { ok: true, patch, paidAtDoor: collect ? paidWith : null };
 }
 
+export type StaffDeliveryDecision = CourierActionDecision | { ok: false; code: "ALREADY_OUT" };
+
+/**
+ * "Out" / "Delivered" tapped on the staff screen (a waitress, any delivery — with or without a courier):
+ * the courier's rules, plus who tapped it (`outForDeliveryBy` / `deliveredBy`). Money taken at the door
+ * is recorded as paid to the courier, by the one who tapped.
+ */
+export function decideStaffDeliveryAction(
+  order: CourierOrderInput,
+  action: CourierAction,
+  paidWith: PaidWith | null,
+  actor: string
+): StaffDeliveryDecision {
+  if (action === "out" && order.outForDeliveryAt && normalizeOrderStatus(order.status) === "ready") return { ok: false, code: "ALREADY_OUT" };
+  const decision = decideCourierAction(order, action, paidWith, actor);
+  if (!decision.ok) return decision;
+  const patch: CourierPatch = { ...decision.patch };
+  if (patch.outForDeliveryAt === "now") patch.outForDeliveryBy = actor;
+  if (action === "delivered") patch.deliveredBy = actor;
+  return { ...decision, patch };
+}
+
 // ---- shift ----
 
 /** Deliveries still to do (in the kitchen, to pick up, on the way): the shift can't end while any is open. */

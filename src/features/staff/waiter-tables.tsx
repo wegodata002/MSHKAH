@@ -7,7 +7,7 @@ import { formatPrice, cn } from "@/lib/utils";
 import { tableAreaName, tableDisplayName, tablesByArea, type DineInTable, type TableArea } from "@/lib/fulfillment/settings";
 import { WaiterNewOrder } from "@/features/staff/waiter-new-order";
 import { STAFF_POLL_VISIBLE_MS, useScreenWakeLock, useSeenHighlight, useStaffPolling, type WorkAlerts } from "@/features/staff/use-work-alerts";
-import { newWaiterWork } from "@/lib/staff/alerts";
+import { newWaiterWork, readyTooLong } from "@/lib/staff/alerts";
 import { tableHasWork, summarizeTable, type PaidWith, type TableSummary, type WaiterOrder } from "@/lib/waiter/tables";
 import { OrderNamesProvider } from "@/features/admin/orders/order-names";
 
@@ -111,14 +111,20 @@ function OrderCard({
   order,
   busy,
   flash = false,
+  remind = false,
   onServed,
+  onServedPaid,
   onPay,
 }: {
   order: WaiterOrder;
   busy: boolean;
   /** New or just ready: highlighted for a few seconds. */
   flash?: boolean;
+  /** Ready for 10 minutes and not served: orange frame (the beep is on the "Today's orders" tab). */
+  remind?: boolean;
   onServed: () => void;
+  /** "Served & paid" in one tap (asks cash / card). */
+  onServedPaid: () => void;
   onPay: () => void;
 }) {
   const t = useT();
@@ -139,9 +145,15 @@ function OrderCard({
   return (
     <li
       data-flash={flash ? "yes" : undefined}
-      className={cn("rounded-2xl border-s-4 bg-warm-white p-4 shadow-soft", flash && "ring-4 ring-amber-400/70", order.stage === "ready" ? "border-s-orange-500" : order.stage === "served" ? "border-s-emerald-500" : "border-s-turquoise")}
+      className={cn(
+        "rounded-2xl border-s-4 bg-warm-white p-4 shadow-soft",
+        remind && "ring-4 ring-orange-500 dark:ring-orange-400",
+        flash && "ring-4 ring-amber-400/70",
+        order.stage === "ready" ? "border-s-orange-500" : order.stage === "served" ? "border-s-emerald-500" : "border-s-turquoise"
+      )}
       data-waiter-order={order.orderNumber}
       data-stage={order.stage}
+      data-remind={remind ? "yes" : undefined}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -178,11 +190,39 @@ function OrderCard({
           ? t(`waiter.paid.${order.paidWith ?? "cash"}`).replace("{name}", order.paidBy ?? "")
           : t("waiter.toPay").replace("{amount}", formatPrice(order.total))}
       </p>
+      {remind && order.readyAt && (
+        <p className="mt-2 inline-block rounded-lg bg-orange-100 px-2 py-1 text-xs font-bold text-orange-900 dark:bg-orange-500/20 dark:text-orange-200" data-ready-reminder>
+          {t("staffApp.readyFor").replace("{min}", String(Math.floor((Date.now() - Date.parse(order.readyAt)) / 60_000)))}
+        </p>
+      )}
+      {canServe && canPay && (
+        // One tap: served and paid (cash / card asked).
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onServedPaid}
+          className="mt-3 flex h-14 w-full items-center justify-center gap-1.5 rounded-xl bg-turquoise text-base font-bold text-warm-white disabled:opacity-50"
+          data-action="served_paid"
+        >
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+          {t("staffApp.action.served_paid")}
+        </button>
+      )}
       {(canServe || canPay) && (
         <div className={cn("mt-3 grid gap-2", canServe && canPay ? "grid-cols-2" : "grid-cols-1")}>
           {canServe && (
-            <button type="button" disabled={busy} onClick={onServed} className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-turquoise font-bold text-warm-white disabled:opacity-50" data-action="served">
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onServed}
+              className={cn(
+                "flex h-11 items-center justify-center gap-1.5 rounded-xl font-bold disabled:opacity-50",
+                // Under "Served & paid" it is a second choice (served, pay later).
+                canPay ? "border border-turquoise/50 text-turquoise" : "bg-turquoise text-warm-white"
+              )}
+              data-action="served"
+            >
+              {busy && !canPay ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
               {t("waiter.served")}
             </button>
           )}
@@ -229,7 +269,8 @@ function WaiterTablesInner({
   const [area, setArea] = useState<TableArea | null>(null);
   const [tableId, setTableId] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [pay, setPay] = useState<{ orderIds: string[]; amount: number; title: string } | null>(null);
+  /** The pay sheet: "paid" (one order / the whole table), or "served & paid" on one order. */
+  const [pay, setPay] = useState<{ orderIds: string[]; amount: number; title: string; servedToo?: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** "New order" open for this table. */
   const [ordering, setOrdering] = useState<string | null>(null);
@@ -430,7 +471,9 @@ function WaiterTablesInner({
                   order={order}
                   busy={busy === order.id}
                   flash={flashOrders.has(order.id)}
+                  remind={readyTooLong(order)}
                   onServed={() => void act(order.id, { action: "served", orderId: order.id })}
+                  onServedPaid={() => setPay({ orderIds: [order.id], amount: order.total, title: t("staffApp.action.served_paid"), servedToo: true })}
                   onPay={() => setPay({ orderIds: [order.id], amount: order.total, title: t("waiter.payOne") })}
                 />
               ))}
@@ -530,7 +573,12 @@ function WaiterTablesInner({
           amount={pay.amount}
           busy={busy === "pay"}
           onCancel={() => setPay(null)}
-          onConfirm={(paidWith) => void act("pay", { action: "paid", orderIds: pay.orderIds, paidWith })}
+          onConfirm={(paidWith) =>
+            void act(
+              "pay",
+              pay.servedToo ? { action: "served_paid", orderId: pay.orderIds[0], paidWith } : { action: "paid", orderIds: pay.orderIds, paidWith }
+            )
+          }
         />
       )}
     </div>
