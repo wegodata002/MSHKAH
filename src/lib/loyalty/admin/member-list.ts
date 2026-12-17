@@ -3,6 +3,7 @@ import { COLLECTIONS } from "@/lib/firebase/collections";
 import { mapOrder } from "@/lib/mappers";
 import { normalizeOrderStatus } from "@/lib/orders/status";
 import { isUnpaidCardOrder } from "@/lib/loyalty/admin/member-orders";
+import { isUnfinishedSitePayment } from "@/lib/orders/payment-state";
 import { memberCouponViews } from "@/lib/loyalty/admin/coupons";
 import { readMemberHistory } from "@/lib/loyalty/admin/members";
 import type { LoyaltyCouponView } from "@/lib/loyalty/coupons";
@@ -170,7 +171,8 @@ export async function clubMemberDetail(
     memberCouponViews(db, memberId, now).catch(() => [] as LoyaltyCouponView[]),
   ]);
   return {
-    orders: orders.map((o) => ({
+    // A site card order never paid is on no regular screen (Reports only).
+    orders: orders.filter((o) => !isUnfinishedSitePayment(o)).map((o) => ({
       id: o.id,
       orderNumber: o.orderNumber,
       createdAt: o.createdAt,

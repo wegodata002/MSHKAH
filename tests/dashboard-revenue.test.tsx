@@ -49,8 +49,9 @@ function order(partial: Partial<Order> & { id: string }): Order {
   } as Order;
 }
 
-// The 15/12 example: a ₪19 pickup paid by card on the site (not finished) and a ₪96 table order (cash).
-const hypPickup = order({ id: "39y7xxdy", total: 19, orderType: "pickup", status: "delivered", paymentMethod: "card", paymentProvider: "HYP" });
+// The 15/12 example: a ₪19 pickup paid by card on the site (not finished, handed over anyway — marked
+// "prepared anyway" before fix/unfinished-card-orders-page) and a ₪96 table order (cash).
+const hypPickup = order({ id: "39y7xxdy", total: 19, orderType: "pickup", status: "delivered", paymentMethod: "card", paymentProvider: "HYP", preparedUnpaid: true });
 const table = order({ id: "table96", total: 96, orderType: "dine_in", status: "delivered", paymentMethod: "cash" });
 
 describe("one revenue rule", () => {
@@ -160,7 +161,8 @@ describe("orders page cards follow the list's date", () => {
 });
 
 describe("paid at the counter instead of card", () => {
-  const staffInput = { ...hypPickup, status: "ready" } as never;
+  // A site card order never paid (not prepared anyway): it moves on only with a counter payment.
+  const staffInput = { ...hypPickup, preparedUnpaid: undefined, status: "ready" } as never;
 
   it("staff screen: a card order not finished can be paid at the counter, flagged and logged", () => {
     const view = toStaffOrder(staffInput)!;
@@ -178,11 +180,14 @@ describe("paid at the counter instead of card", () => {
   it("picked up while unpaid: cash / card at the counter in the same step, or 'without payment' logged", () => {
     const cash = decidePickup(staffInput, "picked_up", "רנא", "cash");
     expect(cash).toMatchObject({ ok: true, paid: true, patch: { status: "delivered", paymentStatus: "paid", paidVia: "cash_counter" } });
-    const none = decidePickup(staffInput, "picked_up", "רנא", "none");
+    // A site card order never paid: no hand-over without a payment (not silent, not "without payment").
+    expect(decidePickup(staffInput, "picked_up", "רנא")).toMatchObject({ ok: false, code: "UNPAID_SITE_CARD" });
+    expect(decidePickup(staffInput, "picked_up", "רנא", "none")).toMatchObject({ ok: false, code: "UNPAID_SITE_CARD" });
+    // Cash on pickup handed over unpaid: allowed, logged.
+    const cashOrder = { ...order({ id: "c2", total: 19, orderType: "pickup", status: "ready", paymentMethod: "cash" }) } as never;
+    const none = decidePickup(cashOrder, "picked_up", "רנא", "none");
     expect(none).toMatchObject({ ok: true, paid: false, log: { action: "delivered_unpaid", by: "רנא", amount: 19 } });
     expect((none as { patch: Record<string, unknown> }).patch.paymentStatus).toBeUndefined();
-    // A site card order not paid: no silent hand-over, the screen must say how (cash / card / none).
-    expect(decidePickup(staffInput, "picked_up", "רנא")).toMatchObject({ ok: false, code: "UNPAID_SITE_CARD" });
   });
 
   it("cash order paid at the counter is a plain payment (not 'instead of card')", () => {

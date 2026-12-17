@@ -1,5 +1,5 @@
 import { normalizeOrderStatus, toStoredOrderStatus } from "@/lib/orders/status";
-import { counterPaymentLog, type PaymentLogEntry } from "@/lib/orders/payment-state";
+import { counterPaymentLog, isUnfinishedSitePayment, type PaymentLogEntry } from "@/lib/orders/payment-state";
 import type { DineInTable } from "@/lib/fulfillment/settings";
 
 /**
@@ -44,6 +44,8 @@ export type WaiterOrderInput = {
   paymentMethod?: string;
   paymentProvider?: string;
   paymentStatus?: string;
+  /** Older orders: a site card order someone chose to prepare anyway (ordinary work). */
+  preparedUnpaid?: boolean;
   paidVia?: string;
   paidBy?: string;
   servedBy?: string;
@@ -140,7 +142,7 @@ export type WaiterPatch = Record<string, string | boolean | "now">;
 
 export type WaiterDecision =
   | { ok: true; patch: WaiterPatch; paid: boolean; log?: Omit<PaymentLogEntry, "at"> }
-  | { ok: false; code: "NOT_TABLE_ORDER" | "CANCELLED" | "ALREADY_SERVED" | "ALREADY_PAID" | "PAID_ONLINE" };
+  | { ok: false; code: "NOT_TABLE_ORDER" | "CANCELLED" | "ALREADY_SERVED" | "ALREADY_PAID" | "PAID_ONLINE" | "UNPAID_SITE_CARD" };
 
 /** "Served": status served (an order still in the kitchen is marked ready too), with who and when. */
 export function decideServed(order: WaiterOrderInput, actor: string): WaiterDecision {
@@ -148,6 +150,8 @@ export function decideServed(order: WaiterOrderInput, actor: string): WaiterDeci
   const stage = waiterStage(order);
   if (stage === "cancelled") return { ok: false, code: "CANCELLED" };
   if (stage === "served") return { ok: false, code: "ALREADY_SERVED" };
+  // A site card order never paid is not served (it is on no screen; paid first, then it is work).
+  if (isUnfinishedSitePayment(order)) return { ok: false, code: "UNPAID_SITE_CARD" };
   const patch: WaiterPatch = { status: toStoredOrderStatus("delivered"), deliveredAt: "now", completedAt: "now", servedBy: actor };
   if (!order.readyAt) patch.readyAt = "now";
   return { ok: true, patch, paid: false };

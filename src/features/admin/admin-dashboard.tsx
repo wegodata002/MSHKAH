@@ -50,7 +50,7 @@ import { subscribeToPaymentFacts } from "@/services/orderService";
 import type { VerifiedPayment } from "@/lib/orders/dashboard";
 import { dashboardSales, paidMonthSales, salesByDay } from "@/lib/orders/sales-summary";
 import { ordersQuery, type OrdersLink } from "@/lib/orders/orders-link";
-import { isAwaitingSitePayment, isUnpaidOrder } from "@/lib/orders/payment-state";
+import { isUnpaidOrder, withoutUnfinishedSitePayments } from "@/lib/orders/payment-state";
 import { PAY_COPY, PAY_TONE, payLocale, payStateOf } from "@/lib/orders/payment-label";
 import { adminKpiLine } from "./components/admin-styles";
 import { cn } from "@/lib/utils";
@@ -68,13 +68,14 @@ export function AdminDashboard() {
   const { products, loading: productsLoading } = useProducts();
   const { categories, loading: categoriesLoading } = useAllCategories();
   const { customers, loading: customersLoading } = useCustomers();
-  const { orders, loading: ordersLoading } = useOrders();
-
+  const { orders: allOrders, loading: ordersLoading } = useOrders();
   const loading = productsLoading || customersLoading || ordersLoading || categoriesLoading;
 
   // Payment records (refunds, card payments): the same source as Admin → Orders "Revenue · paid".
   const [payments, setPayments] = useState<VerifiedPayment[]>([]);
   useEffect(() => subscribeToPaymentFacts(setPayments, () => setPayments([])), []);
+  // An unfinished site card payment is not counted or listed anywhere here (Reports only).
+  const orders = useMemo(() => withoutUnfinishedSitePayments(allOrders, payments), [allOrders, payments]);
 
   const { locale } = useLocale();
   const metrics = useMemo(() => {
@@ -107,8 +108,7 @@ export function AdminDashboard() {
 
     return {
       sales,
-      // The work: a site card order the customer has not paid yet is not counted (kept apart).
-      activeOrders: orders.filter((o) => isActiveOrder(o) && !isAwaitingSitePayment(o)).length,
+      activeOrders: orders.filter((o) => isActiveOrder(o)).length,
       chartData,
       popularProducts: popularProducts.length ? popularProducts : [{ name: "—", count: 0 }],
       topCategories: topCategories.length ? topCategories : [{ name: "—", count: 0 }],

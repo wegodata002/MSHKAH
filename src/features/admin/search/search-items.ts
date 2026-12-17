@@ -6,6 +6,7 @@ import { LOCALES, type Locale } from "@/lib/i18n/types";
 import { displayPrice } from "@/lib/utils";
 import { onlyDigits, type AdminSearchRole, type SearchItem } from "@/lib/admin-search/search";
 import type { AdminSearchData } from "./use-admin-search-data";
+import { isUnfinishedSitePayment } from "@/lib/orders/payment-state";
 import type { Order } from "@/types";
 
 /** A text in every language (pages are found by any of their names: "orders" finds "הזמנות"). */
@@ -71,6 +72,8 @@ export function buildSearchItems(
   }
 
   for (const o of orders) {
+    // A site card order never paid is on no regular screen (Reports only): not found here either.
+    if (isUnfinishedSitePayment(o)) continue;
     items.push({
       id: o.id,
       group: "orders",

@@ -8,6 +8,7 @@ import { enqueueNewOrderPrintJob } from "@/lib/print-jobs/jobs";
 import {
   decidePickup,
   sortStaffOrders,
+  staffWorkOrders,
   toStaffOrder,
   type PickupAction,
   type PickupPayment,
@@ -49,7 +50,8 @@ export async function listTodayStaffOrders(db: Firestore, now = new Date()): Pro
     .limit(TODAY_ORDERS_LIMIT)
     .get();
   const orders = snap.docs.map((doc) => toStaffOrder(toInput(doc.id, doc.data()))).filter((o): o is StaffOrder => o !== null);
-  return sortStaffOrders(orders);
+  // A site card order the customer did not finish paying never reaches the staff screen.
+  return sortStaffOrders(staffWorkOrders(orders));
 }
 
 function toWrite(patch: StaffPatch): Record<string, unknown> {

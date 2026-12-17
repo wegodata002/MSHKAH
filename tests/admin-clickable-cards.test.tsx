@@ -218,7 +218,8 @@ describe("the dashboard", () => {
   });
 
   it("'not paid': today big, this month under it", () => {
-    orders = [order({ id: "a", total: 19, paymentMethod: "card", paymentProvider: "HYP" }), order({ id: "b", total: 96, paymentMethod: "cash" })];
+    // A site card order counts here once it is work (prepared anyway); unfinished ones are apart (own page).
+    orders = [order({ id: "a", total: 19, paymentMethod: "card", paymentProvider: "HYP", preparedUnpaid: true }), order({ id: "b", total: 96, paymentMethod: "cash" })];
     const { container } = render(<AdminDashboard />);
     const card = container.querySelector('[data-kpi="unpaid"]')!;
     expect(card.textContent).toContain("115");

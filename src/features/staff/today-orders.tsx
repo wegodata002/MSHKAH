@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState, type MutableRefObject } from "react";
-import { AlertOctagon, Bike, Check, Banknote, ChevronDown, Loader2, PackageCheck, ShoppingBag, UtensilsCrossed } from "lucide-react";
+import { Bike, Check, Banknote, Loader2, PackageCheck, ShoppingBag, UtensilsCrossed } from "lucide-react";
 import { useLocale, useT } from "@/components/providers/locale-provider";
 import { cn, formatPrice } from "@/lib/utils";
 import { tableDisplayName, type TableArea } from "@/lib/fulfillment/settings";
 import {
   filterStaffOrders,
   newStaffOrders,
-  splitAwaitingSitePayment,
+  staffWorkOrders,
   workIds,
   staffOrderCounts,
   type StaffOrder,
@@ -20,8 +20,6 @@ import { OrderPrintTag } from "@/features/print-alerts/print-alerts";
 import { STAFF_POLL_VISIBLE_MS, useSeenHighlight, useStaffPolling, type WorkAlerts } from "@/features/staff/use-work-alerts";
 import type { PaidWith } from "@/lib/waiter/tables";
 import { PaymentStateBadge } from "@/components/orders/payment-state-badge";
-import { UnpaidCardDialog } from "@/components/orders/unpaid-card-dialog";
-import { PAY_COPY, payLocale } from "@/lib/orders/payment-label";
 
 /** How often "Today's orders" asks for updates while it is seen (60 s while hidden). */
 export const TODAY_POLL_MS = STAFF_POLL_VISIBLE_MS;
@@ -205,11 +203,6 @@ export function TodayOrders({
   const [error, setError] = useState<string | null>(null);
   /** The pay sheet: "paid", or "picked up" on an unpaid order (how it was settled at hand-over). */
   const [pay, setPay] = useState<{ order: StaffOrder; mode: "paid" | "picked_up" } | null>(null);
-  /** "Ready" on a site card order not paid yet: paid at the counter / prepare anyway / cancel. */
-  const [ask, setAsk] = useState<StaffOrder | null>(null);
-  const [awaitingOpen, setAwaitingOpen] = useState(false);
-  const { locale } = useLocale();
-  const payCopy = PAY_COPY[payLocale(locale)];
   const known = useRef<Set<string> | null>(null);
   const { notify } = alerts;
   const { keys: flash, add: flashOrders } = useSeenHighlight(alerts.visible, 6000);
@@ -220,8 +213,8 @@ export function TodayOrders({
       if (res.status === 401) return onSignedOut();
       const json = (await res.json()) as { ok?: boolean; orders?: StaffOrder[] };
       if (!res.ok || !json.ok || !json.orders) throw new Error("load");
-      // Table orders alert in the tables tab; here only pickup and delivery. A site card order still
-      // waiting for the customer to pay is not work yet: it alerts once it is paid.
+      // Table orders alert in the tables tab; here only pickup and delivery. A site card order the
+      // customer did not finish paying is not here: it alerts once it is paid.
       const fresh = newStaffOrders(known.current, json.orders, sentHere.current).filter((o) => o.type !== "dine_in");
       known.current = workIds(json.orders);
       if (fresh.length) {
@@ -239,12 +232,13 @@ export function TodayOrders({
   // Every 10 s while seen, every 60 s while hidden, at once when seen again.
   useStaffPolling(load, TODAY_POLL_MS);
 
-  // Site card orders still waiting for the customer to pay: apart (folded), out of the counts.
-  const { work, awaiting } = useMemo(() => splitAwaitingSitePayment(orders ?? []), [orders]);
+  // A site card order the customer did not finish paying is not shown at all (the server leaves it
+  // out too; this is only a second guard). Once paid it comes back as a new order and prints.
+  const work = useMemo(() => staffWorkOrders(orders ?? []), [orders]);
   const counts = useMemo(() => staffOrderCounts(work, type, stage), [work, type, stage]);
   const shown = useMemo(() => filterStaffOrders(work, type, stage), [work, type, stage]);
 
-  const send = async (order: StaffOrder, action: StaffOrder["actions"][number], paidWith?: PaidWith | "none" | "prepare") => {
+  const send = async (order: StaffOrder, action: StaffOrder["actions"][number], paidWith?: PaidWith | "none") => {
     setBusy(order.id);
     setError(null);
     // Table orders: the tables route (same rules as the tables tab). Pickup: the orders route.
@@ -254,7 +248,6 @@ export function TodayOrders({
         ? { action: "paid", orderIds: [order.id], paidWith }
         : { action: "served", orderId: order.id }
       : { action, orderId: order.id, ...(paidWith ? { paidWith } : {}) };
-    // (paidWith "prepare": "ready" on a site card order not paid — prepared anyway, logged.)
     try {
       const res = await fetch(tableOrder ? "/api/staff/tables" : "/api/staff/orders", {
         method: "POST",
@@ -278,7 +271,6 @@ export function TodayOrders({
         );
       }
       setPay(null);
-      setAsk(null);
       await load();
     } catch {
       setError(t("courier.error.generic"));
@@ -290,8 +282,6 @@ export function TodayOrders({
   const onAction = (order: StaffOrder, action: StaffOrder["actions"][number]) => {
     if (action === "paid") return setPay({ order, mode: "paid" });
     if (action === "picked_up" && !order.paid) return setPay({ order, mode: "picked_up" });
-    // A site card order not paid yet: never "ready" without a choice (the server refuses it too).
-    if (action === "ready" && order.askBeforeMoving) return setAsk(order);
     void send(order, action);
   };
 
@@ -332,35 +322,6 @@ export function TodayOrders({
         </p>
       )}
 
-      {awaiting.length > 0 && (
-        <section
-          className="mb-4 rounded-2xl border-2 border-red-300 bg-red-50/70 dark:border-red-400/40 dark:bg-red-500/10"
-          data-awaiting-site-payment={awaiting.length}
-        >
-          <button
-            type="button"
-            onClick={() => setAwaitingOpen((open) => !open)}
-            aria-expanded={awaitingOpen}
-            className="flex w-full items-center gap-2 px-4 py-3 text-start"
-            data-awaiting-toggle
-          >
-            <AlertOctagon className="h-5 w-5 shrink-0 text-red-600 dark:text-red-300" aria-hidden />
-            <span className="min-w-0 flex-1">
-              <span className="block font-bold text-red-800 dark:text-red-200">{payCopy.awaitingTitle.replace("{count}", String(awaiting.length))}</span>
-              <span className="block text-xs text-red-800/80 dark:text-red-200/80">{payCopy.awaitingHint}</span>
-            </span>
-            <ChevronDown className={cn("h-5 w-5 shrink-0 text-red-700 transition-transform dark:text-red-300", awaitingOpen && "rotate-180")} aria-hidden />
-          </button>
-          {awaitingOpen && (
-            <ul className="grid grid-cols-1 gap-3 px-3 pb-3 md:grid-cols-2 xl:grid-cols-3" data-awaiting-list>
-              {awaiting.map((order) => (
-                <OrderTile key={order.id} order={order} flash={false} busy={busy === order.id} onAction={(action) => onAction(order, action)} />
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
-
       {shown.length === 0 ? (
         <p className="rounded-2xl bg-warm-white p-6 text-center text-coffee/60 shadow-soft" data-no-orders>
           {t("staffApp.empty")}
@@ -371,16 +332,6 @@ export function TodayOrders({
             <OrderTile key={order.id} order={order} flash={flash.has(order.id)} busy={busy === order.id} onAction={(action) => onAction(order, action)} />
           ))}
         </ul>
-      )}
-
-      {ask && (
-        <UnpaidCardDialog
-          orderNumber={ask.shortNumber}
-          total={ask.total}
-          busy={busy === ask.id}
-          onCancel={() => setAsk(null)}
-          onChoose={(choice) => void send(ask, "ready", choice)}
-        />
       )}
 
       {pay && (

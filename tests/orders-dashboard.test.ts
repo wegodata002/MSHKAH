@@ -165,12 +165,13 @@ describe("dashboard counters", () => {
     });
     const preparing = order({ id: "cash-prep", status: "preparing", paymentMethod: "cash", createdAt: "2026-10-07T09:00:00+03:00", total: 18 });
     const yesterday = order({ id: "cash-old", status: "delivered", paymentMethod: "cash", createdAt: "2026-10-06T09:00:00+03:00", total: 30 });
-    const cardPending = order({ id: "card-pending", status: "received", paymentMethod: "card", createdAt: "2026-10-07T09:00:00+03:00" });
+    // A card order already in work (prepared anyway); an unfinished one (still "received") is apart, on its own page.
+    const cardPending = order({ id: "card-pending", status: "preparing", preparedUnpaid: true, paymentMethod: "card", createdAt: "2026-10-07T09:00:00+03:00" });
     const cancelled = order({ id: "cash-cancelled", status: "cancelled", paymentMethod: "cash", createdAt: "2026-10-07T09:00:00+03:00" });
     const test = order({ id: "cash-test", status: "pending", paymentMethod: "cash", isTestOrder: true, createdAt: "2026-10-07T09:00:00+03:00" });
     const all = [delivered, preparing, yesterday, cardPending, cancelled, test];
 
-    // Every unpaid order counts: cash to collect (42 + 18) and the card payment not finished (50).
+    // Every unpaid order counts: cash to collect (42 + 18) and the card order prepared anyway (50).
     const stats = computeOrderDashboard(all, now, { payments: [] });
     expect(stats.todayRevenue).toBe(0);
     expect(stats.pendingRevenue).toBe(110);
@@ -229,7 +230,8 @@ describe("dashboard counters", () => {
     expect(stats.cashRevenue).toBe(25);
     expect(stats.cardRevenue).toBe(0);
     expect(stats.todayRevenue).toBe(25);
-    expect(stats.deliveredToday).toBe(2);
+    // "waiting" is a site card order never paid: on no screen and in no count (Reports only).
+    expect(stats.deliveredToday).toBe(1);
   });
 
   it("shows no average when preparation did not actually start", () => {

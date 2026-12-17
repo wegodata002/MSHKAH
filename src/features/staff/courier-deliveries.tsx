@@ -265,7 +265,18 @@ export function CourierDeliveries({ name, onSignedOut }: { name: string; onSigne
       });
       if (res.status === 401) return onSignedOut();
       const data = (await res.json().catch(() => null)) as { ok?: boolean; code?: string } | null;
-      if (!res.ok || !data?.ok) setError(t(data?.code === "CANCELLED" ? "courier.error.cancelled" : data?.code === "NOT_YOURS" ? "courier.error.moved" : "courier.error.generic"));
+      if (!res.ok || !data?.ok)
+        setError(
+          t(
+            data?.code === "CANCELLED"
+              ? "courier.error.cancelled"
+              : data?.code === "NOT_YOURS"
+                ? "courier.error.moved"
+                : data?.code === "UNPAID_SITE_CARD"
+                  ? "staffApp.error.unpaidSiteCard"
+                  : "courier.error.generic"
+          )
+        );
       setSheet(null);
       await load();
     } catch {
