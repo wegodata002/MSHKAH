@@ -7,6 +7,7 @@ import { jerusalemDate, type StaffMemberDoc } from "@/lib/staff/types";
 import { isUnfinishedSitePayment } from "@/lib/orders/payment-state";
 import {
   decideCourierAction,
+  decideStaffDeliveryAction,
   openDeliveryCount,
   sortCourierDeliveries,
   toCourierDelivery,
@@ -159,4 +160,33 @@ export async function applyCourierAction(
 
   const fresh = await ref.get();
   return { ok: true, delivery: toCourierDelivery(toInput(fresh.id, fresh.data() ?? {})) };
+}
+
+export type StaffDeliveryResult =
+  | { ok: true }
+  | { ok: false; code: "ORDER_NOT_FOUND" | "NOT_DELIVERY" | "CANCELLED" | "ALREADY_DELIVERED" | "ALREADY_OUT" | "PAYMENT_REQUIRED" | "UNPAID_SITE_CARD" };
+
+/**
+ * "Out" / "Delivered" from the staff screen (a staff device): on any delivery, whoever its courier is.
+ * Recorded under the device's name (`actor`).
+ */
+export async function applyStaffDeliveryAction(
+  db: Firestore,
+  input: { orderId: string; action: CourierAction; paidWith: PaidWith | null; actor: string }
+): Promise<StaffDeliveryResult> {
+  const ref = db.collection(COLLECTIONS.orders).doc(input.orderId);
+  const result = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return { ok: false as const, code: "ORDER_NOT_FOUND" as const };
+    const decision = decideStaffDeliveryAction(toInput(snap.id, snap.data() ?? {}), input.action, input.paidWith, input.actor);
+    if (!decision.ok) return decision;
+    const write: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(decision.patch)) write[key] = value === "now" ? FieldValue.serverTimestamp() : value;
+    tx.update(ref, write);
+    return { ok: true as const, paidAtDoor: decision.paidAtDoor };
+  });
+  if (!result.ok) return result;
+  // Paid at the door: club points like a counter payment (idempotent; never fails the delivery).
+  if (result.paidAtDoor) await awardLoyaltyPointsForOrder(input.orderId, db).catch(() => undefined);
+  return { ok: true };
 }

@@ -20,6 +20,7 @@ import { OrderPrintTag } from "@/features/print-alerts/print-alerts";
 import { STAFF_POLL_VISIBLE_MS, useSeenHighlight, useStaffPolling, type WorkAlerts } from "@/features/staff/use-work-alerts";
 import type { PaidWith } from "@/lib/waiter/tables";
 import { PaymentStateBadge } from "@/components/orders/payment-state-badge";
+import { newReadyReminders, readyTooLong } from "@/lib/staff/alerts";
 
 /** How often "Today's orders" asks for updates while it is seen (60 s while hidden). */
 export const TODAY_POLL_MS = STAFF_POLL_VISIBLE_MS;
@@ -70,14 +71,34 @@ function Chip({ active, label, count, onClick, data }: { active: boolean; label:
   );
 }
 
+/** The words on a button: "Picked up & paid" when it still has to be paid, "Paid at the counter" for a card not finished. */
+function actionLabel(order: StaffOrder, action: StaffOrder["actions"][number]): string {
+  if (action === "paid" && order.awaitingOnlinePayment) return "staffApp.action.paidInsteadOfCard";
+  if (action === "picked_up" && !order.paid) return "staffApp.action.pickedUpPaid";
+  return `staffApp.action.${action}`;
+}
+
+const ACTION_ICON = {
+  served_paid: Check,
+  served: Check,
+  paid: Banknote,
+  ready: Check,
+  picked_up: PackageCheck,
+  out: Bike,
+  delivered: PackageCheck,
+} as const;
+
 function OrderTile({
   order,
   flash,
+  remind,
   busy,
   onAction,
 }: {
   order: StaffOrder;
   flash: boolean;
+  /** Ready for 10 minutes and still waiting: orange frame. */
+  remind: boolean;
   busy: boolean;
   onAction: (action: StaffOrder["actions"][number]) => void;
 }) {
@@ -100,6 +121,7 @@ function OrderTile({
       className={cn(
         "flex flex-col gap-2 rounded-2xl bg-warm-white p-4 shadow-soft",
         order.stage === "new" && "ring-2 ring-turquoise",
+        remind && "ring-4 ring-orange-500 dark:ring-orange-400",
         flash && "ring-4 ring-amber-400/70",
         (order.stage === "done" || order.stage === "cancelled") && "opacity-75",
         order.payState.kind === "siteCard" && order.stage !== "cancelled" && "ring-2 ring-red-500"
@@ -108,6 +130,7 @@ function OrderTile({
       data-type={order.type}
       data-stage={order.stage}
       data-flash={flash ? "yes" : undefined}
+      data-remind={remind ? "yes" : undefined}
     >
       <div className="flex items-center gap-2">
         <span className={cn("inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold", TYPE_STYLE[order.type])}>
@@ -117,6 +140,11 @@ function OrderTile({
         <span className="text-xs text-coffee/60">{timeOf(order.createdAt)}</span>
         <span className={cn("ms-auto rounded-lg px-2 py-1 text-xs font-bold", STAGE_STYLE[order.stage])}>{t(`staffApp.stage.${order.stage}`)}</span>
       </div>
+      {remind && order.readyAt && (
+        <p className="self-start rounded-lg bg-orange-100 px-2 py-1 text-xs font-bold text-orange-900 dark:bg-orange-500/20 dark:text-orange-200" data-ready-reminder>
+          {t("staffApp.readyFor").replace("{min}", String(Math.floor((Date.now() - Date.parse(order.readyAt)) / 60_000)))}
+        </p>
+      )}
       {/* "Card on the site — not paid, don't prepare": big and red, on top. */}
       {order.payState.kind === "siteCard" && order.stage !== "cancelled" && (
         <PaymentStateBadge state={order.payState} total={order.total} size="md" className="self-start" />
@@ -146,30 +174,41 @@ function OrderTile({
         <span className="font-extrabold tabular-nums text-dark-brown">{formatPrice(order.total)}</span>
         {order.payState.kind !== "siteCard" && <PaymentStateBadge state={order.payState} total={order.total} />}
       </div>
-      {order.type === "delivery" && (
-        <p className="rounded-xl bg-beige/50 px-3 py-2 text-xs text-coffee/75" data-view-only>
-          {order.courierName ? `${t("staffApp.courier").replace("{name}", order.courierName)} · ` : ""}
-          {t("staffApp.viewOnly")}
+      {order.type === "delivery" && (order.courierName || order.collect != null) && (
+        <p className="flex flex-wrap gap-x-2 rounded-xl bg-beige/50 px-3 py-2 text-xs text-coffee/75 dark:bg-white/5" data-delivery-info>
+          {order.courierName && <span>{t("staffApp.courier").replace("{name}", order.courierName)}</span>}
+          {order.collect != null && order.stage !== "done" && (
+            <span className="font-bold text-orange-800 dark:text-orange-300" data-collect>
+              {t("staffApp.collect").replace("{amount}", formatPrice(order.collect))}
+            </span>
+          )}
         </p>
       )}
       {order.actions.length > 0 && (
-        <div className={cn("grid gap-2", order.actions.length > 1 ? "grid-cols-2" : "grid-cols-1")}>
-          {order.actions.map((action, i) => (
-            <button
-              key={action}
-              type="button"
-              disabled={busy}
-              onClick={() => onAction(action)}
-              data-action={action}
-              className={cn(
-                "flex h-12 items-center justify-center gap-1.5 rounded-xl font-bold disabled:opacity-50",
-                i === 0 && action !== "paid" ? "bg-turquoise text-warm-white" : "border-2 border-turquoise/60 text-turquoise dark:border-teal-300/60 dark:text-teal-200"
-              )}
-            >
-              {busy && i === 0 ? <Loader2 className="h-4 w-4 animate-spin" /> : action === "paid" ? <Banknote className="h-4 w-4" /> : action === "picked_up" ? <PackageCheck className="h-4 w-4" /> : <Check className="h-4 w-4" />}
-              {t(action === "paid" && order.awaitingOnlinePayment ? "staffApp.action.paidInsteadOfCard" : `staffApp.action.${action}`)}
-            </button>
-          ))}
+        // The main action first, full width (one tap); the others under it.
+        <div className="grid grid-cols-2 gap-2">
+          {order.actions.map((action, i) => {
+            const Icon = ACTION_ICON[action];
+            const main = i === 0 && action !== "paid";
+            return (
+              <button
+                key={action}
+                type="button"
+                disabled={busy}
+                onClick={() => onAction(action)}
+                data-action={action}
+                className={cn(
+                  "flex items-center justify-center gap-1.5 rounded-xl font-bold disabled:opacity-50",
+                  main ? "h-14 bg-turquoise text-base text-warm-white" : "h-12 border-2 border-turquoise/60 text-turquoise dark:border-teal-300/60 dark:text-teal-200",
+                  // The first row is the main action; an odd one left at the end takes the whole row too.
+                  (i === 0 || (i === order.actions.length - 1 && (order.actions.length - 1) % 2 === 1)) && "col-span-2"
+                )}
+              >
+                {busy && i === 0 ? <Loader2 className="h-4 w-4 animate-spin" /> : <Icon className="h-4 w-4" />}
+                {t(actionLabel(order, action))}
+              </button>
+            );
+          })}
         </div>
       )}
     </li>
@@ -178,8 +217,10 @@ function OrderTile({
 
 /**
  * Staff screen → "Today's orders": every order of today (tables, pickup, delivery) with filters and
- * counts. Tables: served / paid; pickup: ready → picked up, paid (cash or card at the counter);
- * delivery: view only. New pickup / delivery orders beep here (new table orders beep in the tables tab).
+ * counts. One tap each: tables "served & paid" (or served / paid apart); pickup "picked up & paid"
+ * from any stage, ready, paid; delivery "out" / "delivered" (any delivery, money at the door asked).
+ * New pickup / delivery orders beep here (new table orders beep in the tables tab), and so does an
+ * order ready for 10 minutes (once, orange frame until it moves on).
  */
 export function TodayOrders({
   alerts,
@@ -201,9 +242,14 @@ export function TodayOrders({
   const [stage, setStage] = useState<StageFilter>("all");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  /** The pay sheet: "paid", or "picked up" on an unpaid order (how it was settled at hand-over). */
-  const [pay, setPay] = useState<{ order: StaffOrder; mode: "paid" | "picked_up" } | null>(null);
+  /**
+   * The pay sheet: "paid"; "picked up" on an unpaid order (how it was settled at hand-over); "served &
+   * paid" on an unpaid table order; "delivered" on a delivery with money to collect at the door.
+   */
+  const [pay, setPay] = useState<{ order: StaffOrder; mode: "paid" | "picked_up" | "served_paid" | "delivered" } | null>(null);
   const known = useRef<Set<string> | null>(null);
+  /** Orders already reminded about (ready 10 minutes): one beep each, once. */
+  const reminded = useRef<Set<string>>(new Set());
   const { notify } = alerts;
   const { keys: flash, add: flashOrders } = useSeenHighlight(alerts.visible, 6000);
 
@@ -217,9 +263,15 @@ export function TodayOrders({
       // customer did not finish paying is not here: it alerts once it is paid.
       const fresh = newStaffOrders(known.current, json.orders, sentHere.current).filter((o) => o.type !== "dine_in");
       known.current = workIds(json.orders);
+      // Ready for 10 minutes and still waiting (any type): one beep, once per order. Only here — the
+      // tables tab shows the orange frame without a second beep.
+      const due = newReadyReminders(reminded.current, staffWorkOrders(json.orders));
+      for (const id of due) reminded.current.add(id);
       if (fresh.length) {
         notify(fresh.length);
         flashOrders(fresh.map((o) => o.id));
+      } else if (due.length) {
+        notify(1);
       }
       setOrders(json.orders);
       onNewCount(json.orders.filter((o) => o.stage === "new" && !o.awaitingSitePayment).length);
@@ -241,12 +293,14 @@ export function TodayOrders({
   const send = async (order: StaffOrder, action: StaffOrder["actions"][number], paidWith?: PaidWith | "none") => {
     setBusy(order.id);
     setError(null);
-    // Table orders: the tables route (same rules as the tables tab). Pickup: the orders route.
+    // Table orders: the tables route (same rules as the tables tab). Pickup and delivery: the orders route.
     const tableOrder = order.type === "dine_in";
     const body = tableOrder
       ? action === "paid"
         ? { action: "paid", orderIds: [order.id], paidWith }
-        : { action: "served", orderId: order.id }
+        : action === "served_paid"
+          ? { action: "served_paid", orderId: order.id, ...(paidWith ? { paidWith } : {}) }
+          : { action: "served", orderId: order.id }
       : { action, orderId: order.id, ...(paidWith ? { paidWith } : {}) };
     try {
       const res = await fetch(tableOrder ? "/api/staff/tables" : "/api/staff/orders", {
@@ -264,7 +318,7 @@ export function TodayOrders({
               ? "waiter.error.cancelled"
               : code === "UNPAID_SITE_CARD"
                 ? "staffApp.error.unpaidSiteCard"
-              : code === "ALREADY_PAID" || code === "ALREADY_SERVED" || code === "ALREADY_DONE"
+              : code === "ALREADY_PAID" || code === "ALREADY_SERVED" || code === "ALREADY_DONE" || code === "ALREADY_DELIVERED" || code === "ALREADY_OUT"
                 ? "waiter.error.alreadyDone"
                 : "courier.error.generic"
           )
@@ -282,8 +336,11 @@ export function TodayOrders({
   const onAction = (order: StaffOrder, action: StaffOrder["actions"][number]) => {
     if (action === "paid") return setPay({ order, mode: "paid" });
     if (action === "picked_up" && !order.paid) return setPay({ order, mode: "picked_up" });
+    if (action === "served_paid" && !order.paid) return setPay({ order, mode: "served_paid" });
+    if (action === "delivered" && order.collect != null) return setPay({ order, mode: "delivered" });
     void send(order, action);
   };
+  const now = Date.now();
 
   if (!orders) {
     return (
@@ -329,7 +386,14 @@ export function TodayOrders({
       ) : (
         <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3" data-staff-order-list>
           {shown.map((order) => (
-            <OrderTile key={order.id} order={order} flash={flash.has(order.id)} busy={busy === order.id} onAction={(action) => onAction(order, action)} />
+            <OrderTile
+              key={order.id}
+              order={order}
+              flash={flash.has(order.id)}
+              remind={readyTooLong(order, now)}
+              busy={busy === order.id}
+              onAction={(action) => onAction(order, action)}
+            />
           ))}
         </ul>
       )}
@@ -339,7 +403,11 @@ export function TodayOrders({
           title={t(
             pay.mode === "picked_up"
               ? "staffApp.pickedUpUnpaid"
-              : pay.order.awaitingOnlinePayment
+              : pay.mode === "served_paid"
+                ? "staffApp.action.served_paid"
+                : pay.mode === "delivered"
+                  ? "staffApp.deliveredCollect"
+                  : pay.order.awaitingOnlinePayment
                 ? "staffApp.payInsteadOfCard"
                 : pay.order.type === "pickup"
                   ? "staffApp.payPickup"

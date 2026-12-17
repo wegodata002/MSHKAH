@@ -47,7 +47,7 @@ import { ActiveDot, OrderDatePanel, OrderDatePopover, dateFilterLabel, filterTri
  * A filter that is not at its default stands out (turquoise border + dot); "Clear all" when any is on.
  */
 
-export type StatusFilter = OperationalOrderStatus | "all" | "overdue";
+export type StatusFilter = OperationalOrderStatus | "all" | "overdue" | "waiting";
 
 export type OrderFilters = {
   date: OrderDateFilter;
@@ -65,9 +65,15 @@ export const DEFAULT_ORDER_FILTERS: OrderFilters = {
 
 type Icon = ComponentType<{ className?: string }>;
 
-const STATUS_OPTIONS: StatusFilter[] = ["all", "overdue", ...OPERATIONAL_FILTERS];
+const STATUS_OPTIONS: StatusFilter[] = ["all", "overdue", "waiting", ...OPERATIONAL_FILTERS];
 const statusKey = (value: StatusFilter) =>
-  value === "all" ? "admin.status.all" : value === "overdue" ? "admin.orders.overdue" : `admin.status.${value}`;
+  value === "all"
+    ? "admin.status.all"
+    : value === "overdue"
+      ? "admin.orders.overdue"
+      : value === "waiting"
+        ? "admin.orders.waitingToClose"
+        : `admin.status.${value}`;
 
 const PAYMENT_GROUPS: { key: string; items: readonly OrderPaymentFilter[] }[] = [
   { key: "admin.orders.payGroup.general", items: ["all", "paid"] },

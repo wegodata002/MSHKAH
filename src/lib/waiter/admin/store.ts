@@ -10,6 +10,7 @@ import { jerusalemDate, type StaffMemberDoc } from "@/lib/staff/types";
 import {
   decidePaid,
   decideServed,
+  decideServedAndPaid,
   toWaiterOrder,
   type PaidWith,
   type WaiterOrder,
@@ -89,6 +90,25 @@ export async function markServed(db: Firestore, input: { orderId: string; actor:
     tx.update(ref, toWrite(decision.patch));
     return { ok: true as const, changed: 1 };
   });
+}
+
+/** "Served & paid" on one table order, in one transaction (paid only when not paid yet). Club points follow. */
+export async function markServedAndPaid(
+  db: Firestore,
+  input: { orderId: string; paidWith: PaidWith | null; actor: string }
+): Promise<WaiterActionResult> {
+  const ref = db.collection(COLLECTIONS.orders).doc(input.orderId);
+  const result = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return { ok: false as const, code: "ORDER_NOT_FOUND" };
+    const decision = decideServedAndPaid(toInput(snap.id, snap.data() ?? {}), input.paidWith, input.actor);
+    if (!decision.ok) return decision;
+    tx.update(ref, { ...toWrite(decision.patch), ...(decision.log ? paymentLogWrite(decision.log) : {}) });
+    return { ok: true as const, changed: 1, paid: decision.paid };
+  });
+  if (!result.ok) return result;
+  if (result.paid) await awardLoyaltyPointsForOrder(input.orderId, db).catch(() => undefined);
+  return { ok: true, changed: 1 };
 }
 
 /**

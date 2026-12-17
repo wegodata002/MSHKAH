@@ -7,7 +7,7 @@ import {
 } from "@/lib/orders/status";
 import { jerusalemPeriodBounds, minutesBetween, parseTimestamp, type OrderStatsPeriod } from "@/lib/orders/time";
 import { isCardMethod, isUnpaidOrder, withoutUnfinishedSitePayments } from "@/lib/orders/payment-state";
-import { isOverdueOrder } from "@/lib/orders/overdue";
+import { isOverdueOrder, isWaitingToClose } from "@/lib/orders/overdue";
 
 export type { OrderStatsPeriod };
 
@@ -28,6 +28,8 @@ export type OrderDashboardStats = {
   ready: number;
   deliveredToday: number;
   overdue: number;
+  /** Ready, not late, but waiting long to be closed (a pickup not collected yet, or nobody tapped it). Live. */
+  waitingToClose: number;
   /** Verified net revenue for the selected period. Null when payment data has not loaded. */
   todayRevenue: number | null;
   cashRevenue: number | null;
@@ -198,6 +200,7 @@ export function computeOrderDashboard(
   }).length;
 
   const overdue = business.filter((order) => isActiveOrder(order) && isOverdueOrder(order, now.getTime())).length;
+  const waitingToClose = business.filter((order) => isActiveOrder(order) && isWaitingToClose(order, now.getTime())).length;
 
   const paymentsKnown = payments !== null;
   let cashRevenue: number | null = paymentsKnown ? 0 : null;
@@ -241,6 +244,7 @@ export function computeOrderDashboard(
     ready,
     deliveredToday,
     overdue,
+    waitingToClose,
     todayRevenue: cashRevenue == null || cardRevenue == null ? null : roundMoney(cashRevenue + cardRevenue),
     cashRevenue,
     cardRevenue,
@@ -253,9 +257,10 @@ export function computeOrderDashboard(
   };
 }
 
-export function matchesOperationalFilter(order: Order, filter: OperationalOrderStatus | "all" | "overdue"): boolean {
+export function matchesOperationalFilter(order: Order, filter: OperationalOrderStatus | "all" | "overdue" | "waiting"): boolean {
   if (filter === "all") return true;
   if (filter === "overdue") return isActiveOrder(order) && isOverdueOrder(order);
+  if (filter === "waiting") return isActiveOrder(order) && isWaitingToClose(order);
   return operationalStatusOf(order) === filter;
 }
 
