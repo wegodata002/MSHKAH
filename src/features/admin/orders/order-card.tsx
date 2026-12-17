@@ -54,7 +54,7 @@ const STATUS_BORDER: Record<OperationalOrderStatus, string> = {
   cancelled: "border-s-red-500",
 };
 
-function OrderItems({
+export function OrderItems({
   order,
   onEditItem,
 }: {

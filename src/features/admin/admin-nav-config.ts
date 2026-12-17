@@ -23,6 +23,7 @@ import {
   BookOpen,
   TicketPercent,
   BadgePercent,
+  CreditCard,
 } from "lucide-react";
 import { adminPath, toInternalAdminPath } from "@/lib/domains/host-routing";
 import type { AdminSurface } from "@/lib/domains/host-routing";
@@ -35,6 +36,8 @@ export type AdminNavItem = {
   icon: LucideIcon;
   exact?: boolean;
   adminOnly?: boolean;
+  /** A small live count beside the link (hidden at 0). */
+  count?: "awaitingSitePayment";
 };
 
 export type AdminNavGroup = {
@@ -61,6 +64,8 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     labelKey: "admin.nav.group.sales",
     items: [
       { segment: "orders", labelKey: "admin.orders", icon: ClipboardList },
+      // Site card orders the customer did not finish paying: apart from the orders, not to prepare.
+      { segment: "unfinished-orders", labelKey: "admin.unfinished.title", icon: CreditCard, count: "awaitingSitePayment" },
       { segment: "customers", labelKey: "admin.customers", icon: Users },
       { segment: "club", labelKey: "admin.club.title", icon: Sparkles, adminOnly: true },
       // Store coupons such as MISHKAT10 (Admin only: they change prices).
@@ -131,6 +136,7 @@ export const ADMIN_PAGE_TITLES: Record<string, string> = {
   "/admin/staff": "admin.staff.title",
   "/admin/coupons": "admin.coupons.title",
   "/admin/sales": "admin.sales.title",
+  "/admin/unfinished-orders": "admin.unfinished.title",
 };
 
 export function getAdminPageTitleKey(pathname: string): string {

@@ -8,6 +8,7 @@ import {
   deleteDoc,
   onSnapshot,
   query,
+  where,
   orderBy,
   startAt,
   endAt,
@@ -29,8 +30,8 @@ import { orderSchema, type OrderInput } from "@/lib/validation/schemas";
 import { forcePickupForNewOrder } from "@/lib/orders/fulfillment";
 import { toIsoTimestamp } from "@/lib/dates/normalize";
 import type { VerifiedPayment } from "@/lib/orders/dashboard";
-import { normalizeOrderStatus, toStoredOrderStatus } from "@/lib/orders/status";
-import { counterPaymentLog, isCardMethod, type CounterPaidWith } from "@/lib/orders/payment-state";
+import { normalizeOrderStatus, RECEIVED_STORED_VALUES, toStoredOrderStatus } from "@/lib/orders/status";
+import { counterPaymentLog, isAwaitingSitePayment, isCardMethod, type CounterPaidWith } from "@/lib/orders/payment-state";
 import { isViewOnlyMenuSurface } from "@/lib/domains/host-routing";
 import {
   requestOrderCancelledEmailNotification,
@@ -299,6 +300,31 @@ export function subscribeToOrders(
           mapOrder(docToOrder(d.id, d.data()))
         );
         onData(filterOrders(orders, filters));
+      },
+      (error) => onError(error.message)
+    );
+  } catch (error) {
+    onError(error instanceof Error ? error.message : "Failed to subscribe to orders");
+    return () => {};
+  }
+}
+
+/**
+ * Live: site card orders the customer did not finish paying (Admin → "Unfinished orders" and the
+ * count beside its link). One `in` filter on the status ("received" only) — no extra index, never
+ * the whole collection; the payment check runs here.
+ */
+export function subscribeToAwaitingSitePayment(onData: (orders: Order[]) => void, onError: (error: string) => void): Unsubscribe {
+  try {
+    const q = query(collection(getDb(), COLLECTIONS.orders), where("status", "in", [...RECEIVED_STORED_VALUES]));
+    return onSnapshot(
+      q,
+      (snapshot) => {
+        const orders = snapshot.docs
+          .map((d) => mapOrder(docToOrder(d.id, d.data())))
+          .filter((order) => isAwaitingSitePayment(order))
+          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        onData(orders);
       },
       (error) => onError(error.message)
     );

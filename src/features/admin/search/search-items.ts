@@ -6,6 +6,7 @@ import { LOCALES, type Locale } from "@/lib/i18n/types";
 import { displayPrice } from "@/lib/utils";
 import { onlyDigits, type AdminSearchRole, type SearchItem } from "@/lib/admin-search/search";
 import type { AdminSearchData } from "./use-admin-search-data";
+import { isAwaitingSitePayment } from "@/lib/orders/payment-state";
 import type { Order } from "@/types";
 
 /** A text in every language (pages are found by any of their names: "orders" finds "הזמנות"). */
@@ -77,7 +78,8 @@ export function buildSearchItems(
       title: `#${o.orderNumber}${o.customerName ? ` · ${o.customerName}` : ""}`,
       subtitle: t(`admin.status.${o.status}`),
       meta: displayPrice(o.total),
-      segment: "orders",
+      // A site card order the customer did not finish paying lives on its own page.
+      segment: isAwaitingSitePayment(o) ? "unfinished-orders" : "orders",
       query: { order: o.id },
       texts: [o.orderNumber],
     });

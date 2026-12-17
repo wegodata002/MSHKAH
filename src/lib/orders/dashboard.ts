@@ -38,7 +38,7 @@ export type OrderDashboardStats = {
   pendingRevenue: number;
   /** Number of orders behind pendingRevenue. */
   pendingCount: number;
-  /** pendingRevenue split: cash / pay at pickup, and card (site) payments that were not finished. */
+  /** pendingRevenue split: cash / pay at pickup, and site card orders prepared anyway (still to collect). */
   pendingCash: { amount: number; count: number };
   pendingCard: { amount: number; count: number };
   averagePrepMinutes: number | null;
@@ -214,9 +214,10 @@ export function computeOrderDashboard(
     }
   }
 
-  // Every order not paid yet: cash to collect, and card payments on the site that were not finished.
+  // Every order not paid yet (cash to collect, card orders prepared anyway). A site card order the customer
+  // did not finish paying is apart (Admin → "Unfinished orders"), not here.
   const paidOnRecord = new Set((payments ?? []).filter((p) => p.status === "paid").map((p) => p.orderId));
-  const pendingOrders = business.filter(
+  const pendingOrders = work.filter(
     (order) => isUnpaidOrder(order) && !paidOnRecord.has(order.id) && within(order.createdAt, bounds)
   );
   const sumOf = (list: Order[]) => roundMoney(list.reduce((sum, order) => sum + (Number(order.total) || 0), 0));

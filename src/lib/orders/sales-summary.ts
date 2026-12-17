@@ -2,7 +2,7 @@ import type { Order, Product } from "@/types";
 import { isTestOrder, operationalStatusOf } from "@/lib/orders/status";
 import { jerusalemDayBounds } from "@/lib/orders/time";
 import { paidRevenue, periodBounds, within, type VerifiedPayment } from "@/lib/orders/dashboard";
-import { isUnpaidOrder } from "@/lib/orders/payment-state";
+import { isAwaitingSitePayment, isUnpaidOrder } from "@/lib/orders/payment-state";
 
 /**
  * Admin → Dashboard numbers, all by the same payment rule as the orders page's "Revenue · paid"
@@ -21,9 +21,16 @@ export type DashboardSales = {
   unpaidMonth: MoneyCount;
   /** Orders placed today (not cancelled, not test). */
   ordersToday: number;
+  /**
+   * Site card orders the customer did not finish paying (any date): left out of everything above,
+   * shown apart (Admin → "Unfinished orders").
+   */
+  unfinishedCard: MoneyCount;
 };
 
-export function dashboardSales(orders: Order[], payments: VerifiedPayment[], now = new Date()): DashboardSales {
+export function dashboardSales(allOrders: Order[], payments: VerifiedPayment[], now = new Date()): DashboardSales {
+  const unfinished = allOrders.filter((o) => isAwaitingSitePayment(o));
+  const orders = allOrders.filter((o) => !isAwaitingSitePayment(o));
   const today = periodBounds("today", now);
   const month = periodBounds("month", now);
   const paidOnRecord = new Set(payments.filter((p) => p.status === "paid").map((p) => p.orderId));
@@ -51,6 +58,7 @@ export function dashboardSales(orders: Order[], payments: VerifiedPayment[], now
     ordersToday: orders.filter(
       (o) => !isTestOrder(o) && operationalStatusOf(o) !== "cancelled" && within(o.createdAt, today)
     ).length,
+    unfinishedCard: sum(unfinished, (o) => Number(o.total) || 0),
   };
 }
 
@@ -81,7 +89,7 @@ export function salesByDay(orders: Order[], payments: VerifiedPayment[], now = n
       const point = points.get(jerusalemDayOf(paid.paidAt) ?? "");
       if (point) point.sales = round(point.sales + paid.net);
     }
-    if (!isTestOrder(order) && operationalStatusOf(order) !== "cancelled") {
+    if (!isTestOrder(order) && operationalStatusOf(order) !== "cancelled" && !isAwaitingSitePayment(order)) {
       const point = points.get(jerusalemDayOf(order.createdAt) ?? "");
       if (point) point.orders += 1;
     }

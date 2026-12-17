@@ -6,7 +6,7 @@ import { isAwaitingSitePayment, shouldPrintSiteCardNow } from "@/lib/orders/paym
 import { buildReceiptModelFromOrder } from "@/lib/print-jobs/receipt-model";
 import { kitchenTicketHtml } from "@/lib/orders/kitchen-ticket";
 import { computeOrderDashboard } from "@/lib/orders/dashboard";
-import { decidePickup, newStaffOrders, splitAwaitingSitePayment, toStaffOrder, workIds } from "@/lib/staff/today-orders";
+import { decidePickup, newStaffOrders, staffWorkOrders, toStaffOrder, workIds } from "@/lib/staff/today-orders";
 import { UnpaidCardDialog } from "@/components/orders/unpaid-card-dialog";
 import { PaymentStateBadge } from "@/components/orders/payment-state-badge";
 
@@ -59,8 +59,6 @@ describe("one payment state, same words everywhere", () => {
       expect(payStateText({ kind: "siteCard" }, locale, 45)).toBe(copy.siteCard);
       expect(payStateText({ kind: "unpaid" }, locale, 45)).toContain("₪45.00");
       expect(payStateText({ kind: "paid", method: "online" }, locale, 45)).toContain(copy.method.online);
-      expect(copy.awaitingTitle).toContain("{count}");
-      expect(copy.awaitingHint.length).toBeGreaterThan(5);
     }
   });
 
@@ -110,14 +108,12 @@ describe("waiting for payment on the site", () => {
     expect(stats.received).toBe(1);
   });
 
-  it("staff screen: kept apart, not counted as new, joins the work once paid", () => {
+  it("staff screen: not shown at all, not counted as new, shows once paid", () => {
     const a = toStaffOrder(siteCard as never)!;
     const b = toStaffOrder(cashPickup as never)!;
     expect(a.awaitingSitePayment).toBe(true);
     expect(a.payState).toEqual({ kind: "siteCard" });
-    const { work, awaiting } = splitAwaitingSitePayment([a, b]);
-    expect(work.map((o) => o.id)).toEqual(["cash1"]);
-    expect(awaiting.map((o) => o.id)).toEqual(["site1"]);
+    expect(staffWorkOrders([a, b]).map((o) => o.id)).toEqual(["cash1"]);
     expect([...workIds([a, b])]).toEqual(["cash1"]);
     expect(newStaffOrders(new Set(), [a, b]).map((o) => o.id)).toEqual(["cash1"]);
     // Paid now: a new order for the staff (it was not in the known work ids).

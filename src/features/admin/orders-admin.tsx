@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDeepLinkParams } from "@/hooks/useDeepLinkParams";
-import { AlertOctagon, BadgeCheck, ChefHat, ChevronDown, Inbox, PackageCheck, Timer, Wallet } from "lucide-react";
+import { BadgeCheck, ChefHat, Inbox, PackageCheck, Timer, Wallet } from "lucide-react";
 import { BackLink } from "@/components/layout/back-link";
 import { useAdminPath } from "@/hooks/useAdminPath";
 import { useOrders } from "@/hooks/useOrders";
@@ -10,7 +10,6 @@ import { useClubMembers } from "@/hooks/useClubMembers";
 import { updateOrderStatus } from "@/services";
 import { logDeliveredUnpaid, markOrderCounterPaid, markOrderOutForDelivery, markOrderPreparedUnpaid, subscribeToPaymentFacts } from "@/services/orderService";
 import { UnpaidCardDialog, type UnpaidCardChoice } from "@/components/orders/unpaid-card-dialog";
-import { PAY_COPY, payLocale } from "@/lib/orders/payment-label";
 import { useAuth } from "@/components/providers/auth-provider";
 import { OrderItemExtrasDialog } from "@/features/admin/orders/order-item-extras-dialog";
 import { OrderCard } from "@/features/admin/orders/order-card";
@@ -43,7 +42,7 @@ const MAIN_BUCKETS = new Set<PaymentBucket>(["counterCash", "counterCard", "onli
 import { formatDuration } from "@/lib/orders/format-age";
 import { kitchenTicketHtml, printKitchenTicket } from "@/lib/orders/kitchen-ticket";
 import { exportHtmlAsPdf } from "@/lib/export-pdf";
-import { useLocale, useT } from "@/components/providers/locale-provider";
+import { useT } from "@/components/providers/locale-provider";
 import { useAuthFetch } from "@/lib/auth/auth-fetch";
 import { clientAdminFetch } from "@/lib/auth/client-admin-fetch";
 import { AdminPageHeader } from "./components/admin-page-header";
@@ -86,7 +85,10 @@ function OrdersAdminInner() {
   const t = useT();
   const { user } = useAuth();
   const authFetch = useAuthFetch();
-  const { orders, loading, error } = useOrders();
+  const { orders: allOrders, loading, error } = useOrders();
+  // A site card order the customer did not finish paying is not here at all (no tab, count, card or
+  // kitchen): it lives on Admin → "Unfinished orders" until it is paid, prepared anyway or cancelled.
+  const orders = useMemo(() => allOrders.filter((order) => !isAwaitingSitePayment(order)), [allOrders]);
   const { byEmail: clubMembersByEmail } = useClubMembers();
   const [tab, setTab] = useState<OrdersTab>("active");
   const [searchInput, setSearchInput] = useState("");
@@ -249,6 +251,12 @@ function OrdersAdminInner() {
   // in the search, opened, and scrolled to.
   useEffect(() => {
     if (!focusOrderId || focusedOrder.current || loading) return;
+    // An unfinished site card order is on its own page: open it there.
+    if (allOrders.some((o) => o.id === focusOrderId && isAwaitingSitePayment(o))) {
+      focusedOrder.current = true;
+      window.location.replace(`${adminPath("unfinished-orders")}?order=${encodeURIComponent(focusOrderId)}`);
+      return;
+    }
     const order = orders.find((o) => o.id === focusOrderId);
     if (!order) return;
     focusedOrder.current = true;
@@ -262,7 +270,7 @@ function OrdersAdminInner() {
     setSearch(order.orderNumber.trim().toLocaleLowerCase());
     setExpanded(order.id);
     window.setTimeout(() => document.querySelector(`[data-admin-order="${CSS.escape(order.id)}"]`)?.scrollIntoView({ block: "center" }), 400);
-  }, [focusOrderId, loading, orders]);
+  }, [adminPath, allOrders, focusOrderId, loading, orders]);
 
   // Date bounds (Israel time, by when the order was placed); the day changes with `now`.
   const today = jerusalemToday(new Date(now));
@@ -284,8 +292,7 @@ function OrdersAdminInner() {
   // Every filter but the type: the chips count from this list, then the type chip narrows it.
   const beforeType = useMemo(() => {
     return effectiveOrders
-      // Active = the work: a site card order still waiting for the customer to pay is apart (below).
-      .filter((order) => (tab === "all" ? true : tab === "active" ? isActiveOrder(order) && !isAwaitingSitePayment(order) : !isActiveOrder(order)))
+      .filter((order) => (tab === "all" ? true : tab === "active" ? isActiveOrder(order) : !isActiveOrder(order)))
       .filter((order) => matchesOrderDate(order, dateBounds))
       .filter((order) => matchesOperationalFilter(order, statusFilter))
       .filter((order) => matchesPaymentFilter(paymentKinds.get(order.id) ?? "pending", paymentFilter, order))
@@ -305,23 +312,11 @@ function OrdersAdminInner() {
   /** Active orders outside the chosen dates (so none is forgotten). */
   const otherDatesActiveCount = useMemo(() => {
     if (tab !== "active" || !dateBounds) return 0;
-    return effectiveOrders.filter((order) => isActiveOrder(order) && !isAwaitingSitePayment(order) && !matchesOrderDate(order, dateBounds)).length;
+    return effectiveOrders.filter((order) => isActiveOrder(order) && !matchesOrderDate(order, dateBounds)).length;
   }, [dateBounds, effectiveOrders, tab]);
 
-  /** Site card orders the customer has not finished paying (the list's dates): apart, folded, not to prepare. */
-  const awaitingOrders = useMemo(
-    () =>
-      effectiveOrders
-        .filter((order) => isAwaitingSitePayment(order) && matchesOrderDate(order, dateBounds))
-        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
-    [dateBounds, effectiveOrders]
-  );
-  const [awaitingOpen, setAwaitingOpen] = useState(false);
   /** Moving on a site card order not paid yet: asked first (paid at the counter / prepare anyway / cancel). */
   const [unpaidAsk, setUnpaidAsk] = useState<{ order: Order; status: OrderStatus } | null>(null);
-  const { locale } = useLocale();
-  const payCopy = PAY_COPY[payLocale(locale)];
-
 
   // "Show more": 20 orders at a time; any filter / search / tab change starts again from 20.
   const listKey = [tab, statusFilter, paymentFilter, typeFilter, enteredByFilter, JSON.stringify(dateFilter), search].join("|");
@@ -333,8 +328,7 @@ function OrdersAdminInner() {
   const activeOrders = useMemo(
     () =>
       effectiveOrders
-        // The kitchen never sees a site card order the customer has not paid yet.
-        .filter((order) => isActiveOrder(order) && !isAwaitingSitePayment(order))
+        .filter((order) => isActiveOrder(order))
         .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()),
     [effectiveOrders]
   );
@@ -721,47 +715,6 @@ function OrdersAdminInner() {
 
       {error && orders.length > 0 && <p className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
-      {tab === "active" && awaitingOrders.length > 0 && (
-        <section
-          className="mt-4 rounded-2xl border-2 border-red-300 bg-red-50/70 dark:border-red-400/40 dark:bg-red-500/10"
-          data-awaiting-site-payment={awaitingOrders.length}
-        >
-          <button
-            type="button"
-            onClick={() => setAwaitingOpen((open) => !open)}
-            aria-expanded={awaitingOpen}
-            className="flex w-full items-center gap-2 px-4 py-3 text-start"
-            data-awaiting-toggle
-          >
-            <AlertOctagon className="h-5 w-5 shrink-0 text-red-600 dark:text-red-300" aria-hidden />
-            <span className="min-w-0 flex-1">
-              <span className="block font-bold text-red-800 dark:text-red-200">{payCopy.awaitingTitle.replace("{count}", String(awaitingOrders.length))}</span>
-              <span className="block text-xs text-red-800/80 dark:text-red-200/80">{payCopy.awaitingHint}</span>
-            </span>
-            <ChevronDown className={cn("h-5 w-5 shrink-0 text-red-700 transition-transform dark:text-red-300", awaitingOpen && "rotate-180")} aria-hidden />
-          </button>
-          {awaitingOpen && (
-            <div className="grid items-start gap-4 px-3 pb-3 md:grid-cols-2" data-awaiting-list>
-              {awaitingOrders.map((order) => (
-                <OrderCard
-                  key={order.id}
-                  order={order}
-                  expanded={expanded === order.id}
-                  updating={updatingIds.has(order.id)}
-                  now={now}
-                  onToggle={() => setExpanded((current) => (current === order.id ? null : order.id))}
-                  onStatusChange={(status) => requestStatus(order, status)}
-                  onMarkPaid={(paidWith) => void recordPayment(order, paidWith)}
-                  onCancel={() => setCancelOrder(order)}
-                  onPrint={() => printKitchenTicket(order)}
-                  onThermalReprint={() => void reprintThermal(order)}
-                  paymentKind={paymentKinds.get(order.id)}
-                />
-              ))}
-            </div>
-          )}
-        </section>
-      )}
 
       {loading ? (
         <div className="mt-5 grid gap-4 md:grid-cols-2">

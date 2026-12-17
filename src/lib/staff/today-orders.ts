@@ -239,9 +239,12 @@ export function workIds(orders: readonly StaffOrder[]): Set<string> {
   return new Set(orders.filter((o) => !o.awaitingSitePayment).map((o) => o.id));
 }
 
-/** Split for the screen: the work, and the site card orders still waiting for payment (apart, folded). */
-export function splitAwaitingSitePayment(orders: readonly StaffOrder[]): { work: StaffOrder[]; awaiting: StaffOrder[] } {
-  return { work: orders.filter((o) => !o.awaitingSitePayment), awaiting: orders.filter((o) => o.awaitingSitePayment) };
+/**
+ * What the staff screen shows: every order but a site card order the customer did not finish paying
+ * (that one is only on Admin → "Unfinished orders"; once paid it shows here and prints).
+ */
+export function staffWorkOrders<T extends Pick<StaffOrder, "awaitingSitePayment">>(orders: readonly T[]): T[] {
+  return orders.filter((o) => !o.awaitingSitePayment);
 }
 
 // ---- pickup actions (the server writes them) ----
