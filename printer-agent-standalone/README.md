@@ -28,6 +28,14 @@ npm run package:win
 
 Output: `release\MISHKAH-PRINTER\`
 
+## Update an installed agent
+
+Only `dist\\agent.cjs` changes: raise `VERSION` (`src/index.ts`) and `version` (`package.json`), `npm run build`, and replace
+that one file on the café PC (keep the old one as `agent-old.cjs`, never touch `.env`), then restart the PC.
+The installed folder there is `C:\\Users\\mishkat\\Desktop\\MISHKAH-PRINTER`.
+
+The server must keep working with the agent that is still installed: add fields to the receipt, do not change the ones it prints.
+
 ## Café install
 
 ```bat

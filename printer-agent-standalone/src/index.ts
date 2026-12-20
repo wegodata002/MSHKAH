@@ -21,7 +21,8 @@ import { PrinterConnectionError, probePrinterConnection, sendRawToPrinter } from
 import { buildReceiptPrintPayload } from "./receipt-raster";
 import type { PrintJob, ReceiptModel } from "./types";
 
-const VERSION = "1.0.0";
+/** Keep the same as package.json. Written to logs\\print-agent.log on start, and sent with the heartbeat. */
+const VERSION = "1.1.0";
 
 type ClaimResponse = {
   ok?: boolean;
@@ -139,7 +140,7 @@ async function claimAndPrint(): Promise<boolean> {
 
   const job = json.job;
   const orderNumber = json.receipt.orderNumber || job.orderId || "n/a";
-  log.info("Job detected", job.id, job.type, "order", orderNumber);
+  log.info("Job detected", job.id, job.type, "order", orderNumber, json.receipt.orderType ?? "pickup");
   log.info("Job claimed", job.id);
 
   try {

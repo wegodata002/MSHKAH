@@ -281,6 +281,8 @@ export async function renderReceiptRaster(
       ops.push(gap(SECTION_GAP_SMALL));
       ops.push(text(model.deliveryAddress, FONT.pickupSecondary, { align: "center" }));
     }
+  } else if (model.orderType === "dine_in") {
+    // The table line above says it all.
   } else if (model.locale === "ar") {
     ops.push(text("PICKUP ONLY", FONT.pickupSecondary, { align: "center", dir: "ltr" }));
     ops.push(text("איסוף עצמי", FONT.pickupSecondary, { align: "center" }));
