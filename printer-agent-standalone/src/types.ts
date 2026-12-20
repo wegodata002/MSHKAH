@@ -50,6 +50,14 @@ export interface ReceiptModel {
   total: number;
   paymentLabel: string;
   pickupLabel: string;
+  /** Missing from an older server: printed as a pickup, as in 1.0.0. */
+  orderType?: "pickup" | "delivery" | "dine_in";
+  /** Area and address in one line. */
+  deliveryAddress?: string;
+  deliveryCity?: string;
+  deliveryStreet?: string;
+  /** The customer's own note, without the address / table lines that `notes` also carry. "" = nothing. */
+  customerNote?: string;
   createdTime?: string;
   isTest?: boolean;
 }

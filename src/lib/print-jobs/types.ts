@@ -79,8 +79,18 @@ export interface ReceiptModel {
   total: number;
   paymentLabel: string;
   pickupLabel: string;
-  orderType?: "pickup" | "delivery";
+  /** "dine_in" since print agent 1.1.0; agent 1.0.0 does not read it. */
+  orderType?: "pickup" | "delivery" | "dine_in";
+  /** Area and address in one line (as before). */
   deliveryAddress?: string;
+  /**
+   * Read by print agent 1.1.0 and up only (1.0.0 ignores them and keeps printing `notes`, which for a
+   * delivery also carry the address line — so `notes` must stay as they are).
+   */
+  deliveryCity?: string;
+  deliveryStreet?: string;
+  /** What the customer wrote, without the delivery / address / table lines the checkout adds. "" = nothing. */
+  customerNote?: string;
   createdTime?: string;
   isTest?: boolean;
 }

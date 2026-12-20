@@ -1,5 +1,5 @@
 import { calculateLineTotal } from "@/lib/product-builder/engine";
-import type { PrintLocale, ReceiptItemLine, ReceiptModel } from "@/lib/print-jobs/types";
+import { PRINT_LOCALES, type PrintLocale, type ReceiptItemLine, type ReceiptModel } from "@/lib/print-jobs/types";
 import { parsePrintLocale } from "@/lib/print-jobs/ids";
 import { tableDisplayName } from "@/lib/fulfillment/settings";
 import { BUSINESS_TIMEZONE } from "@/lib/orders/status";
@@ -140,6 +140,27 @@ function customerNotes(raw: string | undefined, phone?: string): string | undefi
   return lines.length ? lines.join("\n") : undefined;
 }
 
+/** The lines the checkout adds under the customer's note, in its three languages. */
+const DELIVERY_LINES = new Set(["משלוח", "توصيل", "delivery"]);
+
+/**
+ * Only what the customer wrote: the order notes also hold lines the checkout adds at the end
+ * ("משלוח" + "כתובת: …", or "… · שולחן 3 · פנים"), which agent 1.1.0 prints in their own place.
+ * Found by the order's own address / table, so a changed label on the site does not matter.
+ */
+function customerNoteOnly(notes: string | undefined, added: { address?: string; tables?: string[] }): string {
+  let lines = (notes ?? "").split("\n").filter(Boolean);
+  const address = added.address?.split(/\r?\n/)[0]?.trim();
+  if (address) {
+    const at = lines.findLastIndex((line) => line.endsWith(`: ${address}`));
+    if (at >= 0) lines = lines.slice(0, at);
+    if (DELIVERY_LINES.has(lines.at(-1)?.toLowerCase() ?? "")) lines.pop();
+  }
+  const last = lines.at(-1);
+  if (last && added.tables?.some((table) => last.endsWith(` · ${table}`))) lines.pop();
+  return lines.join("\n");
+}
+
 function mapItem(item: OrderItem | FirestoreOrderItem): ReceiptItemLine {
   const modifiers = (item.modifiers ?? []).map((mod) => {
     const qty = mod.quantity > 1 ? `${mod.quantity} × ` : "";
@@ -216,6 +237,7 @@ export function buildReceiptModelFromOrder(
   const pickupTime = !isDelivery && !table ? order.pickupTime?.trim() : undefined;
   const address = isDelivery ? order.deliveryAddress?.trim() || undefined : undefined;
   const zone = isDelivery ? order.deliveryZoneName?.trim() || undefined : undefined;
+  const notes = customerNotes(order.notes, order.customerPhone);
 
   return {
     locale,
@@ -228,7 +250,7 @@ export function buildReceiptModelFromOrder(
     customerName: order.customerName,
     customerPhone: order.customerPhone?.trim() || undefined,
     items: (order.items ?? []).map(mapItem),
-    notes: customerNotes(order.notes, order.customerPhone),
+    notes,
     subtotal,
     discount,
     total: order.total,
@@ -241,8 +263,17 @@ export function buildReceiptModelFromOrder(
       : pickupTime
         ? `${fulfillmentLabel(locale, order.orderType)} · ${pickupTime}`
         : fulfillmentLabel(locale, order.orderType),
-    orderType: isDelivery ? "delivery" : "pickup",
+    orderType: isDelivery ? "delivery" : table ? "dine_in" : "pickup",
     deliveryAddress: address && zone ? `${zone} — ${address}` : address ?? zone,
+    // For print agent 1.1.0 and up (older ones ignore these).
+    ...(isDelivery ? { deliveryCity: zone, deliveryStreet: address, customerNote: customerNoteOnly(notes, { address }) } : {}),
+    ...(table && order.tableArea && order.tableNumber
+      ? {
+          customerNote: customerNoteOnly(notes, {
+            tables: PRINT_LOCALES.map((l) => tableDisplayName({ area: order.tableArea!, number: order.tableNumber! }, l)),
+          }),
+        }
+      : {}),
     createdTime: time,
   };
 }

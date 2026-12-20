@@ -31,6 +31,7 @@ const FONT = {
   paymentValue: 36,
   pickupPrimary: 50,
   pickupSecondary: 30,
+  deliveryValue: 40,
   createdAt: 26,
   ruleThickness: 4,
 } as const;
@@ -93,6 +94,37 @@ function text(
   };
 }
 
+const DELIVERY_WORD = { he: "משלוח", ar: "توصيل", en: "DELIVERY" } as const;
+
+/**
+ * Splits a text into lines that fit `maxWidth` (a long line is otherwise squeezed until it cannot be
+ * read). Breaks between words; a single word longer than the line is cut.
+ */
+export function wrapLines(content: string, maxWidth: number, measure: (s: string) => number): string[] {
+  const lines: string[] = [];
+  for (const paragraph of content.split(/\r?\n/)) {
+    let line = "";
+    for (const word of paragraph.trim().split(/\s+/).filter(Boolean)) {
+      const joined = line ? `${line} ${word}` : word;
+      if (measure(joined) <= maxWidth) {
+        line = joined;
+        continue;
+      }
+      if (line) lines.push(line);
+      line = "";
+      for (const char of word) {
+        if (line && measure(line + char) > maxWidth) {
+          lines.push(line);
+          line = "";
+        }
+        line += char;
+      }
+    }
+    if (line) lines.push(line);
+  }
+  return lines;
+}
+
 export async function renderReceiptRaster(
   model: ReceiptModel
 ): Promise<{ raster: Buffer; width: number; height: number }> {
@@ -112,6 +144,17 @@ export async function renderReceiptRaster(
   const dir: "rtl" | "ltr" = rtl ? "rtl" : "ltr";
   const priceAlign: Align = rtl ? "start" : "end";
   const ops: DrawOp[] = [];
+  const isDelivery = model.orderType === "delivery";
+  const measureCtx = createCanvas(1, 1).getContext("2d");
+  /** Bold text over as many lines as it needs. */
+  const pushWrapped = (content: string, size: number, textDir?: "rtl" | "ltr") => {
+    measureCtx.font = `bold ${size}px "${fontFamily}"`;
+    for (const line of wrapLines(content, RECEIPT_WIDTH_PX - PADDING_X * 2, (s) => measureCtx.measureText(s).width)) {
+      ops.push(text(line, size, { bold: true, align: "start", dir: textDir }));
+    }
+  };
+  // Delivery / table: the customer's own note (the address and the table have their own place below).
+  const notes = model.customerNote ?? model.notes;
 
   if (model.isTest) {
     ops.push(text(labels.testBanner, FONT.banner, { bold: true, align: "center" }));
@@ -201,13 +244,16 @@ export async function renderReceiptRaster(
   ops.push(gap(SECTION_GAP_SMALL));
   ops.push(rule());
 
-  if (model.notes) {
+  if (notes) {
     ops.push(gap(SECTION_GAP_MEDIUM));
     ops.push(text(`${labels.notes}:`, FONT.sectionLabel, { bold: true, align: "start" }));
     ops.push(gap(SECTION_GAP_SMALL));
-    for (const line of model.notes.split(/\n/)) {
-      if (!line.trim()) continue;
-      ops.push(text(line, FONT.orderNote, { bold: true, align: "start" }));
+    if (isDelivery) pushWrapped(notes, FONT.orderNote);
+    else {
+      for (const line of notes.split(/\n/)) {
+        if (!line.trim()) continue;
+        ops.push(text(line, FONT.orderNote, { bold: true, align: "start" }));
+      }
     }
     ops.push(gap(SECTION_GAP_MEDIUM));
     ops.push(rule());
@@ -244,9 +290,32 @@ export async function renderReceiptRaster(
   ops.push(rule(true));
 
   ops.push(gap(SECTION_GAP_MEDIUM));
-  ops.push(text(model.pickupLabel, FONT.pickupPrimary, { bold: true, align: "center" }));
+  ops.push(
+    text(isDelivery ? DELIVERY_WORD[model.locale] : model.pickupLabel, FONT.pickupPrimary, { bold: true, align: "center" })
+  );
   ops.push(gap(SECTION_GAP_SMALL));
-  if (model.locale === "ar") {
+  if (isDelivery) {
+    for (const other of ["he", "ar", "en"] as const) {
+      if (other === model.locale) continue;
+      ops.push(text(DELIVERY_WORD[other], FONT.pickupSecondary, { align: "center", dir: other === "en" ? "ltr" : "rtl" }));
+    }
+    ops.push(gap(SECTION_GAP_SMALL));
+    ops.push(rule());
+    const field = (label: string, value: string | undefined, valueDir?: "ltr") => {
+      if (!value?.trim()) return;
+      ops.push(gap(SECTION_GAP_SMALL));
+      ops.push(text(`${label}:`, FONT.sectionLabel, { bold: true, align: "start" }));
+      ops.push(gap(6));
+      pushWrapped(value, FONT.deliveryValue, valueDir);
+    };
+    field(labels.city, model.deliveryCity);
+    // A server without the separate fields sends the area and the address in one line.
+    field(labels.address, model.deliveryStreet ?? (model.deliveryCity ? undefined : model.deliveryAddress));
+    field(labels.courierNotes, model.customerNote);
+    field(labels.phone, model.customerPhone, "ltr");
+  } else if (model.orderType === "dine_in") {
+    // The table line above says it all.
+  } else if (model.locale === "ar") {
     ops.push(text("PICKUP ONLY", FONT.pickupSecondary, { align: "center", dir: "ltr" }));
     ops.push(text("איסוף עצמי", FONT.pickupSecondary, { align: "center" }));
   } else if (model.locale === "he") {

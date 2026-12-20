@@ -19,6 +19,9 @@ export function receiptUiLabels(locale: PrintLocale) {
       testBanner: "הדפסת בדיקה",
       discount: "הנחה",
       subtotal: "ביניים",
+      city: "עיר",
+      address: "כתובת",
+      courierNotes: "הערות לשליח",
     };
   }
   if (locale === "en") {
@@ -35,6 +38,9 @@ export function receiptUiLabels(locale: PrintLocale) {
       testBanner: "TEST PRINT",
       discount: "Discount",
       subtotal: "Subtotal",
+      city: "City",
+      address: "Address",
+      courierNotes: "Notes for the courier",
     };
   }
   return {
@@ -50,5 +56,8 @@ export function receiptUiLabels(locale: PrintLocale) {
     testBanner: "طباعة تجريبية",
     discount: "خصم",
     subtotal: "المجموع الفرعي",
+    city: "المدينة",
+    address: "العنوان",
+    courierNotes: "ملاحظات للمندوب",
   };
 }
