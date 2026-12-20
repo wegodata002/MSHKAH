@@ -1,23 +1,39 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Banknote, Clock, CreditCard, Mail, MapPin, Phone, User, UtensilsCrossed, XCircle } from "lucide-react";
+import Link from "next/link";
+import { Banknote, CalendarX, CheckCircle2, Clock, CreditCard, Mail, MapPin, Phone, Search, Shield, User, UserCheck, UtensilsCrossed, X, XCircle } from "lucide-react";
+import { BackLink } from "@/components/layout/back-link";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useLocale, useT } from "@/components/providers/locale-provider";
-import { useUnfinishedSitePayments } from "@/hooks/useUnfinishedSitePayments";
+import { useAdminPath } from "@/hooks/useAdminPath";
+import { useUnfinishedAttempts } from "@/hooks/useUnfinishedAttempts";
 import { updateOrderStatus } from "@/services";
-import { markOrderCounterPaid, subscribeToPaymentFacts } from "@/services/orderService";
-import type { VerifiedPayment } from "@/lib/orders/dashboard";
+import { markOrderCounterPaid, subscribeToOrdersPaidSince } from "@/services/orderService";
+import { canViewCosting } from "@/lib/auth/roles";
 import { clientAdminFetch } from "@/lib/auth/client-admin-fetch";
 import { PAY_COPY, PAY_TONE, payAmount, payLocale } from "@/lib/orders/payment-label";
 import { operationalStatusOf } from "@/lib/orders/status";
 import { formatDuration } from "@/lib/orders/format-age";
+import { jerusalemToday, matchesOrderDate, orderDateBounds, type OrderDateFilter } from "@/lib/orders/list-filters";
+import {
+  BULK_CANCEL_REASON,
+  isOpenAttempt,
+  matchesAttemptSearch,
+  paidElsewhereByAttempt,
+  type BulkCancelRule,
+} from "@/lib/orders/unfinished-payments";
 import { formatJerusalemDateTime } from "@/lib/orders/time";
 import { tableDisplayName } from "@/lib/fulfillment/settings";
 import { cn } from "@/lib/utils";
 import { AdminToastStack, createToast, type AdminToast } from "../components/admin-toast";
+import { AdminPageHeader } from "../components/admin-page-header";
+import { adminCard } from "../components/admin-styles";
 import { CancelOrderDialog } from "../orders/cancel-order-dialog";
+import { OrderDatePanel, OrderDatePopover, dateFilterLabel, filterTriggerClass } from "../orders/order-date-picker";
 import { OrderItems } from "../orders/order-card";
+import { UnfinishedBulkCancelDialog } from "./unfinished-bulk-cancel-dialog";
+import { UnfinishedCount } from "./unfinished-payments-tile";
 import type { Order } from "@/types";
 
 /** Paid at the counter (cancel has its own dialog). */
@@ -26,25 +42,57 @@ type Choice = "cash" | "card";
 /** Cancelled attempts shown (newest first): enough to look one up, never the whole history. */
 export const CANCELLED_SHOWN = 30;
 
+const ALL_DATES: OrderDateFilter = { kind: "all" };
+const BULK_REASONS: readonly string[] = Object.values(BULK_CANCEL_REASON);
+
 /**
- * Admin → Reports → "Unfinished payment attempts" (system Admin, like the reports page): site card
- * orders never paid. They are on no other screen. Paid at the counter → an ordinary order (shows in
- * Orders and prints); paid on the site → the same, by itself; cancel → off the open list.
+ * Admin → Reports → "Unfinished payment attempts" (its own page; system Admin, like the reports page):
+ * site card orders never paid. Besides the number on the tiles that open it, they are on no other
+ * screen. Paid at the counter → an ordinary order (shows in Orders and prints); paid on the site → the
+ * same, by itself; cancel → off the open list.
  */
 export function UnfinishedPayments() {
-  const live = useUnfinishedSitePayments();
-  // A payment record for the order (HYP confirmed, the order not updated yet) = paid: not an attempt.
-  const [payments, setPayments] = useState<VerifiedPayment[]>([]);
-  useEffect(() => subscribeToPaymentFacts(setPayments, () => setPayments([])), []);
-  const orders = useMemo(() => {
-    const paid = new Set(payments.filter((p) => p.status === "paid").map((p) => p.orderId));
-    return live.orders.filter((o) => !paid.has(o.id));
-  }, [live.orders, payments]);
-  return <UnfinishedPaymentsView orders={orders} loading={live.loading} error={live.error} />;
+  const t = useT();
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  if (!user || !canViewCosting(user.role)) {
+    return (
+      <div className="py-12 text-center" data-unfinished-no-access>
+        <Shield className="mx-auto h-12 w-12 text-coffee/30" />
+        <p className="mt-4 text-coffee/60">{t("admin.costing.noAccess")}</p>
+      </div>
+    );
+  }
+  return <UnfinishedPaymentsLive />;
 }
 
-/** The section for a given list (live from Firestore above). */
-export function UnfinishedPaymentsView({ orders, loading, error }: { orders: Order[]; loading: boolean; error: string | null }) {
+function UnfinishedPaymentsLive() {
+  const { orders, open, loading, error } = useUnfinishedAttempts();
+  // Orders paid since the oldest open attempt: did the same phone pay in another order?
+  const since = open.length ? open.reduce((oldest, o) => (o.createdAt < oldest ? o.createdAt : oldest), open[0]!.createdAt) : null;
+  const [paidOrders, setPaidOrders] = useState<Order[]>([]);
+  useEffect(() => {
+    if (!since) return;
+    return subscribeToOrdersPaidSince(since, setPaidOrders, () => setPaidOrders([]));
+  }, [since]);
+  return <UnfinishedPaymentsView orders={orders} paidOrders={paidOrders} loading={loading} error={error} />;
+}
+
+/** The page for given lists (live from Firestore above). */
+export function UnfinishedPaymentsView({
+  orders,
+  paidOrders = [],
+  loading,
+  error,
+  bulkFetcher,
+}: {
+  /** Newest first. */
+  orders: Order[];
+  paidOrders?: Order[];
+  loading: boolean;
+  error: string | null;
+  bulkFetcher?: typeof clientAdminFetch;
+}) {
   const t = useT();
   const { locale } = useLocale();
   const { user } = useAuth();
@@ -57,8 +105,26 @@ export function UnfinishedPaymentsView({ orders, loading, error }: { orders: Ord
   const [toasts, setToasts] = useState<AdminToast[]>([]);
   const payCopy = PAY_COPY[payLocale(locale)];
 
-  const open = orders.filter((o) => operationalStatusOf(o) !== "cancelled");
-  const cancelled = orders.filter((o) => operationalStatusOf(o) === "cancelled").slice(0, CANCELLED_SHOWN);
+  const adminPath = useAdminPath();
+  const [query, setQuery] = useState("");
+  const [date, setDate] = useState<OrderDateFilter>(ALL_DATES);
+  /** Phone: the calendar is open under its button. */
+  const [dateOpen, setDateOpen] = useState(false);
+  const [bulk, setBulk] = useState<BulkCancelRule["kind"] | null>(null);
+  const today = jerusalemToday(new Date(now));
+  const filtered = query.trim() !== "" || date.kind !== "all";
+
+  const allOpen = useMemo(() => orders.filter(isOpenAttempt), [orders]);
+  const paidElsewhere = useMemo(() => paidElsewhereByAttempt(allOpen, paidOrders), [allOpen, paidOrders]);
+  const bounds = orderDateBounds(date, new Date(now));
+  const shown = orders.filter((o) => matchesOrderDate(o, bounds) && matchesAttemptSearch(o, query));
+  const open = shown.filter(isOpenAttempt);
+  const allCancelled = shown.filter((o) => !isOpenAttempt(o));
+  const cancelled = allCancelled.slice(0, CANCELLED_SHOWN);
+  const clearFilters = () => {
+    setQuery("");
+    setDate(ALL_DATES);
+  };
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30_000);
@@ -170,6 +236,12 @@ export function UnfinishedPaymentsView({ orders, loading, error }: { orders: Ord
                 {t("admin.unfinished.failed")}
               </span>
             )}
+            {/* Older orders: prepared or handed over without the payment. */}
+            {["preparing", "ready", "delivered"].includes(operationalStatusOf(order)) && (
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900 dark:bg-amber-500/15 dark:text-amber-200" data-unfinished-status>
+                {t(`admin.status.${operationalStatusOf(order)}`)}
+              </span>
+            )}
           </p>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-coffee/70 dark:text-white/60">
             <Clock className="h-3.5 w-3.5" aria-hidden />
@@ -184,32 +256,111 @@ export function UnfinishedPaymentsView({ orders, loading, error }: { orders: Ord
     );
   };
 
+  /** "The customer paid in another order" + a link to that order. */
+  const paidNote = (order: Order) => {
+    const paid = paidElsewhere.get(order.id);
+    if (!paid) return null;
+    return (
+      <Link
+        href={`${adminPath("orders")}?order=${encodeURIComponent(paid.id)}`}
+        data-paid-elsewhere={paid.id}
+        aria-label={`${t("admin.unfinished.openPaid")} #${paid.orderNumber}`}
+        className="mt-3 flex min-h-11 items-start gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 transition-colors hover:bg-emerald-100 dark:border-emerald-400/30 dark:bg-emerald-500/10 dark:text-emerald-100 dark:hover:bg-emerald-500/20"
+      >
+        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+        <span className="min-w-0">
+          <span className="block font-bold">{t("admin.unfinished.paidElsewhere")}</span>
+          <span className="block">
+            <bdi dir="ltr" className="font-semibold underline">#{paid.orderNumber}</bdi> · {payAmount(paid.total)} · {t("admin.unfinished.paidAt")}{" "}
+            <bdi dir="ltr">{paid.paidAt ? formatJerusalemDateTime(paid.paidAt) : ""}</bdi>
+          </span>
+        </span>
+      </Link>
+    );
+  };
+
   const button =
     "flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 px-3 py-2 text-sm font-bold transition-colors disabled:opacity-50";
+  const bulkButton =
+    "flex min-h-11 items-center justify-center gap-2 rounded-xl border border-beige-dark/40 px-3 py-2 text-sm font-semibold text-dark-brown transition-colors hover:border-red-300 hover:text-red-700 disabled:pointer-events-none disabled:opacity-50 dark:border-white/15 dark:text-white/85 dark:hover:border-red-400/40 dark:hover:text-red-300";
 
   return (
-    <section
-      className="rounded-2xl border border-beige-dark/20 bg-warm-white p-4 shadow-soft md:p-5 dark:border-white/10 dark:bg-[#1a1412]"
-      aria-labelledby="unfinished-payments-title"
-      data-unfinished-payments
-    >
-      <h2 id="unfinished-payments-title" className="flex flex-wrap items-center gap-2 font-semibold text-dark-brown dark:text-white">
-        <CreditCard className="h-5 w-5 shrink-0 text-red-600 dark:text-red-300" aria-hidden />
-        {t("admin.unfinished.title")}
-        {!loading && (
-          <span className="rounded-full bg-beige/60 px-2 py-0.5 text-xs font-bold tabular-nums text-coffee dark:bg-white/10 dark:text-white/80" data-unfinished-count>
-            {open.length}
-          </span>
+    <div className="space-y-5" data-unfinished-payments>
+      <div>
+        <BackLink href={adminPath("reports")} mode="href" label={t("admin.unfinished.back")} className="mb-1" />
+        <AdminPageHeader
+          title={
+            <>
+              {t("admin.unfinished.title")} <UnfinishedCount count={loading ? null : allOpen.length} className="ms-1 inline-block align-middle font-sans text-base" />
+            </>
+          }
+          subtitle={<span data-unfinished-hint>{t("admin.unfinished.hint")}</span>}
+        />
+      </div>
+
+      <div className={cn(adminCard, "space-y-3 !p-4")}>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-coffee/45" aria-hidden />
+            <input
+              type="text"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t("admin.unfinished.search")}
+              aria-label={t("admin.unfinished.search")}
+              data-unfinished-search
+              className="h-11 w-full rounded-xl border border-beige-dark/40 bg-warm-white/80 pe-10 ps-9 text-base text-dark-brown focus:outline-none focus:ring-2 focus:ring-turquoise/30 sm:h-10 sm:text-sm dark:border-white/15 dark:bg-white/5"
+            />
+            {query && (
+              <button type="button" onClick={() => setQuery("")} aria-label={t("admin.search.clear")} className="absolute end-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center text-coffee/60">
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+          {/* First in the row: its pop-up opens towards the page, never past the edge. */}
+          <div className="hidden w-64 shrink-0 sm:order-first sm:block">
+            <OrderDatePopover value={date} onChange={setDate} today={today} active={date.kind !== "all"} />
+          </div>
+          <div className="sm:hidden">
+            <button type="button" aria-expanded={dateOpen} onClick={() => setDateOpen((v) => !v)} className={cn(filterTriggerClass(date.kind !== "all"), "h-11")} data-unfinished-date-phone>
+              <span>
+                {t("admin.orders.filter.date")}: <span dir="auto">{dateFilterLabel(date, today, t)}</span>
+              </span>
+            </button>
+            {dateOpen && <OrderDatePanel value={date} onChange={setDate} today={today} className="mt-2" />}
+          </div>
+        </div>
+        {filtered && (
+          <p className="flex flex-wrap items-center gap-3 text-sm text-coffee/75 dark:text-white/70" data-unfinished-showing>
+            {t("admin.unfinished.showing").replace("{shown}", String(open.length)).replace("{count}", String(allOpen.length))}
+            <button type="button" onClick={clearFilters} className="min-h-9 font-semibold text-turquoise hover:underline dark:text-teal-300" data-unfinished-clear>
+              {t("admin.unfinished.clear")}
+            </button>
+          </p>
         )}
-      </h2>
-      <p className="mt-1 text-sm text-coffee/70 dark:text-white/65" data-unfinished-hint>
-        {t("admin.unfinished.hint")}
-      </p>
+        {allOpen.length > 0 && (
+          <div className="flex flex-col gap-2 border-t border-beige-dark/15 pt-3 sm:flex-row sm:flex-wrap sm:items-center dark:border-white/10" role="group" aria-label={t("admin.unfinished.bulk.title")}>
+            <span className="text-sm font-semibold text-coffee/75 dark:text-white/70">{t("admin.unfinished.bulk.title")}:</span>
+            <button type="button" onClick={() => setBulk("before")} className={bulkButton} data-bulk-open="before">
+              <CalendarX className="h-4 w-4 shrink-0" aria-hidden />
+              {t("admin.unfinished.bulk.beforeButton")}
+            </button>
+            <button type="button" onClick={() => setBulk("paidElsewhere")} disabled={paidElsewhere.size === 0} className={bulkButton} data-bulk-open="paidElsewhere">
+              <UserCheck className="h-4 w-4 shrink-0" aria-hidden />
+              {t("admin.unfinished.bulk.paidButton").replace("{count}", String(paidElsewhere.size))}
+            </button>
+          </div>
+        )}
+      </div>
 
       {error && <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">{t("admin.unfinished.loadError")}</p>}
 
       {loading ? (
         <p className="mt-4 text-sm text-coffee/55">…</p>
+      ) : open.length === 0 && allOpen.length > 0 ? (
+        <p className="mt-4 text-sm text-coffee/70 dark:text-white/65" data-unfinished-no-match>
+          {t("admin.unfinished.noMatch")}
+        </p>
       ) : open.length === 0 && !error ? (
         <p className="mt-4 text-sm text-emerald-700 dark:text-emerald-300" data-unfinished-empty>
           {t("admin.unfinished.empty")}
@@ -248,6 +399,7 @@ export function UnfinishedPaymentsView({ orders, loading, error }: { orders: Ord
                     {payCopy.siteCardShort}
                   </span>
                 )}
+                {paidNote(order)}
                 {details(order)}
                 <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
                   {action("cash", payCopy.ask.paidCash, Banknote)}
@@ -270,10 +422,15 @@ export function UnfinishedPaymentsView({ orders, loading, error }: { orders: Ord
       )}
 
       {cancelled.length > 0 && (
-        <details className="mt-5 rounded-xl border border-beige-dark/20 p-3 dark:border-white/10" data-unfinished-cancelled={cancelled.length}>
+        <details className="mt-5 rounded-xl border border-beige-dark/20 p-3 dark:border-white/10" data-unfinished-cancelled={allCancelled.length}>
           <summary className="cursor-pointer text-sm font-semibold text-coffee/75 dark:text-white/70">
-            {t("admin.unfinished.cancelledTitle").replace("{count}", String(cancelled.length))}
+            {t("admin.unfinished.cancelledTitle").replace("{count}", String(allCancelled.length))}
           </summary>
+          {allCancelled.length > cancelled.length && (
+            <p className="mt-2 text-xs text-coffee/65 dark:text-white/60" data-unfinished-cancelled-more>
+              {t("admin.unfinished.cancelledShown").replace("{shown}", String(cancelled.length))}
+            </p>
+          )}
           <div className="mt-3 grid items-start gap-3 opacity-80 md:grid-cols-2">
             {cancelled.map((order) => (
               <article
@@ -286,6 +443,27 @@ export function UnfinishedPaymentsView({ orders, loading, error }: { orders: Ord
                   <span className="rounded-full bg-beige/60 px-2 py-0.5 text-[11px] font-bold text-coffee/80 dark:bg-white/10 dark:text-white/70">
                     {t("admin.unfinished.cancelledBadge")}
                   </span>
+                )}
+                {(order.cancelledBy || order.cancelReason) && (
+                  <p className="mt-2 text-xs text-coffee/75 dark:text-white/65" data-unfinished-cancelled-by>
+                    {order.cancelledBy && (
+                      <>
+                        {t("admin.unfinished.cancelledBy")} <bdi>{order.cancelledBy}</bdi>
+                      </>
+                    )}
+                    {order.cancelledAt && (
+                      <>
+                        {" · "}
+                        <bdi dir="ltr">{formatJerusalemDateTime(order.cancelledAt)}</bdi>
+                      </>
+                    )}
+                    {order.cancelReason && (
+                      <>
+                        {" · "}
+                        {BULK_REASONS.includes(order.cancelReason) ? t(`admin.unfinished.reason.${order.cancelReason}`) : order.cancelReason}
+                      </>
+                    )}
+                  </p>
                 )}
                 {details(order)}
               </article>
@@ -301,7 +479,23 @@ export function UnfinishedPaymentsView({ orders, loading, error }: { orders: Ord
         onOpenChange={(isOpen) => !isOpen && setCancelOrder(null)}
         onConfirm={confirmCancel}
       />
+      <UnfinishedBulkCancelDialog
+        kind={bulk}
+        attempts={allOpen}
+        paidElsewhere={paidElsewhere}
+        onClose={() => setBulk(null)}
+        onDone={({ cancelled: done, skipped }) => {
+          setBulk(null);
+          pushToast(
+            t(skipped > 0 ? "admin.unfinished.bulk.partial" : "admin.unfinished.bulk.done")
+              .replace("{count}", String(done))
+              .replace("{skipped}", String(skipped)),
+            done > 0 ? "success" : "error"
+          );
+        }}
+        fetcher={bulkFetcher}
+      />
       <AdminToastStack toasts={toasts} onDismiss={(id) => setToasts((current) => current.filter((toast) => toast.id !== id))} />
-    </section>
+    </div>
   );
 }

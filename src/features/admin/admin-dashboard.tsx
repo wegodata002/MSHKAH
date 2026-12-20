@@ -50,7 +50,8 @@ import { subscribeToPaymentFacts } from "@/services/orderService";
 import type { VerifiedPayment } from "@/lib/orders/dashboard";
 import { dashboardSales, paidMonthSales, salesByDay } from "@/lib/orders/sales-summary";
 import { ordersQuery, type OrdersLink } from "@/lib/orders/orders-link";
-import { isUnpaidOrder, withoutUnfinishedSitePayments } from "@/lib/orders/payment-state";
+import { isUnfinishedSitePayment, isUnpaidOrder, withoutUnfinishedSitePayments } from "@/lib/orders/payment-state";
+import { isOpenAttempt, withoutPaidAttempts } from "@/lib/orders/unfinished-payments";
 import { PAY_COPY, PAY_TONE, payLocale, payStateOf } from "@/lib/orders/payment-label";
 import { adminKpiLine } from "./components/admin-styles";
 import { cn } from "@/lib/utils";
@@ -74,8 +75,13 @@ export function AdminDashboard() {
   // Payment records (refunds, card payments): the same source as Admin → Orders "Revenue · paid".
   const [payments, setPayments] = useState<VerifiedPayment[]>([]);
   useEffect(() => subscribeToPaymentFacts(setPayments, () => setPayments([])), []);
-  // An unfinished site card payment is not counted or listed anywhere here (Reports only).
+  // An unfinished site card payment is not counted or listed anywhere here: only a tile in "Reports &
+  // control" says how many are open and opens their page.
   const orders = useMemo(() => withoutUnfinishedSitePayments(allOrders, payments), [allOrders, payments]);
+  const unfinishedCount = useMemo(
+    () => withoutPaidAttempts(allOrders.filter((o) => isUnfinishedSitePayment(o) && isOpenAttempt(o)), payments).length,
+    [allOrders, payments]
+  );
 
   const { locale } = useLocale();
   const metrics = useMemo(() => {
@@ -286,7 +292,7 @@ export function AdminDashboard() {
 
       <FinanceDashboardWidget />
 
-      <DashboardReportsWidget />
+      <DashboardReportsWidget unfinishedCount={ordersLoading ? null : unfinishedCount} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <AdminCard title={t("admin.dashboard.salesChart")} delay={0.15}>

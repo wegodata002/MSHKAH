@@ -30,6 +30,7 @@ vi.mock("@/hooks/useOrders", () => ({ useOrders: () => ({ orders: allOrders, loa
 vi.mock("@/services/orderService", () => ({
   markOrderCounterPaid: (...args: unknown[]) => markOrderCounterPaid(...(args as [])),
   subscribeToPaymentFacts: () => () => undefined,
+  subscribeToOrdersPaidSince: () => () => undefined,
 }));
 vi.mock("@/services", () => ({ updateOrderStatus: (...args: unknown[]) => updateOrderStatus(...(args as [])) }));
 vi.mock("@/lib/auth/client-admin-fetch", () => ({ clientAdminFetch: (...args: unknown[]) => clientAdminFetch(...(args as [])) }));
@@ -196,9 +197,12 @@ describe("'prepare anyway' is gone; the servers refuse to move one on without pa
 });
 
 describe("Reports → 'Unfinished payment attempts'", () => {
-  it("at the bottom of the reports page (system Admin only, like the page)", () => {
+  it("its own page under the reports, opened from the top of the reports page (system Admin only)", () => {
     const page = readFileSync("src/features/admin/reports/reports-admin.tsx", "utf8");
-    expect(page).toContain("<UnfinishedPayments />");
+    expect(page).toContain("<UnfinishedPaymentsBanner />");
+    expect(page.indexOf("<UnfinishedPaymentsBanner />")).toBeLessThan(page.indexOf("<AdminKpiCard"));
+    expect(page).not.toContain("<UnfinishedPayments />");
+    expect(readFileSync("src/app/admin/reports/unfinished-payments/page.tsx", "utf8")).toContain("<UnfinishedPayments />");
     const reports = ADMIN_NAV_GROUPS.flatMap((g) => g.items).find((i) => i.segment === "reports");
     expect(reports?.adminOnly).toBe(true);
   });

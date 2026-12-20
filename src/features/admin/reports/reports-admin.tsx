@@ -25,7 +25,7 @@ import { formatReportDate, formatReportDateTime, formatReportIls } from "@/lib/r
 import type { ExceptionKind, ReportFilters, ReportPayload, ReportType } from "@/lib/reports/types";
 import { ReportViewer } from "@/features/admin/reports/report-viewer";
 import { ReportPdfActions } from "@/features/admin/reports/pdf/report-preview-modal";
-import { UnfinishedPayments } from "@/features/admin/reports/unfinished-payments";
+import { UnfinishedPaymentsBanner } from "@/features/admin/reports/unfinished-payments-tile";
 import { cn } from "@/lib/utils";
 
 const CARDS: { type: ReportType; icon: typeof Package; descKey: string }[] = [
@@ -144,6 +144,9 @@ export function ReportsAdmin({
   return (
     <div className="space-y-6">
       <AdminPageHeader title={t("admin.reports.title")} subtitle={t("admin.reports.subtitle")} />
+
+      {/* Site card orders never paid: on no other screen; their own page under the reports. */}
+      <UnfinishedPaymentsBanner />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <AdminKpiCard data-kpi="items" label={t("admin.reports.kpi.items")} value={kpis?.itemCount ?? "—"} icon={Package} loading={loading} onClick={() => openReport("inventory")} />
@@ -264,9 +267,6 @@ export function ReportsAdmin({
           </div>
         )}
       </AdminCard>
-
-      {/* Site card orders never paid: on no other screen (system Admin only, like this page). */}
-      <UnfinishedPayments />
     </div>
   );
 }
