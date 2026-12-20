@@ -337,7 +337,7 @@ export function kitchenTicketHtml(order: Order): string {
           : ""
       }
       <div class="total">
-        <span class="total-label">סה״כ לתשלום</span>
+        <span class="total-label">${totalLabel(order)}</span>
         <span class="total-value">${escapeHtml(formatPrice(order.total))}</span>
       </div>
       ${payLineHtml(order)}
@@ -345,7 +345,13 @@ export function kitchenTicketHtml(order: Order): string {
     </article>`;
 }
 
-/** "Paid · Cash at the counter" / "Not paid — collect ₪45.00" in the order's language (same words as the screens). */
+/** "Total to pay" only while there is something to pay: plain "Total" once the order was paid. */
+function totalLabel(order: Order): string {
+  const { kind } = payStateOf(order);
+  return kind === "paid" || kind === "refunded" ? "סה״כ" : "סה״כ לתשלום";
+}
+
+/** "Paid · Cash at the counter" / "Not paid — collect ₪45.00 · Cash" in the order's language (same words as the screens). */
 function payLineHtml(order: Order): string {
   const line = receiptPaymentLine(order, payLocale(order.locale));
   if (!line) return "";

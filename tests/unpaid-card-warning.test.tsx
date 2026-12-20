@@ -71,7 +71,7 @@ describe("one payment state, same words everywhere", () => {
 
   it("the receipt model carries the line in the field the agent already prints", () => {
     const model = buildReceiptModelFromOrder({ ...cashPickup, locale: "he" } as never);
-    expect(model.paymentLabel).toBe("לא שולם — לגבות ₪45.00");
+    expect(model.paymentLabel).toBe("לא שולם — לגבות ₪45.00 · מזומן");
     const paid = buildReceiptModelFromOrder({ ...cashPickup, paymentStatus: "paid", paidVia: "cash_counter", locale: "en" } as never);
     expect(paid.paymentLabel).toBe(`Paid · ${PAY_COPY.en.method.counterCash}`);
   });

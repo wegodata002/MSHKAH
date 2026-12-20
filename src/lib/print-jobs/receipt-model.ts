@@ -181,6 +181,8 @@ type OrderLike = {
   paymentStatus?: Order["paymentStatus"];
   paymentProvider?: string;
   paidVia?: Order["paidVia"];
+  /** "waiter": staff entered it, so no payment method was chosen. */
+  source?: Order["source"];
   status?: Order["status"];
   isTestOrder?: boolean;
   locale?: string;
@@ -230,7 +232,7 @@ export function buildReceiptModelFromOrder(
     subtotal,
     discount,
     total: order.total,
-    // "Paid · Cash at the counter" / "Not paid — collect ₪45.00": the field the agent already prints
+    // "Paid · Cash at the counter" / "Not paid — collect ₪45.00 · Cash": the field the agent already prints
     // under "Payment:" (no agent update). Without a payment state: the method, as before.
     paymentLabel: receiptPaymentLine({ ...order, paymentStatus: order.paymentStatus ?? "pending", status: order.status ?? "pending" }, locale) || paymentMethodLabel(order.paymentMethod, locale),
     // Time and area ride on fields the printer agent already prints (no agent update needed).
@@ -266,6 +268,7 @@ export function buildReceiptModelFromFirestoreOrder(
       paymentStatus: data.paymentStatus as Order["paymentStatus"],
       paymentProvider: data.paymentProvider,
       paidVia: data.paidVia,
+      source: data.source,
       status: data.status as Order["status"],
       isTestOrder: data.isTestOrder,
       locale: data.locale,
