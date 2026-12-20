@@ -153,14 +153,38 @@ export const PAY_TONE: Record<PayState["kind"], string> = {
   none: "",
 };
 
+/** How an unpaid order is going to be paid, on paper only. Short: the printer squeezes a long line. */
+const EXPECTED_COPY: Record<PayLocale, { cash: string; cashOrCard: string }> = {
+  he: { cash: "מזומן", cashOrCard: "מזומן/כרטיס" },
+  ar: { cash: "نقدًا", cashOrCard: "نقدًا/بطاقة" },
+  en: { cash: "Cash", cashOrCard: "Cash/Card" },
+};
+
+type PrintedPayOrder = PayOrder & Pick<Order, "orderType" | "source"> & { total?: number };
+
 /**
- * The payment line of the printed receipt (the server builds it; the printer agent prints it as is):
- * "Paid · Cash at the counter" or "Not paid — collect ₪45.00". A site card order not paid yet that is
- * printed anyway (prepared anyway, a reprint) says to collect too — the money was not taken.
+ * What the customer chose on the site: pickup = cash; delivery = "pay the courier", cash or card.
+ * Nothing when nobody chose: a table, an order entered by a waiter, a site card order printed
+ * anyway, an order with nothing to pay, or an old order without a type.
  */
-export function receiptPaymentLine(order: PayOrder & { total?: number }, locale: PayLocale): string {
+function expectedPayment(order: PrintedPayOrder, locale: PayLocale): string {
+  if (order.source === "waiter" || isCardMethod(order) || !(Number(order.total) > 0)) return "";
+  if (order.orderType === "pickup") return EXPECTED_COPY[locale].cash;
+  if (order.orderType === "delivery") return EXPECTED_COPY[locale].cashOrCard;
+  return "";
+}
+
+/**
+ * The payment line of the printed receipt and the kitchen ticket (the printer agent prints it as is):
+ * "Paid · Cash at the counter" or "Not paid — collect ₪45.00 · Cash". A site card order not paid yet
+ * that is printed anyway (prepared anyway, a reprint) says to collect too — the money was not taken.
+ */
+export function receiptPaymentLine(order: PrintedPayOrder, locale: PayLocale): string {
   const state = payStateOf(order);
-  if (state.kind === "siteCard") return payStateText({ kind: "unpaid" }, locale, Number(order.total) || 0);
+  const total = Number(order.total) || 0;
   if (state.kind === "none") return "";
-  return payStateText(state, locale, Number(order.total) || 0);
+  if (state.kind !== "unpaid" && state.kind !== "siteCard") return payStateText(state, locale, total);
+  const collect = payStateText({ kind: "unpaid" }, locale, total);
+  const expected = expectedPayment(order, locale);
+  return expected ? `${collect} · ${expected}` : collect;
 }
