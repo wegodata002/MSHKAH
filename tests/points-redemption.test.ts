@@ -210,8 +210,10 @@ describe("card charge and earning", () => {
     expect(process).toContain("const points = await heldPointsDiscount(db, orderId);");
     expect(process).toContain(`await releaseOrderPoints(db, payment.orderId, "payment_failed")`);
     const cancel = read("src/lib/email/notifications/order-cancelled.ts");
-    expect(cancel.indexOf(`releaseOrderPoints(getAdminDb(), orderId, "cancelled")`)).toBeGreaterThan(0);
-    expect(cancel.indexOf(`releaseOrderPoints(getAdminDb(), orderId, "cancelled")`)).toBeLessThan(cancel.indexOf("const claim = await claimNotification"));
+    // Points, cups and the code go back through one shared helper (also used by the bulk cancel).
+    expect(read("src/lib/loyalty/admin/cancelled-order.ts")).toContain(`releaseOrderPoints(db, orderId, "cancelled")`);
+    expect(cancel.indexOf("await releaseCancelledOrderBenefits(getAdminDb(), orderId")).toBeGreaterThan(0);
+    expect(cancel.indexOf("await releaseCancelledOrderBenefits(getAdminDb(), orderId")).toBeLessThan(cancel.indexOf("const claim = await claimNotification"));
   });
 
   it("points are earned on what was paid (the total, already after points), not taken off twice", () => {

@@ -334,6 +334,24 @@ export function subscribeToUnfinishedSitePayments(onData: (orders: Order[]) => v
   }
 }
 
+/**
+ * Live: orders paid since `sinceIso` (a single-field range Firestore indexes by itself) — to tell when
+ * a customer with an unfinished attempt paid in another order.
+ */
+export function subscribeToOrdersPaidSince(sinceIso: string, onData: (orders: Order[]) => void, onError: (error: string) => void): Unsubscribe {
+  try {
+    const q = query(collection(getDb(), COLLECTIONS.orders), where("paidAt", ">=", Timestamp.fromDate(new Date(sinceIso))));
+    return onSnapshot(
+      q,
+      (snapshot) => onData(snapshot.docs.map((d) => mapOrder(docToOrder(d.id, d.data())))),
+      (error) => onError(error.message)
+    );
+  } catch (error) {
+    onError(error instanceof Error ? error.message : "Failed to subscribe to orders");
+    return () => {};
+  }
+}
+
 export async function createOrder(input: OrderInput): Promise<ServiceResult<Order>> {
   try {
     if (

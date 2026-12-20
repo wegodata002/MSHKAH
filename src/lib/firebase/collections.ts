@@ -79,6 +79,8 @@ export const COLLECTIONS = {
   staffMembers: "staffMembers",
   /** Admin → Orders → "Close ready orders": one document per close — who, when, how many (server only). */
   orderDayCloses: "orderDayCloses",
+  /** Admin → Reports → unfinished payments → bulk cancel: one document per action — who, when, which (server only). */
+  orderBulkCancels: "orderBulkCancels",
   /** Admin → Sales: one document per sale (server only; no client rule). Copied onto `products.sales`. */
   sales: "sales",
   /** Admin → Sales → Bundles: one document per bundle (server only; no client rule). Read by the menu through /api/catalog/bundles. */

@@ -10,9 +10,7 @@ import { sendOrderCancelledNotificationEmail } from "@/lib/email/send";
 import type { NotifyResult } from "@/lib/email/notifications/new-order";
 import type { FirestoreOrder } from "@/types/firestore";
 import { refundOrderPoints } from "@/lib/loyalty/admin/members";
-import { restoreCouponForCancelledOrder } from "@/lib/loyalty/admin/coupons";
-import { releaseOrderPoints } from "@/lib/loyalty/admin/redemption";
-import { reverseCoffeeForOrder } from "@/lib/loyalty/admin/coffee-orders";
+import { releaseCancelledOrderBenefits } from "@/lib/loyalty/admin/cancelled-order";
 import { toMinor } from "@/lib/loyalty/points-math";
 
 const FIELD = "orderCancelledEmail";
@@ -31,35 +29,9 @@ export async function notifyOrderCancelled(orderId: string): Promise<NotifyResul
     // no points reversed, no code given back for an order that is still going).
     if (data.status !== "cancelled") return { status: "skipped", reason: "not_cancelled" };
 
-    // The club points paid with on this order go back to the member, once (`unredeem:<orderId>`).
+    // Club points, coffee cups and the personal code used on it go back to the member, once each.
     // Independent of the email below (also when the email was already sent).
-    await releaseOrderPoints(getAdminDb(), orderId, "cancelled").catch((error) =>
-      console.error("[loyalty] points release failed on cancel", {
-        orderId,
-        message: error instanceof Error ? error.message : "unknown",
-      })
-    );
-
-    // Coffee card: the card goes back as before this order, once (cups added come off, never below 0;
-    // cups used for a free cup come back). Independent of the email below.
-    await reverseCoffeeForOrder(getAdminDb(), orderId, "cancelled").catch((error) =>
-      console.error("[loyalty] coffee reverse failed on cancel", {
-        orderId,
-        message: error instanceof Error ? error.message : "unknown",
-      })
-    );
-
-    // The manager cancelled: the personal club code used on it goes back to the member
-    // (at least 3 more days). Idempotent, and independent of the email below.
-    if (data.couponCode) {
-      await restoreCouponForCancelledOrder(getAdminDb(), { orderId, code: data.couponCode, now: new Date() }).catch(
-        (error) =>
-          console.error("[loyalty] coupon restore failed on cancel", {
-            orderId,
-            message: error instanceof Error ? error.message : "unknown",
-          })
-      );
-    }
+    await releaseCancelledOrderBenefits(getAdminDb(), orderId, data.couponCode);
 
     const claim = await claimNotification(ref, FIELD);
     if (!claim.ok) {

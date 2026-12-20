@@ -13,8 +13,10 @@ import { formatReportIls } from "@/lib/reports/format";
 import type { ReportPayload } from "@/lib/reports/types";
 import { adminKpiCardClickable } from "@/features/admin/components/admin-styles";
 import { KpiChevron } from "@/features/admin/components/admin-kpi-card";
+import { UnfinishedPaymentsTile } from "@/features/admin/reports/unfinished-payments-tile";
 
-export function DashboardReportsWidget() {
+/** `unfinishedCount`: open unfinished payment attempts (the dashboard already has the orders). */
+export function DashboardReportsWidget({ unfinishedCount }: { unfinishedCount: number | null }) {
   const t = useT();
   const adminPath = useAdminPath();
   const { user } = useAuth();
@@ -64,6 +66,7 @@ export function DashboardReportsWidget() {
             </Link>
           );
         })}
+        <UnfinishedPaymentsTile count={unfinishedCount} />
       </div>
       <div className="mt-4 text-sm">
         {exceptions.length === 0 ? (

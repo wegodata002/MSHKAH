@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { adminPageSubtitle, adminPageTitle } from "./admin-styles";
 
 interface AdminPageHeaderProps {
-  title: string;
+  title: ReactNode;
   subtitle?: ReactNode;
   actions?: ReactNode;
 }

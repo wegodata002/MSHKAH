@@ -20,7 +20,7 @@ function toInput(id: string, data: Record<string, unknown>): CloseReadyInput {
 }
 
 /** Order ids with a verified payment record ("paid"), even if the order itself still says pending. */
-async function paidRecordIds(db: Firestore, orderIds: string[]): Promise<Set<string>> {
+export async function paidRecordIds(db: Firestore, orderIds: string[]): Promise<Set<string>> {
   const paid = new Set<string>();
   for (let i = 0; i < orderIds.length; i += 30) {
     const chunk = orderIds.slice(i, i + 30);

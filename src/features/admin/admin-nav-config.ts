@@ -119,6 +119,7 @@ export const ADMIN_PAGE_TITLES: Record<string, string> = {
   "/admin/qr": "admin.qr.title",
   "/admin/info-pages": "admin.infoPages.title",
   "/admin/costing": "admin.costing.title",
+  "/admin/reports/unfinished-payments": "admin.unfinished.title",
   "/admin/reports": "admin.reports.title",
   "/admin/media": "admin.media.title",
   "/admin/assistant": "admin.assistant.title",

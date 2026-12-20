@@ -535,7 +535,8 @@ describe("checkout", () => {
     expect(read("src/app/checkout/page.tsx")).toMatch(/COFFEE_CHANGED/);
     expect(read("src/features/staff/waiter-new-order.tsx")).toMatch(/memberId/);
     expect(read("src/lib/loyalty/order-hook.ts")).toMatch(/countCoffeeForPaidOrder/);
-    expect(read("src/lib/email/notifications/order-cancelled.ts")).toMatch(/reverseCoffeeForOrder\(.*"cancelled"/);
+    expect(read("src/lib/email/notifications/order-cancelled.ts")).toContain("await releaseCancelledOrderBenefits(");
+    expect(read("src/lib/loyalty/admin/cancelled-order.ts")).toMatch(/reverseCoffeeForOrder\(.*"cancelled"/);
     expect(read("src/lib/payments/hyp/process.ts")).toMatch(/reverseCoffeeForOrder\(.*"payment_failed"/);
   });
 });
